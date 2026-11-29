@@ -25,3 +25,13 @@ test('landing page stays a clearly labeled demonstration and avoids user data co
  assert.match(html,/Control Center → Voice Settings/);
  assert.match(html,/Companio_Captures/);
 });
+
+test('all internal navigation targets exist, character choices have local assets, and reduced motion is supported',()=>{
+ const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
+ for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'Missing anchor '+id);
+ for(const [,asset] of html.matchAll(/src="(assets\/[^"]+)"/g))assert.ok(fs.existsSync(path.join(__dirname,'../website',asset)),asset);
+ assert.equal([...html.matchAll(/class="character-option"/g)].length,6);
+ assert.match(html,/aria-controls="mobile-nav"/);
+ assert.match(fs.readFileSync(path.join(__dirname,'../website/styles.css'),'utf8'),/prefers-reduced-motion/);
+ assert.doesNotMatch(js,/innerHTML|fetch\(/);
+});
