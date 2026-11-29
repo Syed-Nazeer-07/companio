@@ -27,7 +27,7 @@ The two download buttons link **directly** to the published rc.27 ARM64 and x64 
 
 ## Visual identity
 
-The identity uses an original C-shaped emblem with a small eye-like detail, graphite and warm-neutral surfaces, a muted peach accent, system typography, and product-driven illustrations. Simplified character illustrations were drawn for this site and are not screenshots of the running application.
+The identity uses an original C-shaped emblem with a small eye-like detail, monochrome graphite surfaces, a restrained sage accent, system typography, actual RC.28 companion artwork, and minimal product interaction illustrations. Simplified character illustrations were drawn for this site and are not screenshots of the running application.
 
 ## RC.28 development preview
 
