@@ -1,6 +1,6 @@
 # Companio marketing website
 
-The public-facing website is **standalone** from the Electron desktop app. Its HTML, CSS, JavaScript, and vector illustrations live entirely inside this folder. It does not simulate native Windows actions, collect user data, or require an AI model.
+The public-facing website is **standalone** from the Electron desktop app. Its HTML, CSS, JavaScript, and vector illustrations live entirely inside this folder. Its clearly labeled illustrations do not execute native Windows actions, collect user data, or require an AI model.
 
 ## Live site
 
@@ -27,4 +27,4 @@ The two download buttons link **directly** to the published rc.27 ARM64 and x64 
 
 ## Visual identity
 
-The identity uses an original C-shaped emblem with a small eye-like detail, warm near-black surfaces, an acid-lime signature accent, editorial typography, and product-driven illustrations. Simplified character illustrations were drawn for this site and are not screenshots of the running application.
+The identity uses an original C-shaped emblem with a small eye-like detail, graphite and warm-neutral surfaces, a muted peach accent, system typography, and product-driven illustrations. Simplified character illustrations were drawn for this site and are not screenshots of the running application.

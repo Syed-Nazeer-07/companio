@@ -1,51 +1,11 @@
 'use strict';
-
-const demos = {
-  files: { command: 'Open my Downloads folder', response: 'On it! Opening Downloads' },
-  search: { command: 'Search YouTube for Python DSA', response: 'Searching in your browser' },
-  app: { command: 'Open Calculator', response: 'Launching Calculator' },
-};
-
-for (const tab of document.querySelectorAll('.demo-tab')) {
-  tab.addEventListener('click', () => {
-    const demo = demos[tab.dataset.demo];
-    if (!demo) return;
-    for (const other of document.querySelectorAll('.demo-tab')) {
-      const selected = other === tab;
-      other.classList.toggle('active', selected);
-      other.setAttribute('aria-pressed', String(selected));
-    }
-    document.getElementById('demo-command').textContent = demo.command;
-    const bubble = document.getElementById('demo-bubble');
-    bubble.replaceChildren(document.createTextNode(demo.response + ' '));
-    const arrow = document.createElement('span');
-    arrow.setAttribute('aria-hidden', 'true');
-    arrow.textContent = '↗';
-    bubble.appendChild(arrow);
-    bubble.classList.remove('bubble-enter');
-    void bubble.offsetWidth;
-    bubble.classList.add('bubble-enter');
-  });
-}
-
-const toggle = document.querySelector('.menu-toggle');
-const mobileNav = document.querySelector('.mobile-nav');
-if (toggle && mobileNav) {
-  function setMenuOpen(open) {
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    mobileNav.hidden = !open;
-    document.body.classList.toggle('menu-open', open);
-  }
-  toggle.addEventListener('click', () => setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true'));
-  mobileNav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMenuOpen(false)));
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') setMenuOpen(false);
-  });
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 760) setMenuOpen(false);
-  });
-}
-
-const year = document.getElementById('year');
-if (year) year.textContent = String(new Date().getFullYear());
+const demos={files:{command:'Open my Downloads folder',response:'Opening Downloads.'},search:{command:'Search YouTube for Python DSA',response:'Searching in your browser.'},app:{command:'Open Calculator',response:'Launching Calculator.'}};
+const demoTabs=[...document.querySelectorAll('.demo-tab')];
+const command=document.getElementById('demo-command'), bubble=document.getElementById('demo-bubble');
+for(const tab of demoTabs){tab.addEventListener('click',()=>{const demo=demos[tab.dataset.demo];if(!demo||!command||!bubble)return;for(const other of demoTabs)other.setAttribute('aria-pressed',String(other===tab));command.textContent=demo.command;bubble.textContent=demo.response;bubble.classList.remove('changed');void bubble.offsetWidth;bubble.classList.add('changed');});}
+const options=[...document.querySelectorAll('.character-option')], display=document.getElementById('character-display'), character=document.getElementById('selected-character'), name=document.getElementById('character-name'), description=document.getElementById('character-description'), number=document.getElementById('character-number'), count=document.getElementById('character-count');
+const allowed=new Set(['sparky','pixel','mochi','cloudie','kiko','boba']);
+for(const option of options){option.addEventListener('click',()=>{const {character:id,name:label,description:detail,index}=option.dataset;if(!allowed.has(id)||!display||!character||!name||!description||!number||!count)return;for(const other of options)other.setAttribute('aria-pressed',String(other===option));display.dataset.character=id;character.src='assets/'+id+'.svg';character.alt=label+' illustration';name.textContent=label;description.textContent=detail;number.textContent=index;count.textContent=index+' / 06';});}
+const toggle=document.querySelector('.menu-toggle'),mobileNav=document.getElementById('mobile-nav');
+if(toggle&&mobileNav){function setMenuOpen(open){toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close menu':'Open menu');mobileNav.hidden=!open;}toggle.addEventListener('click',()=>setMenuOpen(toggle.getAttribute('aria-expanded')!=='true'));for(const link of mobileNav.querySelectorAll('a'))link.addEventListener('click',()=>setMenuOpen(false));document.addEventListener('keydown',event=>{if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){setMenuOpen(false);toggle.focus();}});window.addEventListener('resize',()=>{if(window.innerWidth>780)setMenuOpen(false);});}
+const year=document.getElementById('year');if(year)year.textContent=String(new Date().getFullYear());
