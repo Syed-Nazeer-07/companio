@@ -28,3 +28,7 @@ The two download buttons link **directly** to the published rc.27 ARM64 and x64 
 ## Visual identity
 
 The identity uses an original C-shaped emblem with a small eye-like detail, graphite and warm-neutral surfaces, a muted peach accent, system typography, and product-driven illustrations. Simplified character illustrations were drawn for this site and are not screenshots of the running application.
+
+## RC.28 development preview
+
+The intelligence section and six `assets/rc28-*.svg` illustrations describe the upcoming RC.28 development build, copied from its application character artwork. The public RC.27 download links remain unchanged until both RC.28 release assets are published and verified. Remove the pre-release wording only when publication is confirmed. The site does not run a local model or collect API credentials.

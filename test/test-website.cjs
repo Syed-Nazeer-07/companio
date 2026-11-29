@@ -35,3 +35,12 @@ test('all internal navigation targets exist, character choices have local assets
  assert.match(fs.readFileSync(path.join(__dirname,'../website/styles.css'),'utf8'),/prefers-reduced-motion/);
  assert.doesNotMatch(js,/innerHTML|fetch\(/);
 });
+
+test('upcoming RC.28 features remain explicitly separated from the published download',()=>{
+ assert.match(html,/RC\.28 · IN DEVELOPMENT/);
+ assert.match(html,/not included in the RC\.27 download/);
+ assert.match(html,/Downloads below are RC\.27/);
+ assert.doesNotMatch(html,/releases\/download\/v1\.1\.0-rc\.28/);
+ for(const id of ['sparky','pixel','mochi','cloudie','kiko','boba']) assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/rc28-'+id+'.svg')));
+ assert.match(js,/character\.src='assets\/rc28-'/);
+});
