@@ -10,7 +10,6 @@ for(const option of options){
   command.textContent=option.dataset.command;
   result.textContent=option.dataset.result;
   detail.textContent=option.dataset.detail;
-  result.parentElement.setAttribute('aria-live','polite');
   result.parentElement.classList.remove('changed');
   void result.parentElement.offsetWidth;
   result.parentElement.classList.add('changed');
