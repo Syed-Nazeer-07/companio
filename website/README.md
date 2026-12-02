@@ -27,8 +27,8 @@ The two download buttons link **directly** to the published rc.27 ARM64 and x64 
 
 ## Visual identity
 
-The public identity uses warm-white surfaces, neutral typography, a restrained violet accent, and a command-focused interactive illustration. The site deliberately does not show mascot artwork or invented desktop screenshots; character visuals remain in the desktop application.
+The public identity uses warm paper, deep forest green, editorial typography, a pointer-reactive brand sculpture, scroll reveals, and a command-focused interactive illustration. The voice-profile selector uses abstract visual studies rather than fabricated character previews or audio. Motion respects reduced-motion preferences. The site deliberately does not show mascot artwork or invented desktop screenshots; character visuals remain in the desktop application.
 
 ## RC.28 development preview
 
-The intelligence and personalization sections describe the upcoming RC.28 development build. Existing illustration assets remain in the folder for historical compatibility but are not rendered on the page. The public RC.27 download links remain unchanged until both RC.28 release assets are published and verified. Remove the pre-release wording only when publication is confirmed. The site does not run a local model or collect API credentials.
+The intelligence and personalization sections describe the upcoming RC.28 development build. Existing character illustration assets remain in the folder for historical compatibility but are not rendered on the page. Abstract profile studies do not imply a released voice or character design. The public RC.27 download links remain unchanged until both RC.28 release assets are published and verified. Remove the pre-release wording only when publication is confirmed. The site does not run a local model or collect API credentials.
