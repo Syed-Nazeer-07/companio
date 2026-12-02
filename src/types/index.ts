@@ -5,7 +5,9 @@ export type CharacterState =
   | 'listening' 
   | 'thinking' 
   | 'talking' 
+  | 'executing' 
   | 'success' 
+  | 'failure' 
   | 'confused' 
   | 'sleeping' 
   | 'waking';

@@ -104,3 +104,19 @@ test('muted conversational reply resets character state, SVGs scale proportional
  assert.match(viteConfig,/Content-Security-Policy/);
  assert.match(viteConfig,/if \(!ctx\.bundle\) return html/);
 });
+
+test('all 10 required character states are defined, rendered, and triggered on real overlay events',()=>{
+ const typesSrc=fs.readFileSync(path.join(root,'src/types/index.ts'),'utf8');
+ const studioSrc=fs.readFileSync(path.join(root,'src/components/characters/StudioCharacter.tsx'),'utf8');
+ const overlaySrc=fs.readFileSync(path.join(root,'src/components/overlay/DesktopCompanionOverlay.tsx'),'utf8');
+ const expectedStates=['idle','listening','thinking','talking','executing','success','failure','confused','sleeping','waking'];
+ for(const st of expectedStates){
+  assert.match(typesSrc,new RegExp(`'${st}'`),`Missing CharacterState '${st}' in types`);
+  assert.ok(studioSrc.includes(`'${st}'`) || st==='idle',`StudioCharacter should handle '${st}'`);
+ }
+ assert.match(overlaySrc,/setCharacterState\('executing'\)/);
+ assert.match(overlaySrc,/setCharacterState\('failure'\)/);
+ assert.match(overlaySrc,/setCharacterState\('confused'\)/);
+ assert.match(overlaySrc,/setCharacterState\('listening'\)/);
+ assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
+});

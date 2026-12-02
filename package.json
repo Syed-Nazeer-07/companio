@@ -51,6 +51,10 @@
     "typescript": "^5.7.3",
     "vite": "^6.1.0"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "tar": "^8.0.5"
+  },
   "build": {
     "appId": "com.companio.desktop",
     "productName": "Companio",

@@ -26,13 +26,13 @@ Companio brings a customizable, animated assistant to the Windows desktop. Summo
 
 | Capability | Current implementation |
 | --- | --- |
-| Desktop companion | Movable, transparent overlay; character animations, sleep/wake, tray access |
-| Voice and text | Push-to-talk, offline English transcription in packaged previews, adjustable speech profiles |
-| Windows automation | Supported app and folder launches, volume controls, screenshots and more |
-| Web actions | Default-browser searches and bounded managed Edge automation |
-| Local intelligence | Built-in command engine; optional Ollama or LM Studio connection |
-| Safety | Validated tools, approval for higher-risk or multi-step actions, outcome reporting |
-| Personalization | Character Studio, voice settings, history export/restore and optional startup |
+| Desktop companion | Movable, click-through transparent overlay; 10 character states, genuine history suggestions, tray access |
+| Voice and text | Push-to-talk, bundled offline English Whisper recognition, distinct OneCore voice profiles, TTS interruption & echo guard |
+| Windows automation | Supported app and folder launches, volume/brightness/battery controls, screenshots, timers, notes |
+| Web actions | Default-browser searches, bare arithmetic evaluation, and bounded managed Edge automation |
+| Hybrid AI intelligence | Built-in offline command engine, managed on-device `llama.cpp` runtime (`Qwen 2.5 1.5B` default), optional Ollama/LM Studio, and 6 DPAPI-protected Cloud AI providers |
+| Safety | Allowlisted action registry, parameter validation, prompt-injection defense, multi-step approval dialog, verified outcome reporting |
+| Personalization | Redesigned Character Studio, Light Studio & Dark Obsidian themes, battery-aware performance modes, history backup/restore |
 
 ### Meet the companions
 
@@ -67,7 +67,7 @@ After installing, press **Ctrl + Shift + Space** to summon Companio. Select a ch
 - Take a screenshot.
 - Open Notepad and set volume to 45% (review required).
 
-Basic supported commands do not require an API key or LLM. Generative conversations currently require an optional separately running local model provider; offline speech recognition is a separate capability.
+Basic supported commands work offline with no API key or download. In RC.28, you can also enable **managed on-device local AI** (`Qwen 2.5 1.5B` / `Qwen 3 0.6B` / `Llama 3.2 1B` via loopback `llama.cpp` with SHA-256 verification and automatic health checks) or connect **optional cloud AI** (`OpenAI`, `Gemini`, `Anthropic`, `Groq`, `OpenRouter`, or a custom OpenAI-compatible endpoint) directly from setup or Control Center.
 
 ## Build from source
 
@@ -81,20 +81,20 @@ npm run build
 npm start
 ```
 
-`npm run dev` opens a browser-only interface preview without native Windows actions. Run `npm run test:unit` for automated regression checks.
+`npm run dev` opens a browser-only interface preview without native Windows actions. Run `npm run test:unit`, `npm run test:desktop-smoke`, and `npm run test:e2e` for regression verification.
 
 ## Architecture
 
 ```text
-Voice / text → React companion overlay
+Voice / text → React companion overlay (click-through when collapsed)
                     ↓
-            Intent & safety checks
+      Hybrid router + GBNF safety & intent validation
                     ↓
-              Electron IPC
+               Electron IPC
                     ↓
-    Windows tools / Browser / Optional local AI
+  Windows tools · Browser · Managed llama.cpp · DPAPI Cloud AI
                     ↓
-             Outcome & local history
+         Verified outcome & local history
 ```
 
 Built with Electron, React 19, TypeScript, Vite, Tailwind CSS, Framer Motion and Playwright Core. Windows installers use Electron Builder and NSIS; the standalone marketing website is plain HTML, CSS and JavaScript.
@@ -103,21 +103,17 @@ Built with Electron, React 19, TypeScript, Vite, Tailwind CSS, Framer Motion and
 
 | Guide | Contents |
 | --- | --- |
-| [User guide](docs/user-guide.md) | Voice, local AI, installation and troubleshooting |
+| [User guide](docs/user-guide.md) | Setup modes, voice, managed local AI, installation and troubleshooting |
 | [Development](docs/development.md) | Architecture, scripts, project structure and release verification |
 | [Contributing](CONTRIBUTING.md) | Development workflow, tests and reporting |
 | [Security](SECURITY.md) | Security reporting, privacy and supported releases |
 | [Website](website/README.md) | Static site development and deployment |
 
-## Roadmap
+## Remaining roadmap
 
-Planned improvements, not current release features:
-
-- Automatic local LLM setup through the installer or settings, without manual server configuration.
-- Optional cloud AI with user-provided credentials.
-- Improved native click-through, voice recognition and distinct character voices/reactions.
-- Refined settings, installer clarity and Windows ARM64 performance.
-- Trusted signing and broader real-device validation.
+- Trusted code signing certificate setup for publisher verification.
+- Expanded physical microphone accuracy benchmarks and live unlocked-desktop pointer pass-through test automation.
+- Additional optional local models and automated in-app self-updater support.
 
 ## License
 

@@ -30,6 +30,8 @@ export const CharacterRenderer: React.FC<Props> = ({
           alt="Custom Character" 
           className={`w-36 h-36 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.2)] ${
             state === 'success' ? 'animate-companio-celebrate' :
+            state === 'failure' ? 'animate-companio-failure' :
+            state === 'executing' ? 'animate-companio-execute' :
             state === 'waking' ? 'animate-companio-wake' :
             state === 'listening' ? 'animate-companio-listen' :
             state === 'thinking' ? 'animate-companio-think' :

@@ -487,14 +487,20 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setBubbleText(reply);
         if (plan.clarificationNeeded) {
           setIsInputOpen(true);
+          setReactionId('confused');
         }
         const canSpeak = !settings.voice.muted && typeof window !== 'undefined' && 'speechSynthesis' in window;
         if (canSpeak) {
           setCharacterState('talking');
           speakReply(reply, 8000);
         } else {
-          setCharacterState('idle');
+          if (plan.clarificationNeeded) {
+            setCharacterState('confused');
+          } else {
+            setCharacterState('idle');
+          }
           resetTimerRef.current = setTimeout(() => {
+            setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
             setReactionId('idle');
             setBubbleText('');
           }, 10000);
@@ -535,6 +541,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         if (requestId !== requestIdRef.current) return;
         setActivePlan({ ...updated });
         if (updated.status === 'executing') {
+          setCharacterState('executing');
           const currentStep = updated.steps[updated.currentStepIndex];
           setBubbleText(currentStep ? currentStep.description : 'Executing...');
         }
@@ -604,7 +611,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           setBubbleText('');
         }, 4000);
       } else {
-        setCharacterState('confused');
+        setCharacterState('failure');
         setReactionId('concerned');
         if (settings.overlay.soundEffects) speechService.playChime('error');
         const errorMsg = finalPlan.error || 'Execution encountered an issue.';
@@ -631,7 +638,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       if (requestId !== requestIdRef.current) return;
       const message = err instanceof Error ? err.message : 'Could not process this request.';
       const text = 'Error: ' + message;
-      setCharacterState('confused');
+      setCharacterState('failure');
       setReactionId('concerned');
       setBubbleText(text);
       speakReply(text);

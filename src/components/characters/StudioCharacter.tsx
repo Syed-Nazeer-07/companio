@@ -50,12 +50,12 @@ function renderCharacterFace(
   const rx = 99;
   const eyeY = 74;
   const eyeRx = theme.glassesClearance ? 6.2 : 6.8;
-  const eyeRy = state === 'listening' ? 8.1 : state === 'waking' || reactionId === 'excited' ? 7.6 : 7.0;
+  const eyeRy = state === 'listening' ? 8.1 : state === 'executing' ? 6.6 : state === 'waking' || reactionId === 'excited' ? 7.6 : 7.0;
   const isFeline = Boolean(theme.almond);
   const mouthColor = characterId === 'kiko' ? '#c8ccd9' : '#2d1c19';
 
   const gazeDx = state === 'thinking' ? 2.1 : (state === 'confused' || reactionId === 'confused') ? -1.5 : 0;
-  const gazeDy = state === 'thinking' ? -2.2 : state === 'waking' ? -0.8 : 0;
+  const gazeDy = state === 'thinking' ? -2.2 : state === 'waking' ? -0.8 : state === 'failure' ? 1.1 : 0;
   const level = Number.isFinite(audioLevel) ? Math.max(0.08, Math.min(1, audioLevel)) : 0.28;
   const mouthRy = 1.8 + level * 4.4;
 
@@ -102,13 +102,13 @@ function renderCharacterFace(
         </g>
       );
     }
-    if (reactionId === 'concerned') {
+    if (state === 'failure' || reactionId === 'concerned') {
       return (
         <g className={blinkClass}>
           <path d={`M${lx - 5} ${eyeY - 8} Q${lx} ${eyeY - 11.5} ${lx + 5} ${eyeY - 11}`} fill="none" stroke={theme.brow} strokeWidth="1.55" strokeLinecap="round" opacity="0.9" />
           <path d={`M${rx - 5} ${eyeY - 11} Q${rx} ${eyeY - 11.5} ${rx + 5} ${eyeY - 8}`} fill="none" stroke={theme.brow} strokeWidth="1.55" strokeLinecap="round" opacity="0.9" />
-          {renderIrisEye(lx, eyeY, eyeRx, eyeRy, theme, 0, 0.8, isFeline)}
-          {renderIrisEye(rx, eyeY, eyeRx, eyeRy, theme, 0, 0.8, isFeline)}
+          {renderIrisEye(lx, eyeY, eyeRx, eyeRy, theme, 0, state === 'failure' ? 1.1 : 0.8, isFeline)}
+          {renderIrisEye(rx, eyeY, eyeRx, eyeRy, theme, 0, state === 'failure' ? 1.1 : 0.8, isFeline)}
         </g>
       );
     }
@@ -135,6 +135,12 @@ function renderCharacterFace(
     }
     if (state === 'success' || reactionId === 'excited' || reactionId === 'proud') {
       return <path d="M73 89 Q80 96 87 89" fill="none" stroke={mouthColor} strokeWidth="1.8" strokeLinecap="round" />;
+    }
+    if (state === 'failure') {
+      return <path d="M74 92 Q80 87.5 86 92" fill="none" stroke="#9f3e3b" strokeWidth="1.9" strokeLinecap="round" />;
+    }
+    if (state === 'executing') {
+      return <path d="M76 90 Q80 91.2 84 90" fill="none" stroke="#146a59" strokeWidth="1.75" strokeLinecap="round" />;
     }
     if (state === 'confused' || reactionId === 'confused' || reactionId === 'concerned') {
       return <path d="M75 91 Q80 88.5 85 91" fill="none" stroke={mouthColor} strokeWidth="1.7" strokeLinecap="round" />;
@@ -167,6 +173,17 @@ function renderCharacterFace(
           <circle cx="72" cy="99" r="1.5" opacity="0.65" />
           <circle cx="80" cy="99" r="1.8" opacity="0.9" />
           <circle cx="88" cy="99" r="1.5" opacity="0.65" />
+        </g>
+      )}
+      {state === 'executing' && (
+        <g fill="#146a59">
+          <rect x="70" y="98" width="6" height="2.4" rx="1.2" opacity="0.9" />
+          <rect x="78" y="98" width="12" height="2.4" rx="1.2" opacity="0.45" />
+        </g>
+      )}
+      {state === 'failure' && (
+        <g stroke="#b45349" strokeWidth="1.6" strokeLinecap="round" opacity="0.85">
+          <path d="M116 49 L122 55 M122 49 L116 55" />
         </g>
       )}
       {(state === 'success' || reactionId === 'excited' || reactionId === 'proud') && (
@@ -205,15 +222,19 @@ export function StudioCharacter({
         ? 'animate-companio-listen'
         : state === 'thinking'
           ? 'animate-companio-think'
-          : state === 'success' || reactionId === 'excited' || reactionId === 'proud'
-            ? 'animate-companio-celebrate'
-            : reactionId === 'playful'
-              ? 'animate-companio-playful'
-              : reactionId === 'concerned'
-                ? 'animate-companio-concerned'
-                : state === 'sleeping'
-                  ? ''
-                  : 'animate-companio-idle';
+          : state === 'executing'
+            ? 'animate-companio-execute'
+            : state === 'failure'
+              ? 'animate-companio-failure'
+              : state === 'success' || reactionId === 'excited' || reactionId === 'proud'
+                ? 'animate-companio-celebrate'
+                : reactionId === 'playful'
+                  ? 'animate-companio-playful'
+                  : reactionId === 'concerned'
+                    ? 'animate-companio-concerned'
+                    : state === 'sleeping'
+                      ? ''
+                      : 'animate-companio-idle';
   const blinkClass = state === 'idle' ? 'companio-blink' : '';
 
   // Keep per-character identifier references explicit for character-specific styling checks
