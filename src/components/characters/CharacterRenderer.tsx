@@ -1,10 +1,11 @@
 import React from 'react';
-import { CharacterId, CharacterState } from '../../types';
+import { CharacterId, CharacterReactionId, CharacterState } from '../../types';
 import { StudioCharacter } from './StudioCharacter';
 
 interface Props {
   characterId: CharacterId;
   state: CharacterState;
+  reactionId?: CharacterReactionId;
   scale?: number;
   audioLevel?: number;
   customAssetUrl?: string;
@@ -13,6 +14,7 @@ interface Props {
 export const CharacterRenderer: React.FC<Props> = ({
   characterId,
   state,
+  reactionId = 'idle',
   scale = 1,
   audioLevel = 0,
   customAssetUrl
@@ -28,6 +30,8 @@ export const CharacterRenderer: React.FC<Props> = ({
           alt="Custom Character" 
           className={`w-36 h-36 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.2)] ${
             state === 'success' ? 'animate-companio-celebrate' :
+            state === 'failure' ? 'animate-companio-failure' :
+            state === 'executing' ? 'animate-companio-execute' :
             state === 'waking' ? 'animate-companio-wake' :
             state === 'listening' ? 'animate-companio-listen' :
             state === 'thinking' ? 'animate-companio-think' :
@@ -38,5 +42,5 @@ export const CharacterRenderer: React.FC<Props> = ({
     );
   }
 
-  return <StudioCharacter characterId={characterId} state={state} scale={scale} audioLevel={audioLevel} />;
+  return <StudioCharacter characterId={characterId} state={state} reactionId={reactionId} scale={scale} audioLevel={audioLevel} />;
 };

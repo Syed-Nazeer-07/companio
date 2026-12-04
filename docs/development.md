@@ -9,25 +9,24 @@
              Voice / text
                   |
                   v
-        Companion overlay (React)
+    Companion overlay (React · WS_EX_TRANSPARENT hit-test)
                   |
                   v
-       Intent + safety validation
+    Hybrid router + GBNF action registry & safety validation
                   |
                   v
           Electron IPC bridge
                   |
-        +---------+---------+
-        |         |         |
-        v         v         v
-   Windows tools  Browser   Local AI*
-        |         |         |
-        +---------+---------+
+   +--------------+--------------+--------------+
+   |              |              |              |
+   v              v              v              v
+Windows       Browser     Managed Local AI    Cloud AI
+ tools       handoff/Edge  (llama-server)    (DPAPI)
+   |              |              |              |
+   +--------------+--------------+--------------+
                   |
                   v
-         Outcome + local history
-
-* Optional: separately running Ollama / LM Studio
+       Verified outcome + local history
 ```
 
 **Native execution lives in Electron.** Standard links and searches are handed to the Windows default browser. Interactive managed-browser tasks use a **separate Microsoft Edge profile**, not arbitrary tabs in the user's daily browser.
@@ -38,11 +37,12 @@
 | --- | --- |
 | Desktop shell | Electron, Node.js, Windows APIs, PowerShell |
 | Interface | React 19, TypeScript, Vite |
-| Styling and motion | Tailwind CSS, Framer Motion, SVG |
-| Browser automation | Playwright Core, Microsoft Edge |
-| Speech | Windows System.Speech, Web Speech APIs, optional whisper.cpp |
-| Data | Electron user-data JSON, browser localStorage, experimental in-memory sql.js |
-| Packaging | Electron Builder, NSIS, GitHub Actions |
+| Styling and motion | Tailwind CSS, Light Studio & Dark Obsidian CSS tokens, SVG state animations (`10` character states) |
+| Browser automation | Default OS browser handoff, Playwright Core, isolated Microsoft Edge profile |
+| Speech | Bundled `whisper-cli.exe` (`whisper.cpp` b5454 + `ggml-base.en-q5_1.bin`), Windows OneCore voices |
+| AI runtime & security | Managed loopback `llama.cpp` server (`Bearer` token), 6 DPAPI-protected Cloud AI providers, optional Ollama/LM Studio |
+| Data | Electron user-data JSON history & settings, `safeStorage` secrets, curated long-term memories |
+| Packaging | Electron Builder, DPI-aware NSIS (`build/installer.nsh`), GitHub Actions (`x64` & native `windows-11-arm`) |
 
 ## Development
 
@@ -64,11 +64,12 @@ Useful scripts:
 | Command | Purpose |
 | --- | --- |
 | `npm run build` | TypeScript validation and production UI build |
-| `npm run test:unit` | Unit and regression suite |
-| `npm run test:desktop-smoke` | Electron startup/IPC smoke tests (Windows) |
+| `npm run test:unit` | Unit, security, visual, website and 118-case intelligence regression suite |
+| `npm run test:desktop-smoke` | Packaged Electron startup/IPC smoke tests (Windows) |
+| `npm run test:e2e` | Packaged desktop end-to-end suite (onboarding, settings, voice, overlay, teardown) |
 | `npm run test:tools` | Interactive native automation tests; **can affect Windows state** |
-| `npm run dist:x64` | Package an x64 Windows installer |
-| `npm run dist:arm64` | Package an ARM64 Windows installer |
+| `npm run dist:x64` | Package an x64 Windows NSIS installer |
+| `npm run dist:arm64` | Package an ARM64 Windows NSIS installer |
 | `npm run dist:portable` | Build an optional portable package |
 
 Windows installer output is written under `release/`. The GitHub Actions [CI workflow](../.github/workflows/ci.yml) runs the automated build/security checks; the [release workflow](../.github/workflows/release.yml) prepares architecture-specific installers. Passing CI does not guarantee that voice recognition, browser automation, or startup has been verified on every physical device.
