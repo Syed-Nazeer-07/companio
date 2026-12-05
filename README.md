@@ -44,18 +44,26 @@ Sparky · Pixel · Mochi · Cloudie · Kiko · Boba
 
 </div>
 
-Character illustrations are representative artwork, not screenshots of the running application.
+Character designs reflect the redesigned vector artwork rendered live in Companio's overlay and Control Center.
+
+### Real desktop captures (RC.28 · Windows 11 ARM64)
+
+<p align="center">
+  <img src="website/assets/screens/overlay-live-ai.png" width="240" alt="Floating overlay running managed local Qwen 2.5 1.5B" />
+  <img src="website/assets/screens/ai-hub.png" width="320" alt="Companio AI Intelligence Hub" />
+  <img src="website/assets/screens/character-studio.png" width="320" alt="Companio Character Studio" />
+</p>
 
 ## Download
 
-**Current Windows preview: v1.1.0-rc.27**
+**Current Windows preview: v1.1.0-rc.28**
 
 | Device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.27/Companio-Setup-1.1.0-rc.27-arm64.exe) |
-| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.27/Companio-Setup-1.1.0-rc.27-x64.exe) |
+| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-arm64.exe) (`205.58 MiB`) |
+| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-x64.exe) (`211.70 MiB`) |
 
-Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.27). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
+Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.28). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
 
 After installing, press **Ctrl + Shift + Space** to summon Companio. Select a character and use the command bar or microphone.
 
