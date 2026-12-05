@@ -41,8 +41,10 @@ const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse } = require('./automa
 
 let overlayWindow = null;
 let dashboardWindow = null;
+let setupWindow = null;
 let tray = null;
 let currentShortcut = 'CommandOrControl+Shift+Space';
+const INSTALLER_SETUP_MODE = process.argv.includes('--installer-setup');
 let overlayPreferences = { alwaysOnTop: true, snapToEdge: true };
 let overlayMouseIgnored = true;
 let overlayDragging = false;
@@ -90,7 +92,7 @@ const managedModelManager = new ManagedModelManager({
 const captureScreenshot = () => captureScreenshotWithFallback({winAppsController, desktopCapturer, screen});
 
 function broadcastManagedAiEvent(channel, payload) {
-  for (const win of [dashboardWindow, overlayWindow]) {
+  for (const win of [dashboardWindow, overlayWindow, setupWindow]) {
     if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
       try { win.webContents.send(channel, payload); } catch {}
     }
@@ -132,7 +134,7 @@ function isTrustedAppURL(raw) {
 
 function isTrustedSender(event) {
   const win = BrowserWindow.fromWebContents(event.sender);
-  return !!win && (win === overlayWindow || win === dashboardWindow)
+  return !!win && (win === overlayWindow || win === dashboardWindow || win === setupWindow)
     && event.senderFrame === event.sender.mainFrame
     && isTrustedAppURL(event.sender.getURL());
 }
@@ -373,7 +375,7 @@ function createDashboardWindow() {
     minHeight: 640,
     title: 'Companio — Control Center',
     icon: path.join(__dirname, '../build/icon.ico'),
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0e1013',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -388,6 +390,40 @@ function createDashboardWindow() {
 
   dashboardWindow.on('closed', () => {
     dashboardWindow = null;
+  });
+}
+
+function createSetupBootstrapperWindow() {
+  if (setupWindow && !setupWindow.isDestroyed()) {
+    setupWindow.show();
+    setupWindow.focus();
+    return;
+  }
+
+  setupWindow = new BrowserWindow({
+    width: 900,
+    height: 680,
+    minWidth: 740,
+    minHeight: 560,
+    title: 'Companio — Setup Bootstrapper',
+    icon: path.join(__dirname, '../build/icon.ico'),
+    backgroundColor: '#0e1013',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    }
+  });
+  protectWindow(setupWindow);
+  loadWindowContent(setupWindow, 'setup');
+
+  setupWindow.on('closed', () => {
+    setupWindow = null;
+    if (INSTALLER_SETUP_MODE && (!overlayWindow || overlayWindow.isDestroyed()) && !app.isQuitting) {
+      app.quit();
+    }
   });
 }
 
@@ -918,6 +954,29 @@ secureHandle('toggle-dashboard', async (_, show) => {
   return true;
 });
 
+secureHandle('open-setup-bootstrapper', async () => {
+  if (SMOKE_TEST) return false;
+  createSetupBootstrapperWindow();
+  return true;
+});
+
+secureHandle('complete-setup-bootstrapper', async (_, options = {}) => {
+  const launchDashboard = Boolean(options && options.launchDashboard);
+  const launchOverlay = options?.launchOverlay !== false;
+  if (launchOverlay && (!overlayWindow || overlayWindow.isDestroyed())) {
+    createOverlayWindow();
+    if (!tray) setupTray();
+    registerHotkeys();
+  }
+  if (launchDashboard) {
+    createDashboardWindow();
+  }
+  if (setupWindow && !setupWindow.isDestroyed()) {
+    setupWindow.close();
+  }
+  return true;
+});
+
 secureHandle('save-overlay-position', async (event, position) => {
   if (event.sender !== overlayWindow?.webContents || !validPosition(position)) return false;
   return savePosition(position.x, position.y);
@@ -1165,7 +1224,7 @@ app.whenReady().then(async () => {
   if (session && session.defaultSession) {
     const trusted = (wc) => {
       const win = BrowserWindow.fromWebContents(wc);
-      return !!win && (win === overlayWindow || win === dashboardWindow) && isTrustedAppURL(wc.getURL());
+      return !!win && (win === overlayWindow || win === dashboardWindow || win === setupWindow) && isTrustedAppURL(wc.getURL());
     };
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
       const sameTrustedDocument = trusted(wc) && !!details?.requestingUrl && isTrustedAppURL(details.requestingUrl);
@@ -1393,13 +1452,21 @@ app.whenReady().then(async () => {
     return;
   }
 
-  createOverlayWindow();
-  setupTray();
-  registerHotkeys();
+  if (INSTALLER_SETUP_MODE) {
+    createSetupBootstrapperWindow();
+  } else {
+    createOverlayWindow();
+    setupTray();
+    registerHotkeys();
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createOverlayWindow();
+      if (INSTALLER_SETUP_MODE) {
+        createSetupBootstrapperWindow();
+      } else {
+        createOverlayWindow();
+      }
     }
   });
 });

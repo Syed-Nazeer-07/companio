@@ -14,6 +14,8 @@ const desktopAPI = {
 
   // Window management
   toggleDashboard: (show) => ipcRenderer.invoke('toggle-dashboard', show),
+  openSetupBootstrapper: () => ipcRenderer.invoke('open-setup-bootstrapper'),
+  completeSetupBootstrapper: (options) => ipcRenderer.invoke('complete-setup-bootstrapper', options),
   hideOverlay: () => ipcRenderer.invoke('hide-overlay'),
   showOverlay: () => ipcRenderer.invoke('show-overlay'),
   notifyOverlayReady: () => ipcRenderer.invoke('overlay-ready'),

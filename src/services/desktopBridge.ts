@@ -7,6 +7,8 @@ interface CompanioDesktopAPI {
   setMute: (mute: boolean) => Promise<any>;
   takeScreenshot: () => Promise<any>;
   toggleDashboard: (show?: boolean) => Promise<boolean>;
+  openSetupBootstrapper?: () => Promise<boolean>;
+  completeSetupBootstrapper?: (options?: { launchDashboard?: boolean; launchOverlay?: boolean }) => Promise<boolean>;
   setIgnoreMouseEvents: (ignore: boolean) => Promise<boolean> | void;
   setOverlayInteractiveRects?: (rects: Array<{ x: number; y: number; width: number; height: number }>) => Promise<boolean>;
   getOverlayBounds?: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
@@ -267,6 +269,28 @@ export const desktopBridge = {
     // Web fallback: navigate query param
     const url = new URL(window.location.href);
     url.searchParams.set('view', show === false ? 'overlay' : 'dashboard');
+    window.location.href = url.toString();
+    return true;
+  },
+
+  async openSetupBootstrapper(): Promise<boolean> {
+    const api = getDesktopAPI();
+    if (api?.openSetupBootstrapper) {
+      return await api.openSetupBootstrapper();
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'setup');
+    window.location.href = url.toString();
+    return true;
+  },
+
+  async completeSetupBootstrapper(options?: { launchDashboard?: boolean; launchOverlay?: boolean }): Promise<boolean> {
+    const api = getDesktopAPI();
+    if (api?.completeSetupBootstrapper) {
+      return await api.completeSetupBootstrapper(options);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', options?.launchDashboard ? 'dashboard' : 'overlay');
     window.location.href = url.toString();
     return true;
   },

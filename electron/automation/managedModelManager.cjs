@@ -413,17 +413,38 @@ class ManagedModelManager {
 
   listModels() {
     const cfg = this.readConfig();
+    const totalRamGB = Number((os.totalmem() / 1073741824).toFixed(1));
+    const defaultVariant = this.runtimeVariantFor(this.arch === 'arm64' ? 'arm64-cpu' : 'x64-cpu');
+    const runtimeSizeBytes = defaultVariant?.sizeBytes || 0;
+    const runtimeSizeDisplay = defaultVariant?.sizeDisplay || '14 MB';
+    const formatSize = (bytes) => bytes >= 1073741824
+      ? `${(bytes / 1073741824).toFixed(2)} GB`
+      : `${Math.round(bytes / 1048576)} MB`;
+    const speedSummaries = {
+      'qwen3-0.6b': 'Fastest response · Lowest RAM (~0.65 GB) · Everyday commands & quick Q&A',
+      'qwen2.5-1.5b': 'Recommended balance · Fast ARM64/x64 throughput · Strong reasoning & commands',
+      'qwen3-1.7b': 'Higher reasoning depth · Compact 1.03 GB footprint · Thinking-capable Qwen 3',
+      'smollm2-1.7b': 'Lightweight instruction tuning · Smooth CPU speed · Everyday conversation',
+      'qwen3-4b': 'Highest accuracy & multi-step planning · Needs 16+ GB RAM · Slower on CPU'
+    };
     const builtIn = Object.values(this.catalog).map((m) => {
       const filePath = path.join(this.modelsDir, m.filename);
       const partialPath = filePath + '.part';
       const installed = this.isModelInstalled(m.id);
       const partialBytes = fs.existsSync(partialPath) ? fs.statSync(partialPath).size : 0;
+      const totalRequiredBytes = (m.sizeBytes || 0) + runtimeSizeBytes;
       return {
         ...m,
         custom: false,
         filePath,
         installed,
         partialBytes,
+        runtimeSizeBytes,
+        runtimeSizeDisplay,
+        totalRequiredBytes,
+        totalRequiredDisplay: formatSize(totalRequiredBytes),
+        compatible: totalRamGB >= (m.minRamGB || 4),
+        speedQualitySummary: speedSummaries[m.id] || m.description,
         active: cfg.activeModelId === m.id,
         recommended: m.id === this.defaultModelId
       };

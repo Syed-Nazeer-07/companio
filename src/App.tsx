@@ -1,20 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { AppSettings, CharacterId } from './types';
 import { dbService } from './services/dbService';
 import { desktopBridge, isNativeDesktop } from './services/desktopBridge';
 import { DesktopCompanionOverlay } from './components/overlay/DesktopCompanionOverlay';
-import { DashboardLayout, DashboardTab } from './components/dashboard/DashboardLayout';
-import { HomePage } from './components/dashboard/HomePage';
-import { CharacterStudioPage } from './components/dashboard/CharacterStudioPage';
-import { AutomationPage } from './components/dashboard/AutomationPage';
-import { AiConfigPage } from './components/dashboard/AiConfigPage';
-import { VoiceSettingsPage } from './components/dashboard/VoiceSettingsPage';
-import { HistoryPage } from './components/dashboard/HistoryPage';
-import { SettingsPage } from './components/dashboard/SettingsPage';
-import { HelpPage } from './components/dashboard/HelpPage';
+import type { DashboardTab } from './components/dashboard/DashboardLayout';
 import { migrateVoicePreferences } from './services/voicePreferences';
 import { DEFAULT_SETTINGS } from './services/defaultSettings';
-import { SetupWizardModal } from './components/onboarding/SetupWizardModal';
+
+const DashboardLayout = lazy(() => import('./components/dashboard/DashboardLayout').then(m => ({ default: m.DashboardLayout })));
+const HomePage = lazy(() => import('./components/dashboard/HomePage').then(m => ({ default: m.HomePage })));
+const CharacterStudioPage = lazy(() => import('./components/dashboard/CharacterStudioPage').then(m => ({ default: m.CharacterStudioPage })));
+const AutomationPage = lazy(() => import('./components/dashboard/AutomationPage').then(m => ({ default: m.AutomationPage })));
+const AiConfigPage = lazy(() => import('./components/dashboard/AiConfigPage').then(m => ({ default: m.AiConfigPage })));
+const VoiceSettingsPage = lazy(() => import('./components/dashboard/VoiceSettingsPage').then(m => ({ default: m.VoiceSettingsPage })));
+const HistoryPage = lazy(() => import('./components/dashboard/HistoryPage').then(m => ({ default: m.HistoryPage })));
+const SettingsPage = lazy(() => import('./components/dashboard/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const HelpPage = lazy(() => import('./components/dashboard/HelpPage').then(m => ({ default: m.HelpPage })));
+const SetupWizardModal = lazy(() => import('./components/onboarding/SetupWizardModal').then(m => ({ default: m.SetupWizardModal })));
+const SetupBootstrapperView = lazy(() => import('./components/onboarding/SetupBootstrapperView').then(m => ({ default: m.SetupBootstrapperView })));
 
 // Merge nested preferences so older, partial, or malformed saved settings
 // cannot replace an entire settings section with null or missing fields.
@@ -41,7 +44,7 @@ export const App: React.FC = () => {
   const [historyReady, setHistoryReady] = useState(false);
 
   const [currentTab, setCurrentTab] = useState<DashboardTab>('home');
-  const [viewMode, setViewMode] = useState<'overlay' | 'dashboard'>('overlay');
+  const [viewMode, setViewMode] = useState<'overlay' | 'dashboard' | 'setup'>('overlay');
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
 
   useEffect(() => {
@@ -61,7 +64,9 @@ export const App: React.FC = () => {
     // Check query params for initial view
     const urlParams = new URLSearchParams(window.location.search);
     const view = urlParams.get('view');
-    if (view === 'dashboard') {
+    if (view === 'setup') {
+      setViewMode('setup');
+    } else if (view === 'dashboard') {
       setViewMode('dashboard');
       if (!settings.firstTimeSetupDone) {
         setIsOnboardingOpen(true);
@@ -179,78 +184,92 @@ export const App: React.FC = () => {
     );
   }
 
+  // Setup Bootstrapper window (?view=setup)
+  if (viewMode === 'setup') {
+    return (
+      <Suspense fallback={<div className="w-screen h-screen bg-[#0e1013] flex items-center justify-center text-xs text-zinc-400">Preparing setup...</div>}>
+        <SetupBootstrapperView
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+        />
+      </Suspense>
+    );
+  }
+
   // Main Dashboard / Control Center (roomy 1140x760 centered window)
   return (
-    <DashboardLayout
-      currentTab={currentTab}
-      onSelectTab={setCurrentTab}
-      settings={settings}
-      onLaunchOverlay={handleLaunchOverlay}
-    >
-      {currentTab === 'home' && (
-        <HomePage
-          settings={settings}
-          onNavigate={(tab) => setCurrentTab(tab)}
-          onLaunchOverlay={handleLaunchOverlay}
-        />
-      )}
-      {currentTab === 'characters' && (
-        <CharacterStudioPage
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-        />
-      )}
-      {currentTab === 'automation' && <AutomationPage />}
-      {currentTab === 'ai' && (
-        <AiConfigPage
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-        />
-      )}
-      {currentTab === 'voice' && (
-        <VoiceSettingsPage
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-        />
-      )}
-      {currentTab === 'history' && (
-        <HistoryPage
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-        />
-      )}
-      {currentTab === 'settings' && (
-        <SettingsPage
-          onNavigate={setCurrentTab}
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-        />
-      )}
-      {currentTab === 'help' && (
-        <HelpPage
-          onStartOnboarding={() => setIsOnboardingOpen(true)}
-        />
-      )}
-
-      {/* Setup Wizard is rendered centered and roomy inside the Control Center */}
-      <SetupWizardModal
-        isOpen={isOnboardingOpen}
+    <Suspense fallback={<div className="w-screen h-screen bg-[#0e1013] flex items-center justify-center text-xs text-zinc-400">Loading Control Center...</div>}>
+      <DashboardLayout
+        currentTab={currentTab}
+        onSelectTab={setCurrentTab}
         settings={settings}
-        onUpdateLive={handleUpdateSettings}
-        onComplete={(upd) => {
-          handleUpdateSettings(upd);
-          setIsOnboardingOpen(false);
-        }}
-        onClose={() => {
-          // Skipping character selection should still leave a usable default
-          // assistant and avoid repeating setup on every restart.
-          if (!settingsRef.current.firstTimeSetupDone) {
-            handleUpdateSettings({ firstTimeSetupDone: true });
-          }
-          setIsOnboardingOpen(false);
-        }}
-      />
-    </DashboardLayout>
+        onLaunchOverlay={handleLaunchOverlay}
+      >
+        {currentTab === 'home' && (
+          <HomePage
+            settings={settings}
+            onNavigate={(tab) => setCurrentTab(tab)}
+            onLaunchOverlay={handleLaunchOverlay}
+          />
+        )}
+        {currentTab === 'characters' && (
+          <CharacterStudioPage
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+        {currentTab === 'automation' && <AutomationPage />}
+        {currentTab === 'ai' && (
+          <AiConfigPage
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+        {currentTab === 'voice' && (
+          <VoiceSettingsPage
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+        {currentTab === 'history' && (
+          <HistoryPage
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+        {currentTab === 'settings' && (
+          <SettingsPage
+            onNavigate={setCurrentTab}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        )}
+        {currentTab === 'help' && (
+          <HelpPage
+            onStartOnboarding={() => setIsOnboardingOpen(true)}
+          />
+        )}
+
+        {/* Setup Wizard is rendered centered and roomy inside the Control Center */}
+        <SetupWizardModal
+          isOpen={isOnboardingOpen}
+          settings={settings}
+          onUpdateLive={handleUpdateSettings}
+          onComplete={(upd) => {
+            handleUpdateSettings(upd);
+            setIsOnboardingOpen(false);
+          }}
+          onClose={() => {
+            // Skipping character selection should still leave a usable default
+            // assistant and avoid repeating setup on every restart.
+            if (!settingsRef.current.firstTimeSetupDone) {
+              handleUpdateSettings({ firstTimeSetupDone: true });
+            }
+            setIsOnboardingOpen(false);
+          }}
+        />
+      </DashboardLayout>
+    </Suspense>
   );
 };
 

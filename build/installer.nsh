@@ -30,7 +30,10 @@
   !macro customPageAfterChangeDir
     Page custom CompanioAiSetupPageCreate CompanioAiSetupPageLeave
     !define MUI_FINISHPAGE_TITLE "Companio is Ready"
-    !define MUI_FINISHPAGE_TEXT "Companio has finished installing. Launch Companio from the Start Menu or Desktop shortcut to meet your companion and apply your selected AI configuration."
+    !define MUI_FINISHPAGE_TEXT "Companio has finished installing. Launch the Companio Setup Bootstrapper now to verify your hardware, download private on-device AI with real progress & SHA-256 verification, or start immediately."
+    !define MUI_FINISHPAGE_RUN "$INSTDIR\Companio.exe"
+    !define MUI_FINISHPAGE_RUN_PARAMETERS "--installer-setup"
+    !define MUI_FINISHPAGE_RUN_TEXT "Launch Companio Setup Bootstrapper now"
 
     Function CompanioAiSetupPageCreate
       ${If} ${Silent}

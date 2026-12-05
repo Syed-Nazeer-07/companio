@@ -38,6 +38,8 @@ test('Phase 4 small bootstrapper installer architecture includes HiDPI NSIS setu
 
   // Must remain completely non-blocking during silent /S automated CI installs
   assert.match(nsh, /\$\{If\}\s+\$\{Silent\}|IfSilent/);
+  assert.match(nsh, /MUI_FINISHPAGE_RUN\s+"\$INSTDIR\\Companio\.exe"/);
+  assert.match(nsh, /MUI_FINISHPAGE_RUN_PARAMETERS\s+"--installer-setup"/);
 });
 
 test('prepare-bundled-voice copies only runtime binaries and DLLs without whisper test/bench tools', () => {
