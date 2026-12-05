@@ -60,7 +60,7 @@ export const DashboardLayout: React.FC<Props> = ({
     <div className="control-center">
       <aside className="control-sidebar">
         <div className="control-brand">
-          <img src={`${import.meta.env.BASE_URL}companio-icon.svg`} alt="" width="32" height="32"/>
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true"><path d="M26 9a13 13 0 1 0 0 18" stroke="currentColor" strokeWidth="5" strokeLinecap="round"/><path d="M26 15v6" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/></svg>
           <div><h1>Companio</h1><small>Control Center</small></div>
         </div>
         <nav aria-label="Control Center" className="control-nav">

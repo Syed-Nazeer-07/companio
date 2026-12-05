@@ -2,7 +2,7 @@ import { AppSettings } from '../types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   firstTimeSetupDone: false,
-  theme: 'light',
+  theme: 'dark',
   activationShortcut: 'Ctrl+Shift+Space',
   characterId: 'sparky',
   characterName: 'Companio',

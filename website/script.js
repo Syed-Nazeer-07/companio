@@ -27,9 +27,12 @@ function renderExample(option) {
   if (safetyTag) {
     safetyTag.textContent = option.dataset.safety || 'Allowlisted action';
   }
-  result.parentElement.classList.remove('changed');
-  void result.parentElement.offsetWidth;
-  result.parentElement.classList.add('changed');
+  const flow = result.closest('.command-flow');
+  if (flow) {
+    flow.classList.remove('flow-run');
+    void flow.offsetWidth;
+    flow.classList.add('flow-run');
+  }
 }
 
 for (const option of options) {
@@ -54,6 +57,7 @@ for (const tab of screenTabs) {
     screenImg.src = tab.dataset.screenSrc || '';
     screenImg.alt = tab.dataset.screenAlt || '';
     screenCaption.textContent = tab.dataset.screenCaption || '';
+    if (!reducedMotion.matches && typeof screenImg.animate === 'function') screenImg.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
   });
 }
 
@@ -131,4 +135,19 @@ if ('IntersectionObserver' in window) {
     }
   }, { rootMargin: '-25% 0px -50% 0px' });
   for (const link of links) { const target = document.querySelector(link.getAttribute('href')); if (target) navObserver.observe(target); }
+}
+
+const progress = document.querySelector('.scroll-progress');
+if (progress) {
+  let scheduled = false;
+  function drawProgress() {
+    scheduled = false;
+    const total = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = total > 0 ? Math.max(0, Math.min(1, window.scrollY / total)) : 0;
+    progress.style.transform = 'scaleX(' + ratio + ')';
+  }
+  function scheduleProgress() { if (!scheduled) { scheduled = true; requestAnimationFrame(drawProgress); } }
+  window.addEventListener('scroll', scheduleProgress, { passive: true });
+  window.addEventListener('resize', scheduleProgress);
+  drawProgress();
 }

@@ -120,3 +120,12 @@ test('all 10 required character states are defined, rendered, and triggered on r
  assert.match(overlaySrc,/setCharacterState\('listening'\)/);
  assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
 });
+
+ test('desktop and website share the Signal Studio palette and reduced-motion behavior',()=>{
+  const desktop=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
+  const site=fs.readFileSync(path.join(root,'website/styles.css'),'utf8');
+  for(const color of ['#101114','#17191d','#1e2127','#bccbe2','#f5f5f3','#405b85']){assert.ok(desktop.includes(color));assert.ok(site.includes(color));}
+  assert.match(desktop,/signalPageIn/);
+  assert.match(desktop,/prefers-reduced-motion/);
+  assert.match(desktop,/\.companio-overlay/);
+ });

@@ -50,3 +50,12 @@ test('all internal navigation targets exist, command & screenshot switchers work
   assert.match(js, /option\.dataset\.command/);
   assert.match(js, /dataset\.screenSrc/);
 });
+
+ test('hero showcases the real app and no longer duplicates a fake workspace', () => {
+   assert.match(html, /class="hero-preview" id="desktop-views"/);
+   assert.match(html, /id="screen-image" src="assets\/screens\/ai-hub.png"/);
+   assert.doesNotMatch(html, /class="hero-device"|class="device-command"/);
+   assert.match(html, /id="example-safety-tag"/);
+   assert.match(css, /prefers-reduced-motion/);
+   assert.match(js, /flow-run/);
+ });
