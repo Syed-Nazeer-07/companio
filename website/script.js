@@ -82,28 +82,6 @@ const year = document.getElementById('year');
 if (year) year.textContent = String(new Date().getFullYear());
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-const presence = document.querySelector('[data-tilt]');
-if (presence) {
-  const reset = () => {
-    for (const [key, value] of [['--rx', '0deg'], ['--ry', '0deg'], ['--mx', '50%'], ['--my', '45%']]) {
-      presence.style.setProperty(key, value);
-    }
-  };
-  presence.addEventListener('pointermove', (event) => {
-    if (reducedMotion.matches || !finePointer.matches) return;
-    const bounds = presence.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
-    presence.style.setProperty('--rx', String((0.5 - y) * 5) + 'deg');
-    presence.style.setProperty('--ry', String((x - 0.5) * 5) + 'deg');
-    presence.style.setProperty('--mx', String(x * 100) + '%');
-    presence.style.setProperty('--my', String(y * 100) + '%');
-  });
-  presence.addEventListener('pointerleave', reset);
-  reducedMotion.addEventListener?.('change', reset);
-}
-
 const profileOptions = [...document.querySelectorAll('.profile-option')];
 const sculpture = document.querySelector('.profile-sculpture');
 const profileName = document.getElementById('profile-name');
@@ -130,4 +108,27 @@ if ('IntersectionObserver' in window && !reducedMotion.matches) {
     }
   }, { threshold: 0.08 });
   for (const section of document.querySelectorAll('.reveal')) observer.observe(section);
+}
+
+const themeToggle = document.querySelector('.theme-toggle');
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const light = document.documentElement.dataset.theme !== 'light';
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    themeToggle.setAttribute('aria-pressed', String(light));
+    themeToggle.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f5f5f3' : '#101114');
+  });
+}
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('.nav-links a')];
+  const navObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      for (const link of links) {
+        if (link.getAttribute('href') === '#' + entry.target.id) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    }
+  }, { rootMargin: '-25% 0px -50% 0px' });
+  for (const link of links) { const target = document.querySelector(link.getAttribute('href')); if (target) navObserver.observe(target); }
 }
