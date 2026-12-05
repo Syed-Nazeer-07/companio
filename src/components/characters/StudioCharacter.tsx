@@ -2,200 +2,221 @@ import React from 'react';
 import { CharacterId, CharacterReactionId, CharacterState } from '../../types';
 import { characterCollection } from './characterCollection';
 
-interface EyeTheme {
-  iris: string;
-  pupil: string;
-  brow: string;
-  lash: string;
-  almond?: boolean;
-  glassesClearance?: boolean;
+interface OpticsPalette {
+  core: string;
+  soft: string;
+  dim: string;
+  accent: string;
+  angled?: boolean;
+  round?: boolean;
 }
 
-const EYE_THEMES: Record<string, EyeTheme> = {
-  kiko: { iris: '#e59a28', pupil: '#18141c', brow: '#949cb8', lash: '#0f121a', almond: true },
-  pixel: { iris: '#d97706', pupil: '#1d1410', brow: '#782b15', lash: '#271a16', almond: true },
-  mochi: { iris: '#4a2b20', pupil: '#190f0c', brow: '#8f592c', lash: '#241712' },
-  cloudie: { iris: '#3b6ea5', pupil: '#111827', brow: '#4d5d7a', lash: '#1e293b', glassesClearance: true },
-  sparky: { iris: '#167a64', pupil: '#10241f', brow: '#2f6d5c', lash: '#143129' },
-  boba: { iris: '#54291d', pupil: '#160d0a', brow: '#4e1d10', lash: '#22120d' },
+const OPTICS_PALETTES: Record<string, OpticsPalette> = {
+  sparky: { core: '#f4f6f9', soft: '#b8c0ce', dim: '#525968', accent: '#ffffff' },
+  boba: { core: '#eae5dc', soft: '#b8b1a6', dim: '#5c5852', accent: '#f5f2eb', round: true },
+  pixel: { core: '#e5e9f0', soft: '#9aa4b5', dim: '#4b5362', accent: '#ffffff' },
+  mochi: { core: '#f5f6f8', soft: '#c2c8d4', dim: '#5a606e', accent: '#ffffff', round: true },
+  cloudie: { core: '#e2e8f2', soft: '#94a3b8', dim: '#475569', accent: '#f8fafc', round: true },
+  kiko: { core: '#eef2f6', soft: '#9ca3af', dim: '#4b5563', accent: '#ffffff', angled: true },
 };
 
-function renderIrisEye(cx: number, cy: number, rx: number, ry: number, theme: EyeTheme, dx = 0, dy = 0, almond = false) {
-  const path = almond
-    ? `M${cx - rx} ${cy + 0.5} Q${cx} ${cy - ry * 1.15} ${cx + rx} ${cy + 0.5} Q${cx} ${cy + ry * 1.05} ${cx - rx} ${cy + 0.5}Z`
-    : undefined;
+function renderLensPair(
+  lx: number,
+  rx: number,
+  y: number,
+  w: number,
+  h: number,
+  palette: OpticsPalette,
+  dx = 0,
+  dy = 0
+) {
+  if (palette.round) {
+    const rad = Math.max(2.6, Math.min(w, h) * 0.56);
+    return (
+      <g>
+        <circle cx={lx + dx} cy={y + dy} r={rad} fill={palette.core} />
+        <circle cx={rx + dx} cy={y + dy} r={rad} fill={palette.core} />
+        <circle cx={lx + dx - 1} cy={y + dy - 1} r={rad * 0.34} fill={palette.accent} opacity="0.85" />
+        <circle cx={rx + dx - 1} cy={y + dy - 1} r={rad * 0.34} fill={palette.accent} opacity="0.85" />
+      </g>
+    );
+  }
+  if (palette.angled) {
+    const hw = w * 0.56;
+    const hh = h * 0.52;
+    return (
+      <g>
+        <path d={`M${lx + dx - hw} ${y + dy - hh * 0.6} L${lx + dx + hw} ${y + dy - hh * 0.1} L${lx + dx + hw * 0.7} ${y + dy + hh} L${lx + dx - hw * 0.85} ${y + dy + hh * 0.65} Z`} fill={palette.core} />
+        <path d={`M${rx + dx + hw} ${y + dy - hh * 0.6} L${rx + dx - hw} ${y + dy - hh * 0.1} L${rx + dx - hw * 0.7} ${y + dy + hh} L${rx + dx + hw * 0.85} ${y + dy + hh * 0.65} Z`} fill={palette.core} />
+      </g>
+    );
+  }
   return (
     <g>
-      {almond ? (
-        <path d={path} fill={theme.iris} stroke={theme.lash} strokeWidth="1.2" />
-      ) : (
-        <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={theme.iris} stroke={theme.lash} strokeWidth="1.15" />
-      )}
-      <circle cx={cx + dx} cy={cy + dy} r={Math.min(rx, ry) * 0.54} fill={theme.pupil} />
-      <circle cx={cx + dx - 1.9} cy={cy + dy - 2.1} r="1.75" fill="#ffffff" />
-      <circle cx={cx + dx + 1.8} cy={cy + dy + 1.6} r="0.85" fill="#ffffff" opacity="0.85" />
+      <rect x={lx + dx - w / 2} y={y + dy - h / 2} width={w} height={h} rx={Math.min(w, h) / 2} fill={palette.core} />
+      <rect x={rx + dx - w / 2} y={y + dy - h / 2} width={w} height={h} rx={Math.min(w, h) / 2} fill={palette.core} />
     </g>
   );
 }
 
-function renderCharacterFace(
+function renderCharacterOptics(
   characterId: CharacterId,
   state: CharacterState,
   reactionId: CharacterReactionId,
   blinkClass: string,
   audioLevel: number
 ) {
-  const theme = EYE_THEMES[characterId] || EYE_THEMES.kiko;
-  const lx = 61;
-  const rx = 99;
-  const eyeY = 74;
-  const eyeRx = theme.glassesClearance ? 6.2 : 6.8;
-  const eyeRy = state === 'listening' ? 8.1 : state === 'executing' ? 6.6 : state === 'waking' || reactionId === 'excited' ? 7.6 : 7.0;
-  const isFeline = Boolean(theme.almond);
-  const mouthColor = characterId === 'kiko' ? '#c8ccd9' : '#2d1c19';
+  const palette = OPTICS_PALETTES[characterId] || OPTICS_PALETTES.sparky;
+  const lx = 63;
+  const rx = 97;
+  const visorY = 74;
+  const level = Number.isFinite(audioLevel) ? Math.max(0.12, Math.min(1, audioLevel)) : 0.32;
 
-  const gazeDx = state === 'thinking' ? 2.1 : (state === 'confused' || reactionId === 'confused') ? -1.5 : 0;
-  const gazeDy = state === 'thinking' ? -2.2 : state === 'waking' ? -0.8 : state === 'failure' ? 1.1 : 0;
-  const level = Number.isFinite(audioLevel) ? Math.max(0.08, Math.min(1, audioLevel)) : 0.28;
-  const mouthRy = 1.8 + level * 4.4;
+  const gazeDx = state === 'thinking' ? 3 : (state === 'confused' || reactionId === 'confused') ? -2 : 0;
+  const gazeDy = state === 'thinking' ? -2 : state === 'waking' ? -1 : state === 'failure' ? 1.5 : 0;
 
-  const renderEyes = () => {
+  const renderOptics = () => {
     if (state === 'sleeping') {
       return (
         <g>
-          <g fill="none" stroke={theme.lash} strokeWidth="2.1" strokeLinecap="round">
-            <path d={`M${lx - 7} ${eyeY} Q${lx} ${eyeY + 5} ${lx + 7} ${eyeY}`} />
-            <path d={`M${rx - 7} ${eyeY} Q${rx} ${eyeY + 5} ${rx + 7} ${eyeY}`} />
+          <line x1={lx - 6} y1={visorY + 1} x2={lx + 6} y2={visorY + 1} stroke={palette.dim} strokeWidth="2" strokeLinecap="round" />
+          <line x1={rx - 6} y1={visorY + 1} x2={rx + 6} y2={visorY + 1} stroke={palette.dim} strokeWidth="2" strokeLinecap="round" />
+          <g className="companio-zzz" fill={palette.soft} fontSize="10" fontWeight="600" fontFamily="ui-monospace, Consolas, monospace">
+            <text x="122" y="45" opacity="0.72">z</text>
+            <text x="130" y="36" fontSize="11.5" opacity="0.52">Z</text>
           </g>
-          <g className="companio-zzz" fill={theme.brow} fontSize="10" fontWeight="700" fontFamily="sans-serif">
-            <text x="116" y="47" opacity="0.8">z</text>
-            <text x="125" y="38" fontSize="12" opacity="0.65">Z</text>
-          </g>
-        </g>
-      );
-    }
-    if (state === 'success' || reactionId === 'excited' || reactionId === 'proud') {
-      return (
-        <g fill="none" stroke={theme.lash} strokeWidth="2.3" strokeLinecap="round">
-          <path d={`M${lx - 7} ${eyeY + 2} Q${lx} ${eyeY - 6} ${lx + 7} ${eyeY + 2}`} />
-          <path d={`M${rx - 7} ${eyeY + 2} Q${rx} ${eyeY - 6} ${rx + 7} ${eyeY + 2}`} />
-        </g>
-      );
-    }
-    if (reactionId === 'playful') {
-      return (
-        <g className={blinkClass}>
-          <path d={`M${lx - 5} ${eyeY - 10} Q${lx} ${eyeY - 13} ${lx + 5} ${eyeY - 10}`} fill="none" stroke={theme.brow} strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
-          <path d={`M${rx - 5} ${eyeY - 9} Q${rx} ${eyeY - 11.5} ${rx + 5} ${eyeY - 8.5}`} fill="none" stroke={theme.brow} strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
-          {renderIrisEye(lx, eyeY, eyeRx, eyeRy, theme, 1.1, -0.5, isFeline)}
-          <path d={`M${rx - 6.5} ${eyeY + 0.5} Q${rx} ${eyeY - 4} ${rx + 6.5} ${eyeY + 0.5}`} fill="none" stroke={theme.lash} strokeWidth="2.2" strokeLinecap="round" />
-        </g>
-      );
-    }
-    if (state === 'confused' || reactionId === 'confused') {
-      return (
-        <g>
-          <path d={`M${lx - 6} ${eyeY - 11} Q${lx} ${eyeY - 14.5} ${lx + 6} ${eyeY - 10}`} fill="none" stroke={theme.brow} strokeWidth="1.6" strokeLinecap="round" />
-          <path d={`M${rx - 6} ${eyeY - 8} Q${rx} ${eyeY - 9} ${rx + 6} ${eyeY - 10.5}`} fill="none" stroke={theme.brow} strokeWidth="1.6" strokeLinecap="round" />
-          {renderIrisEye(lx, eyeY, eyeRx, eyeRy + 0.6, theme, gazeDx, gazeDy, isFeline)}
-          {renderIrisEye(rx, eyeY + 1, eyeRx, eyeRy - 1.4, theme, gazeDx, gazeDy, isFeline)}
-        </g>
-      );
-    }
-    if (state === 'failure' || reactionId === 'concerned') {
-      return (
-        <g className={blinkClass}>
-          <path d={`M${lx - 5} ${eyeY - 8} Q${lx} ${eyeY - 11.5} ${lx + 5} ${eyeY - 11}`} fill="none" stroke={theme.brow} strokeWidth="1.55" strokeLinecap="round" opacity="0.9" />
-          <path d={`M${rx - 5} ${eyeY - 11} Q${rx} ${eyeY - 11.5} ${rx + 5} ${eyeY - 8}`} fill="none" stroke={theme.brow} strokeWidth="1.55" strokeLinecap="round" opacity="0.9" />
-          {renderIrisEye(lx, eyeY, eyeRx, eyeRy, theme, 0, state === 'failure' ? 1.1 : 0.8, isFeline)}
-          {renderIrisEye(rx, eyeY, eyeRx, eyeRy, theme, 0, state === 'failure' ? 1.1 : 0.8, isFeline)}
         </g>
       );
     }
 
-    const browOffset = state === 'listening' || state === 'waking' ? -10.5 : -9;
+    if (state === 'failure') {
+      return (
+        <g>
+          <g stroke="#e07b72" strokeWidth="2.2" strokeLinecap="round">
+            <path d={`M${lx - 4.5} ${visorY - 4} L${lx + 4.5} ${visorY + 4} M${lx + 4.5} ${visorY - 4} L${lx - 4.5} ${visorY + 4}`} />
+            <path d={`M${rx - 4.5} ${visorY - 4} L${rx + 4.5} ${visorY + 4} M${rx + 4.5} ${visorY - 4} L${rx - 4.5} ${visorY + 4}`} />
+          </g>
+          <rect x="64" y="86" width="32" height="2" rx="1" fill="#e07b72" opacity="0.75" />
+        </g>
+      );
+    }
+
+    if (state === 'success' || reactionId === 'excited' || reactionId === 'proud') {
+      return (
+        <g>
+          <g fill="none" stroke={palette.accent} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d={`M${lx - 6.5} ${visorY + 2} L${lx} ${visorY - 4.5} L${lx + 6.5} ${visorY + 2}`} />
+            <path d={`M${rx - 6.5} ${visorY + 2} L${rx} ${visorY - 4.5} L${rx + 6.5} ${visorY + 2}`} />
+          </g>
+          <path d="M123 47 L124.6 50.8 L128.4 52.4 L124.6 54 L123 57.8 L121.4 54 L117.6 52.4 L121.4 50.8 Z" fill="#e5e7eb" opacity="0.9" />
+        </g>
+      );
+    }
+
+    if (state === 'waking') {
+      return (
+        <g>
+          {renderLensPair(lx, rx, visorY - 1, 10, 12, palette, 0, -0.5)}
+          <rect x="67" y="87" width="26" height="2" rx="1" fill={palette.soft} opacity="0.8" />
+        </g>
+      );
+    }
+
+    if (state === 'listening') {
+      return (
+        <g>
+          {renderLensPair(lx, rx, visorY - 2, 10, 11.5, palette, 0, 0)}
+          <g fill={palette.accent}>
+            <rect x="70" y="85" width="2.4" height="5" rx="1.2" opacity="0.75" />
+            <rect x="75" y="83.5" width="2.4" height="8" rx="1.2" opacity="0.95" />
+            <rect x="80" y="84.5" width="2.4" height="6" rx="1.2" opacity="0.85" />
+            <rect x="85" y="83" width="2.4" height="9" rx="1.2" opacity="0.95" />
+            <rect x="90" y="85" width="2.4" height="5" rx="1.2" opacity="0.75" />
+          </g>
+        </g>
+      );
+    }
+
+    if (state === 'talking') {
+      const hMid = 4 + level * 8.5;
+      const hSide = 3 + level * 5.2;
+      const hOuter = 2.4 + level * 3.0;
+      const waveY = 86;
+      return (
+        <g>
+          {renderLensPair(lx, rx, visorY - 3, 9.5, 8.5, palette, 0, 0)}
+          <g fill={palette.accent}>
+            <rect x="67" y={waveY - hOuter / 2} width="2.5" height={hOuter} rx="1.25" opacity="0.72" />
+            <rect x="72.5" y={waveY - hSide / 2} width="2.5" height={hSide} rx="1.25" opacity="0.88" />
+            <rect x="78.5" y={waveY - hMid / 2} width="3" height={hMid} rx="1.5" opacity="1" />
+            <rect x="84.5" y={waveY - hSide / 2} width="2.5" height={hSide} rx="1.25" opacity="0.88" />
+            <rect x="90" y={waveY - hOuter / 2} width="2.5" height={hOuter} rx="1.25" opacity="0.72" />
+          </g>
+        </g>
+      );
+    }
+
+    if (state === 'executing') {
+      return (
+        <g>
+          {renderLensPair(lx, rx, visorY - 2, 11, 7, palette, 0, 0)}
+          <rect x="58" y="86" width="44" height="2.6" rx="1.3" fill={palette.dim} />
+          <rect x="58" y="86" width="24" height="2.6" rx="1.3" fill={palette.accent} />
+        </g>
+      );
+    }
+
+    if (state === 'thinking') {
+      return (
+        <g>
+          {renderLensPair(lx, rx, visorY - 2, 9.5, 7, palette, gazeDx, gazeDy)}
+          <g fill={palette.soft} className="companio-think-scan">
+            <rect x="69" y="86" width="4" height="2.6" rx="1.3" opacity="0.55" />
+            <rect x="76" y="86" width="8" height="2.6" rx="1.3" opacity="0.95" />
+            <rect x="87" y="86" width="4" height="2.6" rx="1.3" opacity="0.55" />
+          </g>
+        </g>
+      );
+    }
+
+    if (state === 'confused' || reactionId === 'confused') {
+      return (
+        <g>
+          <rect x={lx - 5} y={visorY - 5} width="10" height="8" rx="3.5" fill={palette.core} />
+          <rect x={rx - 5} y={visorY - 1} width="10" height="4.5" rx="2.2" fill={palette.soft} />
+          <line x1="72" y1="87" x2="88" y2="85" stroke={palette.soft} strokeWidth="2" strokeLinecap="round" />
+        </g>
+      );
+    }
+
+    if (reactionId === 'playful') {
+      return (
+        <g className={blinkClass}>
+          {renderLensPair(lx, lx, visorY - 1, 9.5, 9, palette, 0, 0)}
+          <path d={`M${rx - 6} ${visorY + 1} L${rx} ${visorY - 3} L${rx + 6} ${visorY + 1}`} fill="none" stroke={palette.accent} strokeWidth="2.2" strokeLinecap="round" />
+        </g>
+      );
+    }
+
+    if (reactionId === 'concerned') {
+      return (
+        <g className={blinkClass}>
+          {renderLensPair(lx, rx, visorY + 0.5, 9.5, 7, palette, 0, 1)}
+          <rect x="68" y="87" width="24" height="2" rx="1" fill="#d4a373" opacity="0.8" />
+        </g>
+      );
+    }
+
+    // Idle calm equilibrium optics
     return (
       <g className={blinkClass}>
-        <path d={`M${lx - 5} ${eyeY + browOffset} Q${lx} ${eyeY + browOffset - 2} ${lx + 5} ${eyeY + browOffset + 0.5}`} fill="none" stroke={theme.brow} strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
-        <path d={`M${rx - 5} ${eyeY + browOffset + 0.5} Q${rx} ${eyeY + browOffset - 2} ${rx + 5} ${eyeY + browOffset}`} fill="none" stroke={theme.brow} strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
-        {renderIrisEye(lx, eyeY, eyeRx, eyeRy, theme, gazeDx, gazeDy, isFeline)}
-        {renderIrisEye(rx, eyeY, eyeRx, eyeRy, theme, gazeDx, gazeDy, isFeline)}
+        {renderLensPair(lx, rx, visorY - 1, 9.5, 9.5, palette, 0, 0)}
+        <rect x="70" y="87" width="20" height="1.8" rx="0.9" fill={palette.dim} opacity="0.7" />
       </g>
     );
   };
 
-  const renderMouth = () => {
-    if (state === 'talking') {
-      return (
-        <g>
-          <ellipse cx="80" cy="91" rx="5.2" ry={mouthRy} fill="#461b25" stroke={mouthColor} strokeWidth="1.2" />
-          {mouthRy > 3 && <ellipse cx="80" cy={91 + mouthRy * 0.35} rx="3.1" ry={mouthRy * 0.38} fill="#e5898b" />}
-        </g>
-      );
-    }
-    if (state === 'success' || reactionId === 'excited' || reactionId === 'proud') {
-      return <path d="M73 89 Q80 96 87 89" fill="none" stroke={mouthColor} strokeWidth="1.8" strokeLinecap="round" />;
-    }
-    if (state === 'failure') {
-      return <path d="M74 92 Q80 87.5 86 92" fill="none" stroke="#9f3e3b" strokeWidth="1.9" strokeLinecap="round" />;
-    }
-    if (state === 'executing') {
-      return <path d="M76 90 Q80 91.2 84 90" fill="none" stroke="#146a59" strokeWidth="1.75" strokeLinecap="round" />;
-    }
-    if (state === 'confused' || reactionId === 'confused' || reactionId === 'concerned') {
-      return <path d="M75 91 Q80 88.5 85 91" fill="none" stroke={mouthColor} strokeWidth="1.7" strokeLinecap="round" />;
-    }
-    if (state === 'waking' || reactionId === 'happy' || reactionId === 'playful') {
-      return <path d="M75 89.5 Q80 93.5 85 89.5" fill="none" stroke={mouthColor} strokeWidth="1.7" strokeLinecap="round" />;
-    }
-    if (state === 'listening') {
-      return (
-        <g>
-          <circle cx="80" cy="90.5" r="2.2" fill="#146a59" />
-          <circle cx="80" cy="90.5" r="4.6" fill="none" stroke="#146a59" strokeWidth="1.2" opacity="0.45" />
-        </g>
-      );
-    }
-    if (characterId === 'cloudie') {
-      return <path d="M77 90 Q80 92 83 90" fill="none" stroke="#7c5621" strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />;
-    }
-    return (
-      <path d="M75.5 89.5 Q78 92 80 89.5 Q82 92 84.5 89.5" fill="none" stroke={mouthColor} strokeWidth="1.5" strokeLinecap="round" />
-    );
-  };
-
-  return (
-    <g>
-      {renderEyes()}
-      {renderMouth()}
-      {state === 'thinking' && (
-        <g fill="#146a59" className="companio-think-scan">
-          <circle cx="72" cy="99" r="1.5" opacity="0.65" />
-          <circle cx="80" cy="99" r="1.8" opacity="0.9" />
-          <circle cx="88" cy="99" r="1.5" opacity="0.65" />
-        </g>
-      )}
-      {state === 'executing' && (
-        <g fill="#146a59">
-          <rect x="70" y="98" width="6" height="2.4" rx="1.2" opacity="0.9" />
-          <rect x="78" y="98" width="12" height="2.4" rx="1.2" opacity="0.45" />
-        </g>
-      )}
-      {state === 'failure' && (
-        <g stroke="#b45349" strokeWidth="1.6" strokeLinecap="round" opacity="0.85">
-          <path d="M116 49 L122 55 M122 49 L116 55" />
-        </g>
-      )}
-      {(state === 'success' || reactionId === 'excited' || reactionId === 'proud') && (
-        <g>
-          <path d="M119 49 L120.8 53.2 L125 55 L120.8 56.8 L119 61 L117.2 56.8 L113 55 L117.2 53.2Z" fill="#f3c86a" />
-          {reactionId === 'excited' && (
-            <path d="M39 45 L40.2 48.2 L43.4 49.4 L40.2 50.6 L39 53.8 L37.8 50.6 L34.6 49.4 L37.8 48.2Z" fill="#7be0c5" opacity="0.9" />
-          )}
-        </g>
-      )}
-    </g>
-  );
+  return <g>{renderOptics()}</g>;
 }
 
 export function StudioCharacter({
@@ -237,7 +258,6 @@ export function StudioCharacter({
                       : 'animate-companio-idle';
   const blinkClass = state === 'idle' ? 'companio-blink' : '';
 
-  // Keep per-character identifier references explicit for character-specific styling checks
   const characterVariant = (() => {
     switch (model.id) {
       case 'pixel': return 'pixel';
@@ -254,7 +274,7 @@ export function StudioCharacter({
     <div className="pointer-events-none select-none flex items-center justify-center">
       <svg width={width} height={height} viewBox="0 0 160 180" aria-hidden="true" data-character={characterVariant} data-optics={model.opticsStyle} data-state={state} data-reaction={reactionId} className={`studio-character ${animation}`}>
         <image href={`${import.meta.env.BASE_URL}characters/${model.id}.svg`} width="160" height="180" />
-        {renderCharacterFace(model.id, state, reactionId, blinkClass, audioLevel)}
+        {renderCharacterOptics(model.id, state, reactionId, blinkClass, audioLevel)}
       </svg>
     </div>
   );

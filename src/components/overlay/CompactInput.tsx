@@ -104,7 +104,7 @@ export const CompactInput: React.FC<Props> = ({
           disabled={!text.trim() || isListening}
           title="Send command (Enter)"
           aria-label="Send command"
-          className="shrink-0 p-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-30 disabled:hover:bg-emerald-700 text-white transition-colors"
+          className="shrink-0 p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-white transition-colors"
         >
           <Send className="w-3.5 h-3.5" />
         </button>
@@ -155,8 +155,8 @@ export const CompactInput: React.FC<Props> = ({
                 }}
                 className={`max-w-full truncate rounded-lg border px-2 py-1 text-[11px] transition-colors ${
                   isDark
-                    ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                    : 'border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200'
                 }`}
                 title={alternative}
               >
@@ -181,8 +181,8 @@ export const CompactInput: React.FC<Props> = ({
               title={s}
               className={`max-w-[290px] truncate text-[11px] px-2.5 py-1 rounded-lg border transition-colors font-medium ${
                 isDark
-                  ? 'bg-slate-800/90 hover:bg-emerald-950/70 text-slate-200 hover:text-emerald-300 border-slate-700'
-                  : 'bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border-slate-200/90'
+                  ? 'bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 hover:text-white border-zinc-700'
+                  : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-600 hover:text-zinc-900 border-zinc-200/90'
               }`}
             >
               {s}

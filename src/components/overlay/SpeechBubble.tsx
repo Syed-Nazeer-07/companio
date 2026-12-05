@@ -52,25 +52,25 @@ export const SpeechBubble: React.FC<Props> = ({
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wide">
           <div className="flex items-center gap-1.5">
             {isExecuting ? (
-              <><LoaderCircle className="h-3.5 w-3.5 animate-spin text-emerald-600" /><span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>Working</span></>
+              <><LoaderCircle className="h-3.5 w-3.5 animate-spin text-zinc-500" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>Working</span></>
             ) : isThinking ? (
-              <><LoaderCircle className="h-3.5 w-3.5 animate-spin text-emerald-600" /><span className={isDark ? 'text-emerald-400' : 'text-emerald-800'}>Thinking</span></>
+              <><LoaderCircle className="h-3.5 w-3.5 animate-spin text-zinc-500" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>Thinking</span></>
             ) : isClarification ? (
               <><HelpCircle className="h-3.5 w-3.5 text-amber-500" /><span className={isDark ? 'text-amber-300' : 'text-amber-700'}>Clarification</span></>
             ) : isListening ? (
-              <><Mic2 className="h-3.5 w-3.5 text-emerald-500" /><span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>Listening</span></>
+              <><Mic2 className="h-3.5 w-3.5 text-zinc-400" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>Listening</span></>
             ) : isStopped ? (
-              <><Square className="h-3.5 w-3.5 text-slate-400" /><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Stopped</span></>
+              <><Square className="h-3.5 w-3.5 text-zinc-400" /><span className={isDark ? 'text-zinc-300' : 'text-zinc-700'}>Stopped</span></>
             ) : isFailed ? (
               <><AlertCircle className="h-3.5 w-3.5 text-rose-500" /><span className={isDark ? 'text-rose-400' : 'text-rose-700'}>Needs attention</span></>
             ) : isCompleted ? (
-              <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /><span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{isHandoff ? 'Handoff reported' : 'Verified'}</span></>
+              <><CheckCircle2 className="h-3.5 w-3.5 text-zinc-500" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>{isHandoff ? 'Handoff reported' : 'Verified'}</span></>
             ) : state === 'sleeping' ? (
-              <><Moon className="h-3.5 w-3.5 text-slate-400" /><span className={isDark ? 'text-slate-300' : 'text-slate-600'}>Resting</span></>
-            ) : <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Companio</span>}
+              <><Moon className="h-3.5 w-3.5 text-zinc-400" /><span className={isDark ? 'text-zinc-300' : 'text-zinc-600'}>Resting</span></>
+            ) : <span className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>Companio</span>}
           </div>
           <div className="flex items-center gap-2">
-            {(state === 'talking' || isListening) && <AudioVisualizer active={true} color={isListening ? 'bg-emerald-500' : 'bg-emerald-700'} />}
+            {(state === 'talking' || isListening) && <AudioVisualizer active={true} color={isDark ? 'bg-zinc-200' : 'bg-zinc-900'} />}
             {isExecuting && onCancel && (
               <button type="button" onClick={onCancel} title="Stop the current task"
                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
@@ -85,8 +85,8 @@ export const SpeechBubble: React.FC<Props> = ({
               <button type="button" onClick={onRetry} title="Retry this command"
                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                   isDark
-                    ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/70'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                    : 'border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200'
                 }`}>
                 <RotateCcw className="h-2.5 w-2.5" /> Retry
               </button>
@@ -94,10 +94,10 @@ export const SpeechBubble: React.FC<Props> = ({
           </div>
         </div>
         <p className={`max-h-[176px] overflow-y-auto whitespace-pre-wrap break-words text-[13px] font-normal leading-[1.55] select-text ${
-          isDark ? 'text-slate-100' : 'text-slate-800'
+          isDark ? 'text-zinc-100' : 'text-zinc-800'
         }`}>
           {bodyText}
-          {isStreaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-emerald-600 animate-pulse" aria-hidden="true" />}
+          {isStreaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-zinc-500 animate-pulse" aria-hidden="true" />}
         </p>
         {isFailed && activePlan?.recoveryHint && (
           <p className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${

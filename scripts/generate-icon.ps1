@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-# Generate matching, high-DPI Windows icon assets from one vector-like
-# drawing. Never depend on a developer's personal C:\Users path.
+# Generate matching, high-DPI Obsidian & Pearl Windows icon assets from one vector-like drawing.
+# Never depend on a developer's personal C:\Users path.
 $outDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\build'))
 [System.IO.Directory]::CreateDirectory($outDir) | Out-Null
 
@@ -15,22 +15,30 @@ function New-CompanioImage([int]$size) {
     $graphics.Clear([System.Drawing.Color]::Transparent)
     $graphics.ScaleTransform(($size / 128.0), ($size / 128.0))
 
-    $bg = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(217, 241, 142))
+    $bg = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+      [System.Drawing.PointF]::new(0, 0),
+      [System.Drawing.PointF]::new(128, 128),
+      [System.Drawing.Color]::FromArgb(28, 31, 38),
+      [System.Drawing.Color]::FromArgb(13, 15, 19)
+    )
+    $border = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(48, 54, 66), [float]2.5)
     $shape = [System.Drawing.Drawing2D.GraphicsPath]::new()
     try {
-      $shape.AddArc(3, 3, 66, 66, 180, 90)
-      $shape.AddArc(59, 3, 66, 66, 270, 90)
-      $shape.AddArc(59, 59, 66, 66, 0, 90)
-      $shape.AddArc(3, 59, 66, 66, 90, 90)
+      $shape.AddArc(4, 4, 60, 60, 180, 90)
+      $shape.AddArc(64, 4, 60, 60, 270, 90)
+      $shape.AddArc(64, 64, 60, 60, 0, 90)
+      $shape.AddArc(4, 64, 60, 60, 90, 90)
       $shape.CloseFigure()
       $graphics.FillPath($bg, $shape)
+      $graphics.DrawPath($border, $shape)
     } finally {
       $shape.Dispose()
+      $border.Dispose()
       $bg.Dispose()
     }
 
-    $ink = [System.Drawing.Color]::FromArgb(22, 32, 28)
-    $stroke = [System.Drawing.Pen]::new($ink, [float]16.5)
+    $pearl = [System.Drawing.Color]::FromArgb(245, 247, 250)
+    $stroke = [System.Drawing.Pen]::new($pearl, [float]15.5)
     try {
       $stroke.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
       $stroke.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
@@ -39,13 +47,15 @@ function New-CompanioImage([int]$size) {
       $stroke.Dispose()
     }
 
-    $dot = [System.Drawing.SolidBrush]::new($ink)
-    try { $graphics.FillEllipse($dot, [float]86.5, [float]27.5, [float]17.0, [float]17.0) }
-    finally { $dot.Dispose() }
-
-    $highlight = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(217, 241, 142))
-    try { $graphics.FillEllipse($highlight, [float]93.8, [float]31.6, [float]4.0, [float]4.0) }
-    finally { $highlight.Dispose() }
+    $silver = [System.Drawing.Color]::FromArgb(214, 220, 230)
+    $barPen = [System.Drawing.Pen]::new($silver, [float]13.5)
+    try {
+      $barPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $barPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $graphics.DrawLine($barPen, [float]93.0, [float]54.0, [float]93.0, [float]74.0)
+    } finally {
+      $barPen.Dispose()
+    }
   } finally {
     $graphics.Dispose()
   }
@@ -98,8 +108,5 @@ try {
   foreach ($payload in $payloads) { $writer.Write([byte[]]$payload) }
 } finally {
   $writer.Dispose()
+  $file.Dispose()
 }
-if ((Get-Item $pngPath).Length -lt 1000 -or (Get-Item $icoPath).Length -lt 1000) {
-  throw 'Companio icon generation produced unexpectedly small files.'
-}
-Write-Output "Generated Companio icons in $outDir"

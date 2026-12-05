@@ -341,7 +341,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
         {/* Input: Microphone & Wake Word */}
         <div className="acrylic-card rounded-2xl p-6 space-y-5 border border-slate-200 shadow-sm">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Mic className="w-4 h-4 text-emerald-700" />
+            <Mic className="w-4 h-4 text-zinc-800" />
             <span>Voice Input (Speech-to-Text)</span>
           </h3>
 
@@ -357,7 +357,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               onChange={(e) => onUpdateSettings({
                 voice: { ...settings.voice, wakePhraseEnabled: e.target.checked }
               })}
-              className="w-5 h-5 accent-emerald-700 rounded cursor-pointer"
+              className="w-5 h-5 accent-zinc-900 rounded cursor-pointer"
             />
           </div>
 
@@ -375,7 +375,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               onChange={event => onUpdateSettings({
                 voice: { ...settings.voice, autoSendSafeSpeech: event.target.checked }
               })}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-emerald-700" />
+              className="h-5 w-5 shrink-0 cursor-pointer accent-zinc-900" />
           </div>
 
           {/* Local Whisper is optional, explicit, private and uses no API credentials. */}
@@ -398,18 +398,18 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
             {(settings.voice.recognitionEngine === 'whisper' || settings.voice.recognitionEngine === 'auto' || !settings.voice.recognitionEngine) && (
               <div className="space-y-2 text-xs text-slate-600">
                 <p>Whisper transcribes speech on your computer without an API key. Automatic mode prefers verified local Whisper once set up, or falls back to Windows dictation.</p>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2.5">
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-800">Offline Whisper setup ({(whisperStatus?.arch || 'win32').toUpperCase()})</p>
                     <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.executable ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/80 text-slate-700'}`}>
+                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.executable ? 'bg-zinc-200/90 text-zinc-900' : 'bg-zinc-100 text-zinc-600'}`}>
                         {whisperStatus?.executable ? `Engine: ${whisperStatus.executable}` : 'Engine missing'}
                       </span>
-                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.model ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/80 text-slate-700'}`}>
+                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.model ? 'bg-zinc-200/90 text-zinc-900' : 'bg-zinc-100 text-zinc-600'}`}>
                         {whisperStatus?.model ? `Model: ${whisperStatus.model}` : 'Model missing'}
                       </span>
                       {whisperRuntimeCheck && (
-                        <span className={`rounded-full px-2 py-0.5 ${whisperRuntimeCheck.verified ? 'bg-emerald-700 text-white' : 'bg-rose-100 text-rose-800'}`}>
+                        <span className={`rounded-full px-2 py-0.5 ${whisperRuntimeCheck.verified ? 'bg-zinc-900 text-white' : 'bg-rose-100 text-rose-800'}`}>
                           {whisperRuntimeCheck.verified ? 'Runtime verified' : 'Check failed'}
                         </span>
                       )}
@@ -421,13 +421,13 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={installingOfflineWhisper || choosingWhisper || downloadingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.configured)}
                       onClick={() => void installOfflineWhisper(false)}
-                      className="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+                      className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">
                       {whisperStatus?.configured ? 'Offline Whisper ready' : installingOfflineWhisper ? 'Setting up Whisper…' : 'Set up offline Whisper'}
                     </button>
                     {whisperStatus?.configured && !installingOfflineWhisper && (
                       <button type="button" disabled={verifyingWhisperRuntime || !isNativeDesktop()}
                         onClick={() => void verifyOfflineWhisperRuntime()}
-                        className="rounded-lg border border-emerald-300 bg-white px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+                        className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-50">
                         {verifyingWhisperRuntime ? 'Verifying…' : 'Verify runtime'}
                       </button>
                     )}
@@ -447,14 +447,14 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                   </div>
                   {whisperSetupStage && <p role="status" aria-live="polite" className="text-slate-700">{whisperSetupStage}</p>}
                   {whisperRuntimeCheck && (
-                    <p role="status" className={`text-[11px] font-medium ${whisperRuntimeCheck.verified ? 'text-emerald-800' : 'text-rose-700'}`}>
+                    <p role="status" className={`text-[11px] font-medium ${whisperRuntimeCheck.verified ? 'text-zinc-900' : 'text-rose-700'}`}>
                       {whisperRuntimeCheck.message}
                     </p>
                   )}
                   {installingOfflineWhisper && (
                     <div className="space-y-1" aria-label="Offline Whisper setup progress">
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                        <div className="h-full bg-emerald-700 transition-[width] duration-200"
+                        <div className="h-full bg-zinc-900 transition-[width] duration-200"
                           style={{width:((whisperDownloadPercent ?? whisperBinaryPercent) ?? 0) + '%'}} />
                       </div>
                       <span className="text-[11px]">
@@ -469,11 +469,11 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                 {settings.voice.recognitionEngine === 'whisper' && (
                   <>
                 <p className="font-semibold text-slate-600">Advanced: use your own whisper.cpp executable or model</p>
-                <p>Official sources: <a href="https://github.com/ggml-org/whisper.cpp/releases" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline">whisper.cpp releases</a> and <a href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline">GGML speech models</a>. Select a native Windows ARM64 CPU build on Snapdragon devices.</p>
+                <p>Official sources: <a href="https://github.com/ggml-org/whisper.cpp/releases" target="_blank" rel="noopener noreferrer" className="font-semibold text-zinc-900 underline">whisper.cpp releases</a> and <a href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener noreferrer" className="font-semibold text-zinc-900 underline">GGML speech models</a>. Select a native Windows ARM64 CPU build on Snapdragon devices.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={downloadingWhisper || installingOfflineWhisper || choosingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.model)}
                     onClick={() => void downloadRecommendedSpeechModel()}
-                    className="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+                    className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">
                     {whisperStatus?.model ? 'Speech model selected' : downloadingWhisper ? 'Downloading…' : 'Download English base model only (~60 MB)'}
                   </button>
                   {downloadingWhisper && (
@@ -483,18 +483,18 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                     </button>
                   )}
                   <button type="button" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('binary')}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
+                    className="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-200 disabled:opacity-50">
                     Choose whisper-cli.exe
                   </button>
                   <button type="button" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('model')}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
+                    className="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-200 disabled:opacity-50">
                     Choose speech model
                   </button>
                 </div>
                 {downloadingWhisper && (
                   <div role="status" className="space-y-1">
                     <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                      <div className="h-full bg-emerald-700 transition-[width] duration-200" style={{width:(whisperDownloadPercent || 0)+'%'}} />
+                      <div className="h-full bg-zinc-900 transition-[width] duration-200" style={{width:(whisperDownloadPercent || 0)+'%'}} />
                     </div>
                     <p>Downloading and verifying model — {whisperDownloadPercent ?? 0}%</p>
                   </div>
@@ -546,7 +546,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               Push-to-Talk Activation
             </label>
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-              Press <span className="font-mono font-bold text-emerald-800">{settings.activationShortcut}</span> to open the assistant.
+              Press <span className="font-mono font-bold text-zinc-900">{settings.activationShortcut}</span> to open the assistant.
               Click its microphone button to speak. Turn on auto-start above if you want the shortcut to start listening immediately.
             </div>
           </div>
@@ -557,14 +557,14 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
             Speech recognition in browser previews may depend on the browser's online speech service.
           </p>
 
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-slate-800">Test Speech Recognition</p>
                 <p className="text-[11px] text-slate-600">Shows actual transcript, locale and confidence where supported</p>
               </div>
               <button type="button" onClick={handleRecognitionTest}
-                className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+                className="shrink-0 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white hover:bg-zinc-800">
                 {testingRecognition ? 'Stop' : 'Try Dictation'}
               </button>
             </div>
@@ -589,7 +589,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                   testingMic
                     ? 'bg-rose-500 text-white shadow-sm'
-                    : 'bg-emerald-700 text-white shadow-sm hover:bg-emerald-800'
+                    : 'bg-zinc-900 text-white shadow-sm hover:bg-zinc-800'
                 }`}
               >
                 {testingMic ? 'Stop Mic Test' : 'Test Mic'}
@@ -603,11 +603,11 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-slate-600 font-mono">
                   <span>Speak into mic:</span>
-                  <span className="font-bold text-emerald-600">{micLevel}%</span>
+                  <span className="font-bold text-zinc-900">{micLevel}%</span>
                 </div>
                 <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-75 rounded-full"
+                    className="h-full bg-zinc-800 transition-all duration-75 rounded-full"
                     style={{ width: `${micLevel}%` }}
                   />
                 </div>
@@ -619,7 +619,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
         {/* Output: Text-To-Speech Synthesis */}
         <div className="acrylic-card rounded-2xl p-6 space-y-5 border border-slate-200 shadow-sm">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-emerald-700" />
+            <Volume2 className="w-4 h-4 text-zinc-800" />
             <span>Spoken Replies (Text-to-Speech)</span>
           </h3>
 
@@ -635,18 +635,18 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               onChange={(e) => onUpdateSettings({
                 voice: { ...settings.voice, muted: !e.target.checked }
               })}
-              className="w-5 h-5 accent-emerald-700 rounded cursor-pointer"
+              className="w-5 h-5 accent-zinc-900 rounded cursor-pointer"
             />
           </div>
 
           {/* Character Voice Profile Preview */}
-          <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+          <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                <Sparkles className="w-3.5 h-3.5 text-zinc-800" />
                 <span>Auto-Matched for {settings.characterName || 'Companion'}</span>
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-900">
                 {settings.characterId} profile
               </span>
             </div>
@@ -666,7 +666,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               onChange={(e) => onUpdateSettings({
                 voice: { ...settings.voice, ttsVoice: e.target.value }
               })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold focus:outline-none focus:border-emerald-700"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold focus:outline-none focus:border-zinc-700"
             >
               <option value="">Auto-Match Character Profile (Recommended)</option>
               {availableVoices
@@ -683,7 +683,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
           <button
             onClick={handleTestVoice}
             disabled={testingVoice}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 text-xs font-bold transition-all disabled:opacity-50"
           >
             <Play className={`w-3.5 h-3.5 fill-current ${testingVoice ? 'animate-spin' : ''}`} />
             <span>{testingVoice ? 'Speaking...' : 'Test Voice Audio'}</span>

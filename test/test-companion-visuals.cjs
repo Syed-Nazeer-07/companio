@@ -17,13 +17,17 @@ test('all six selectable character assets are used by a stateful renderer',()=>{
   assert.match(siteAsset,/<svg /);// Marketing artwork is deliberately independent of the desktop renderer.
   assert.match(siteAsset,/viewBox="0 0 (?:160 180|64 72)"/);
  }
- for(const rel of ['AiConfigPage.tsx','AutomationPage.tsx','HelpPage.tsx','HistoryPage.tsx','HomePage.tsx','SettingsPage.tsx','VoiceSettingsPage.tsx']){
+ for(const rel of ['AiConfigPage.tsx','AutomationPage.tsx','CharacterStudioPage.tsx','HelpPage.tsx','HistoryPage.tsx','HomePage.tsx','SettingsPage.tsx','VoiceSettingsPage.tsx']){
   const src=fs.readFileSync(path.join(root,'src/components/dashboard',rel),'utf8');
-  assert.doesNotMatch(src,/\bsky-\d/,rel+' should not retain sky-* accent classes');
+  assert.doesNotMatch(src,/\b(?:sky|emerald)-\d/,rel+' should not retain sky-* or emerald-* accent classes');
  }
  for(const rel of ['ActionApprovalDialog.tsx','AudioVisualizer.tsx','CompactInput.tsx','DesktopCompanionOverlay.tsx','SpeechBubble.tsx']){
   const src=fs.readFileSync(path.join(root,'src/components/overlay',rel),'utf8');
-  assert.doesNotMatch(src,/\bsky-\d/,rel+' should not retain sky-* accent classes');
+  assert.doesNotMatch(src,/\b(?:sky|emerald)-\d/,rel+' should not retain sky-* or emerald-* accent classes');
+ }
+ for(const rel of ['SetupWizardModal.tsx']){
+  const src=fs.readFileSync(path.join(root,'src/components/onboarding',rel),'utf8');
+  assert.doesNotMatch(src,/\b(?:sky|emerald)-\d/,rel+' should not retain sky-* or emerald-* accent classes');
  }
  assert.match(studio,/data-optics=\{model\.opticsStyle\}/);
  for(const id of ['pixel','mochi','cloudie','kiko','boba','sparky']){

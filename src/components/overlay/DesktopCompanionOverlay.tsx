@@ -838,7 +838,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           tabIndex={0}
           aria-label={isSleeping ? 'Wake Companio' : 'Open Companio command bar'}
           key={settings.characterId}
-          className={`companio-character pointer-events-auto relative focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 rounded-full ${
+          className={`companio-character pointer-events-auto relative focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-700 rounded-full ${
             isDragging ? 'cursor-grabbing' : 'cursor-pointer'
           } ${isPetted ? 'scale-[1.035]' : ''}`}
           data-state={isSleeping ? 'sleeping' : characterState}
@@ -860,7 +860,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           onClick={handleToggleSleep}
           aria-label={isSleeping ? 'Wake Companio' : 'Put Companio to sleep'}
           title={isSleeping ? 'Wake Companio' : 'Sleep mode'}
-          className={`pointer-events-auto absolute -left-8 bottom-7 z-20 flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-emerald-700 ${sideBtnBase}`}
+          className={`pointer-events-auto absolute -left-8 bottom-7 z-20 flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-zinc-600 ${sideBtnBase}`}
         >
           {isSleeping ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
@@ -875,10 +875,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           }}
           aria-label={isInputOpen ? 'Close command bar' : 'Ask Companio'}
           title={isInputOpen ? 'Close command bar' : `Ask Companio (${settings.activationShortcut})`}
-          className={`pointer-events-auto absolute -right-8 bottom-7 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+          className={`pointer-events-auto absolute -right-8 bottom-7 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-zinc-600 ${
             isDark
-              ? 'border-emerald-800 bg-slate-900/95 text-emerald-400 hover:bg-slate-800 shadow-[0_3px_10px_rgba(2,6,23,0.4)]'
-              : 'border-emerald-200 bg-white/95 text-emerald-700 hover:bg-emerald-50 shadow-[0_3px_10px_rgba(15,23,42,0.10)]'
+              ? 'border-zinc-700 bg-zinc-900/95 text-zinc-200 hover:bg-zinc-800 shadow-[0_3px_10px_rgba(2,6,23,0.45)]'
+              : 'border-zinc-300 bg-white/95 text-zinc-900 hover:bg-zinc-100 shadow-[0_3px_10px_rgba(15,23,42,0.10)]'
           }`}
         >
           {isInputOpen ? (

@@ -103,8 +103,8 @@ export const AutomationPage: React.FC = () => {
               onClick={() => setSelectedCategory(cat)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 selectedCategory === cat
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+                  ? 'bg-zinc-900 text-white shadow-sm'
+                  : 'bg-white hover:bg-zinc-100 text-zinc-600 border border-zinc-200'
               }`}
             >
               {cat}
@@ -114,13 +114,13 @@ export const AutomationPage: React.FC = () => {
 
         {/* Search Input */}
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search capabilities..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 shadow-sm"
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-zinc-200 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-700 shadow-sm"
           />
         </div>
       </div>
@@ -135,7 +135,7 @@ export const AutomationPage: React.FC = () => {
             <div key={tool.id} className="acrylic-card rounded-2xl p-5 border border-slate-200 flex flex-col justify-between shadow-sm">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 uppercase tracking-wider border border-emerald-200">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-800 uppercase tracking-wider border border-zinc-200">
                     {tool.category}
                   </span>
                   <span className="text-[11px] text-slate-400 font-mono truncate">
@@ -153,8 +153,8 @@ export const AutomationPage: React.FC = () => {
                 {/* Permissions & Security */}
                 <div className="flex flex-wrap gap-1.5 mb-4">
                   {tool.permissionsRequired.map((perm) => (
-                    <span key={perm} className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                    <span key={perm} className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200 font-medium">
+                      <ShieldCheck className="w-3 h-3 text-zinc-600" />
                       {perm}
                     </span>
                   ))}
@@ -166,7 +166,7 @@ export const AutomationPage: React.FC = () => {
                 <button
                   onClick={() => handleTestTool(tool)}
                   disabled={isTesting}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 text-xs font-bold transition-all disabled:opacity-50"
                 >
                   <Play className={`w-3.5 h-3.5 fill-current ${isTesting ? 'animate-spin' : ''}`} />
                   <span>{isTesting ? 'Verifying...' : 'Test Action'}</span>
@@ -175,9 +175,9 @@ export const AutomationPage: React.FC = () => {
                 {testStatus && (
                   <div className="text-xs truncate flex items-center gap-1.5">
                     {testStatus.loading ? (
-                      <span className="text-emerald-700 animate-pulse text-[11px] font-medium">Executing on desktop...</span>
+                      <span className="text-zinc-700 animate-pulse text-[11px] font-medium">Executing on desktop...</span>
                     ) : testStatus.success ? (
-                      <span className="text-emerald-600 flex items-center gap-1 font-bold text-[11px]">
+                      <span className="text-zinc-900 flex items-center gap-1 font-bold text-[11px]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Verified ✓
                       </span>

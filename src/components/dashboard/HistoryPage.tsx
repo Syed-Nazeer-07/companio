@@ -221,7 +221,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
             disabled={importing || !isNativeDesktop()}
             title={isNativeDesktop() ? 'Restore a Companio JSON history backup' : 'History restore requires the installed desktop app'}
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{importing ? 'Validating...' : 'Restore History'}</span>
@@ -229,7 +229,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
           <button
             type="button"
             onClick={handleExport}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-bold transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export History</span>
@@ -312,7 +312,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             placeholder="Search records..." aria-label="Search history"
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 shadow-sm"
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-zinc-700 shadow-sm"
           />
         </div>
       </div>
@@ -324,7 +324,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Brain className="w-4 h-4 text-emerald-700" />
+                  <Brain className="w-4 h-4 text-zinc-800" />
                   <span>User-Controlled Long-Term Memory</span>
                 </h3>
                 <p className="text-xs text-slate-600 mt-1">
@@ -337,7 +337,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                     type="checkbox"
                     checked={settings.ai.useLongTermMemory !== false}
                     onChange={(e) => onUpdateSettings({ ai: { ...settings.ai, useLongTermMemory: e.target.checked } })}
-                    className="h-4 w-4 accent-emerald-700 rounded"
+                    className="h-4 w-4 accent-zinc-900 rounded"
                   />
                   <span>Use saved memory in AI chat</span>
                 </label>
@@ -352,7 +352,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 onChange={(e) => setMemoryDraft(e.target.value)}
                 placeholder="Add a preference, project context, or fact (no API keys or passwords)..."
                 aria-label="New memory content"
-                className="md:col-span-6 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-700"
+                className="md:col-span-6 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-zinc-700"
               />
               <select
                 value={memoryCategory}
@@ -381,14 +381,14 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                     type="checkbox"
                     checked={memoryPinned}
                     onChange={(e) => setMemoryPinned(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-emerald-700 rounded"
+                    className="h-3.5 w-3.5 accent-zinc-900 rounded"
                   />
                   <span>Pin</span>
                 </label>
                 <button
                   type="submit"
                   disabled={!memoryDraft.trim()}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Save</span>
@@ -429,7 +429,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold uppercase text-[10px]">
+                        <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-300 text-zinc-900 font-bold uppercase text-[10px]">
                           {item.category}
                         </span>
                         {item.pinned && (
@@ -438,7 +438,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                           </span>
                         )}
                         <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
-                          item.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          item.enabled ? 'bg-zinc-900 text-white border border-zinc-900' : 'bg-slate-100 text-slate-600 border border-slate-200'
                         }`}>
                           {item.enabled ? 'Active' : 'Paused'}
                         </span>
@@ -499,8 +499,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-slate-900 font-mono text-sm">{log.tool}</span>
                     {log.verified ? (
-                      <span className="flex items-center gap-1 text-[10px] text-emerald-700 font-bold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span className="flex items-center gap-1 text-[10px] text-zinc-900 font-bold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300">
+                        <CheckCircle2 className="w-3 h-3 text-zinc-800" />
                         Verified
                       </span>
                     ) : (
@@ -521,10 +521,10 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-slate-50 font-mono text-[11px] text-slate-700 break-all border border-slate-200">
-                  <span className="text-emerald-800 font-bold">params:</span> {log.params}
+                  <span className="text-zinc-900 font-bold">params:</span> {log.params}
                 </div>
                 <div className="p-2.5 rounded-lg bg-slate-50 font-mono text-[11px] text-slate-700 break-all border border-slate-200">
-                  <span className="text-emerald-700 font-bold">output:</span> {log.result}
+                  <span className="text-zinc-700 font-bold">output:</span> {log.result}
                 </div>
               </div>
             ))
@@ -542,7 +542,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 key={msg.id}
                 className={`p-4 rounded-xl text-xs space-y-1.5 border shadow-sm ${
                   msg.sender === 'user'
-                    ? 'bg-emerald-50/60 border-emerald-200 ml-8'
+                    ? 'bg-zinc-100 border-zinc-300 ml-8'
                     : 'bg-white border-slate-200 mr-8'
                 }`}
               >

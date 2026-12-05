@@ -9,10 +9,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   character: {
     id: 'sparky',
     name: 'Sparky',
-    tagline: 'Studio Astral Sprite',
-    description: 'Porcelain studio sprite in an emerald mantle crowned by a warm brass star.',
-    accentColor: '#146a59',
-    glowColor: 'rgba(20, 106, 89, 0.25)',
+    tagline: 'Aether Capsule Companion',
+    description: 'Matte pearl acoustic capsule with brushed titanium trim and a recessed obsidian optical visor.',
+    accentColor: '#18181b',
+    glowColor: 'rgba(24, 24, 27, 0.16)',
     badge: 'Featured'
   },
   ai: {

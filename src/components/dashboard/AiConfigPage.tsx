@@ -416,11 +416,21 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 max-w-5xl">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">AI Intelligence Hub</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Built-in offline intelligence works immediately. Optionally enable Companio&apos;s private on-device LLM runtime or connect a cloud API key.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">AI Intelligence Hub</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Built-in offline intelligence works immediately. Optionally enable Companio&apos;s private on-device LLM runtime or connect a cloud API key.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void desktopBridge.openSetupBootstrapper()}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold shadow-sm"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-zinc-700" />
+          <span>Open Setup Bootstrapper</span>
+        </button>
       </div>
 
       {/* 4-Way Intelligence Mode Selector */}
@@ -430,16 +440,16 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'auto' } })}
           className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
             settings.ai.provider === 'auto'
-              ? 'bg-emerald-50/70 border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm'
+              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
               : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-700" />
+              <Sparkles className="w-4 h-4 text-zinc-800" />
               <span className="text-xs font-bold text-slate-900">Smart Hybrid Auto</span>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-900">
               Recommended
             </span>
           </div>
@@ -453,13 +463,13 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'managed_local' } })}
           className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
             settings.ai.provider === 'managed_local'
-              ? 'bg-emerald-50/70 border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm'
+              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
               : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <HardDrive className="w-4 h-4 text-emerald-700" />
+              <HardDrive className="w-4 h-4 text-zinc-800" />
               <span className="text-xs font-bold text-slate-900">Managed Local AI</span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
@@ -476,7 +486,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'mock' } })}
           className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
             settings.ai.provider === 'mock'
-              ? 'bg-emerald-50/70 border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm'
+              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
               : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
         >
@@ -506,16 +516,16 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           })}
           className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
             isCloudProvider
-              ? 'bg-emerald-50/70 border-emerald-700 ring-2 ring-emerald-700/20 shadow-sm'
+              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
               : 'bg-white border-slate-200 hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-emerald-700" />
+              <Cpu className="w-4 h-4 text-zinc-800" />
               <span className="text-xs font-bold text-slate-900">Cloud API</span>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-900">
               {isCloudProvider ? 'Selected' : 'DPAPI Vault'}
             </span>
           </div>
@@ -531,7 +541,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${managedStatus?.ready ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                <span className={`w-2.5 h-2.5 rounded-full ${managedStatus?.ready ? 'bg-zinc-900' : 'bg-amber-400'}`} />
                 <span>Companio Local AI Runtime &amp; Model Manager</span>
               </h3>
               <p className="text-xs text-slate-500 mt-1">
@@ -546,7 +556,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                   type="button"
                   disabled={managedBusy || !isNativeDesktop()}
                   onClick={() => void handleInstallBundle()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Install Recommended AI (~1.05 GB)</span>
@@ -557,7 +567,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                     type="button"
                     disabled={managedBusy}
                     onClick={() => void handleToggleRuntime()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold disabled:opacity-50"
                   >
                     {managedStatus?.runtimeProcess?.running ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                     <span>{managedStatus?.runtimeProcess?.running ? 'Unload Worker' : 'Warm Up Engine'}</span>
@@ -587,20 +597,20 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
           {/* Live Download Progress + Pause/Resume/Cancel */}
           {(isDownloading || managedProgress) && (
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-emerald-900">
+            <div className="p-3.5 rounded-xl bg-zinc-100/80 border border-zinc-300 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-900">
                 <span>
                   {managedProgress?.message || `Downloading ${managedProgress?.phase || 'Local AI'}...`}
                 </span>
                 <span>{managedProgress?.percent != null ? `${managedProgress.percent}%` : ''}</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-emerald-100 overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-zinc-200 overflow-hidden">
                 <div
-                  className="h-full bg-emerald-700 transition-all duration-200"
+                  className="h-full bg-zinc-900 transition-all duration-200"
                   style={{ width: `${Math.max(4, Math.min(100, Number(managedProgress?.percent || 0)))}%` }}
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-800">
                 <span>
                   {managedProgress?.receivedBytes != null
                     ? `${Math.round(managedProgress.receivedBytes / 1048576)} / ${Math.round((managedProgress.totalBytes || 0) / 1048576)} MB`
@@ -612,7 +622,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                     <button
                       type="button"
                       onClick={() => void desktopBridge.resumeManagedAiDownload()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 text-white font-semibold"
                     >
                       <Play className="w-3 h-3" /> Resume
                     </button>
@@ -620,7 +630,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                     <button
                       type="button"
                       onClick={() => void desktopBridge.pauseManagedAiDownload()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-zinc-300 text-zinc-900 font-semibold"
                     >
                       <Pause className="w-3 h-3" /> Pause
                     </button>
@@ -640,13 +650,13 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           {managedFeedback && (
             <div role="status" className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
               managedFeedback.kind === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                ? 'bg-zinc-100 border-zinc-300 text-zinc-900'
                 : managedFeedback.kind === 'error'
                   ? 'bg-rose-50 border-rose-200 text-rose-800'
                   : 'bg-slate-50 border-slate-200 text-slate-700'
             }`}>
               {managedFeedback.kind === 'success'
-                ? <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                ? <CheckCircle2 className="w-4 h-4 shrink-0 text-zinc-900" />
                 : <AlertCircle className="w-4 h-4 shrink-0" />}
               <span>{managedFeedback.text}</span>
             </div>
@@ -661,7 +671,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                   key={model.id}
                   className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
                     isActive && model.installed
-                      ? 'border-emerald-700 bg-emerald-50/40'
+                      ? 'border-zinc-900 bg-zinc-100/70'
                       : 'border-slate-200 bg-slate-50/60'
                   }`}
                 >
@@ -670,12 +680,12 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                       <span className="text-xs font-bold text-slate-900">{model.name}</span>
                       <div className="flex items-center gap-1">
                         {model.recommended && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-900">
                             Recommended
                           </span>
                         )}
                         {model.installed && isActive && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-700 text-white">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 text-white">
                             Active
                           </span>
                         )}
@@ -692,7 +702,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                         type="button"
                         disabled={managedBusy || !isNativeDesktop()}
                         onClick={() => void handleInstallModelOnly(model.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold disabled:opacity-50"
                       >
                         <Download className="w-3 h-3" /> Install
                       </button>
@@ -703,7 +713,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                             type="button"
                             disabled={managedBusy}
                             onClick={() => void handleSelectActiveModel(model.id)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold"
                           >
                             Use Active
                           </button>
@@ -735,7 +745,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           {/* Battery & CPU Performance Mode */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
             <div className="flex items-center gap-2">
-              <BatteryCharging className="w-4 h-4 text-emerald-700" />
+              <BatteryCharging className="w-4 h-4 text-zinc-800" />
               <div>
                 <span className="text-xs font-bold text-slate-800 block">Performance &amp; Battery Profile</span>
                 <span className="text-[11px] text-slate-500">Controls CPU thread budget and idle worker unload timer.</span>
@@ -756,7 +766,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                     onClick={() => void handlePerformanceMode(item.id)}
                     className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
                       active
-                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        ? 'bg-zinc-900 text-white border-zinc-900'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -778,14 +788,14 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 value={testPrompt}
                 onChange={(e) => setTestPrompt(e.target.value)}
                 placeholder="Try asking your on-device model anything..."
-                className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs font-medium focus:outline-none focus:border-emerald-700"
+                className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs font-medium focus:outline-none focus:border-zinc-700"
                 onKeyDown={(e) => e.key === 'Enter' && void handleRunLiveTest()}
               />
               <button
                 type="button"
                 onClick={() => void handleRunLiveTest()}
                 disabled={isTestingPrompt || !testPrompt.trim()}
-                className="flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                className="flex items-center gap-1 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{isTestingPrompt ? 'Generating...' : 'Test'}</span>
@@ -802,7 +812,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
             </div>
             {testReply && (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
-                <span className="font-bold text-emerald-800 block mb-1">
+                <span className="font-bold text-zinc-900 block mb-1">
                   Companio ({managedStatus?.activeModelId || settings.ai.managedModelId || 'Local AI'}):
                 </span>
                 <p className="leading-relaxed whitespace-pre-wrap">{testReply}</p>
@@ -817,7 +827,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <ShieldCheck className="w-4 h-4 text-zinc-800" />
               <span className="text-xs font-bold text-slate-900">
                 Cloud Provider &amp; Windows DPAPI Credential Vault
               </span>
@@ -884,7 +894,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           <form onSubmit={(e) => void handleSaveCloudKey(e)} className="space-y-2 pt-2 border-t border-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-emerald-700" />
+                <KeyRound className="w-3.5 h-3.5 text-zinc-800" />
                 <span>
                   {cloudStatus?.providers?.[activeCloudProvider]?.configured
                     ? `Encrypted key stored (${cloudStatus.providers[activeCloudProvider].hint || '••••'})`
@@ -896,7 +906,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                   type="button"
                   disabled={testingCloudConn || !isNativeDesktop()}
                   onClick={() => void handleTestCloudConnection()}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-900 hover:underline disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${testingCloudConn ? 'animate-spin' : ''}`} />
                   <span>{testingCloudConn ? 'Testing...' : 'Test Connection'}</span>
@@ -927,14 +937,14 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
               <button
                 type="submit"
                 disabled={savingCloudKey || !cloudKeyDraft.trim() || !isNativeDesktop()}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
               >
                 {savingCloudKey ? 'Encrypting...' : 'Save Key'}
               </button>
             </div>
             {cloudKeyFeedback && <p role="status" className="text-xs text-slate-700">{cloudKeyFeedback}</p>}
             {cloudDiagFeedback && (
-              <p role="status" className={`text-xs font-medium ${cloudDiagFeedback.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+              <p role="status" className={`text-xs font-medium ${cloudDiagFeedback.ok ? 'text-zinc-900' : 'text-rose-700'}`}>
                 {cloudDiagFeedback.text}
               </p>
             )}
@@ -957,7 +967,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 type="button"
                 onClick={() => void handleRunLiveTest()}
                 disabled={isTestingPrompt || !testPrompt.trim()}
-                className="flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                className="flex items-center gap-1 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{isTestingPrompt ? 'Thinking...' : 'Test'}</span>
@@ -965,7 +975,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
             </div>
             {testReply && (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
-                <span className="font-bold text-emerald-800 block mb-1">Companio ({activeCloudProvider}):</span>
+                <span className="font-bold text-zinc-900 block mb-1">Companio ({activeCloudProvider}):</span>
                 <p className="leading-relaxed">{testReply}</p>
               </div>
             )}
@@ -978,11 +988,11 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <section className="acrylic-card rounded-xl p-5 border border-slate-200 space-y-4">
           <label className="flex items-start justify-between gap-4">
             <span><strong className="text-sm text-slate-900">Conversation continuity</strong><span className="block mt-1 text-xs text-slate-600">Opt in to sending up to eight recent chat messages to your configured model. Notes and action results are excluded.</span></span>
-            <input type="checkbox" className="mt-1 h-5 w-5 accent-emerald-700" checked={settings.ai.useConversationContext === true} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useConversationContext: e.target.checked } })} />
+            <input type="checkbox" className="mt-1 h-5 w-5 accent-zinc-900" checked={settings.ai.useConversationContext === true} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useConversationContext: e.target.checked } })} />
           </label>
           <label className="flex items-start justify-between gap-4 pt-3 border-t border-slate-100">
             <span><strong className="text-sm text-slate-900">Relevant long-term memory</strong><span className="block mt-1 text-xs text-slate-600">Include relevant, non-expired saved memories as background context in AI chat. Manage or clear memories anytime in History &amp; Logs.</span></span>
-            <input type="checkbox" className="mt-1 h-5 w-5 accent-emerald-700" checked={settings.ai.useLongTermMemory !== false} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useLongTermMemory: e.target.checked } })} />
+            <input type="checkbox" className="mt-1 h-5 w-5 accent-zinc-900" checked={settings.ai.useLongTermMemory !== false} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useLongTermMemory: e.target.checked } })} />
           </label>
         </section>
       )}
@@ -1008,7 +1018,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 type="button"
                 onClick={() => void handleFindLocalAi()}
                 disabled={testingConnection}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold disabled:opacity-50"
               >
                 <Server className="w-3.5 h-3.5" />
                 <span>{testingConnection ? 'Checking...' : 'Find Local AI'}</span>
@@ -1028,10 +1038,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           {testResult && (
             <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
               testResult.success
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                ? 'bg-zinc-100 border-zinc-300 text-zinc-900'
                 : 'bg-amber-50/70 border-amber-200 text-amber-800'
             }`}>
-              {testResult.success ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />}
+              {testResult.success ? <CheckCircle2 className="w-4 h-4 text-zinc-900 shrink-0" /> : <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />}
               <span>{testResult.message}</span>
             </div>
           )}
