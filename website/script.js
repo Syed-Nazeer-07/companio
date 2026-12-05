@@ -39,8 +39,6 @@
   const commandEl = document.getElementById('example-command');
   const resultEl = document.getElementById('example-result');
   const detailEl = document.getElementById('example-detail');
-  const avatarShell = document.getElementById('demo-avatar-shell');
-  const stateLabelEl = document.getElementById('demo-state-label');
 
   function renderWorkflowExample() {
     if (!activeExample) return;
@@ -55,9 +53,6 @@
     if (resultEl) resultEl.textContent = activeExample.dataset.result || '';
     if (detailEl) detailEl.textContent = activeExample.dataset.detail || '';
 
-    const nextState = (activeExample.dataset.state || 'idle').toUpperCase();
-    if (stateLabelEl) stateLabelEl.textContent = 'STATE · ' + nextState;
-    if (avatarShell) avatarShell.setAttribute('data-state', activeExample.dataset.state || 'idle');
     const stage = document.querySelector('.workflow-stage');
     if (stage) { stage.classList.remove('changed'); void stage.offsetWidth; stage.classList.add('changed'); }
   }
@@ -103,53 +98,13 @@
     });
   }
 
-  // Six Hardware Companion Selector & Optical State Preview
-  const profileButtons = Array.from(document.querySelectorAll('.profile-option'));
-  const profileModelTag = document.getElementById('profile-model-tag');
-  const profileNameEl = document.getElementById('profile-name');
-  const profileToneEl = document.getElementById('profile-tone');
-  const profileRoleEl = document.getElementById('profile-role');
-  const previewImg = document.getElementById('companion-preview-img');
-
-  for (const btn of profileButtons) {
-    btn.addEventListener('click', () => {
-      for (const other of profileButtons) {
-        other.setAttribute('aria-pressed', String(other === btn));
-      }
-      if (profileModelTag) profileModelTag.textContent = btn.dataset.model || '';
-      if (profileNameEl) profileNameEl.textContent = btn.dataset.name || '';
-      if (profileToneEl) profileToneEl.textContent = btn.dataset.tone || '';
-      if (profileRoleEl) profileRoleEl.textContent = btn.dataset.role || '';
-      if (previewImg && btn.dataset.img) {
-        previewImg.src = btn.dataset.img;
-        previewImg.alt = (btn.dataset.name || 'Companion') + ' hardware companion preview';
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && previewImg.animate) previewImg.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}], {duration:350,easing:'ease-out'});
-      }
-    });
-  }
-
-  const opticButtons = Array.from(document.querySelectorAll('.optic-state-btn'));
-  const showcaseRing = document.getElementById('showcase-ring');
-  const stateBadge = document.getElementById('companion-state-badge');
-
-  for (const btn of opticButtons) {
-    btn.addEventListener('click', () => {
-      const optic = btn.dataset.optic || 'idle';
-      for (const other of opticButtons) {
-        other.setAttribute('aria-pressed', String(other === btn));
-      }
-      if (showcaseRing) showcaseRing.setAttribute('data-optic-state', optic);
-      if (stateBadge) stateBadge.textContent = 'STATE · ' + (btn.textContent || optic).toUpperCase();
-    });
-  }
-
   const theme = document.querySelector('.theme-toggle');
   if (theme) theme.addEventListener('click', () => {
     const dark = document.documentElement.dataset.theme !== 'dark';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.setAttribute('aria-pressed', String(dark));
     theme.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141416' : '#f7f6f2');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#151515' : '#f7f5ef');
   });
   if (menuBtn && mobileNav) {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mobileNav.hidden) { mobileNav.hidden = true; menuBtn.setAttribute('aria-expanded','false'); menuBtn.focus(); } });

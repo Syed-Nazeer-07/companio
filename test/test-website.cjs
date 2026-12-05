@@ -39,9 +39,9 @@ test('all internal navigation targets exist, command & screenshot switchers work
   for (const [, asset] of html.matchAll(/src="(assets\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '../website', asset)), asset);
   assert.equal([...html.matchAll(/class="example-option"/g)].length, 4);
   assert.equal([...html.matchAll(/class="mode-option"/g)].length, 2);
-  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 4);
-  assert.equal([...html.matchAll(/class="profile-number"/g)].length, 6);
-  for (const screen of ['overlay-live-ai.png', 'setup-bootstrapper.png', 'ai-hub.png', 'character-studio.png']) {
+  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 2);
+  assert.equal([...html.matchAll(/class="profile-number"/g)].length, 0);
+  for (const screen of ['setup-bootstrapper.png', 'ai-hub.png']) {
     assert.ok(fs.existsSync(path.join(__dirname, '../website', 'assets/screens', screen)), screen);
     assert.ok(html.includes('assets/screens/' + screen), screen);
   }
@@ -53,3 +53,5 @@ test('all internal navigation targets exist, command & screenshot switchers work
 });
 
 test('Studio editorial site preserves real release assets and locally bundled typography',()=>{assert.match(html,/class="hero-visual"/);assert.doesNotMatch(html,/class="hero-device"|After Hours|Pixelify/);assert.match(html,/id="screen-image" src="assets\/screens\/ai-hub.png"/);assert.match(html,/class="theme-toggle"/);assert.match(css,/object-fit:contain/);for(const font of ['Manrope','Inter']){for(const name of [font+'.ttf',font+'-OFL.txt'])assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/fonts',name)),name);}assert.match(js,/prefers-reduced-motion/);assert.match(js,/requestAnimationFrame/);});
+
+test('landing page does not display character artwork or character gallery',()=>{assert.doesNotMatch(html,/assets\/companions\/|assets\/screens\/(?:overlay-live-ai|character-studio)\.png|id="companions"|class="profile-option"/);assert.match(html,/class="editorial-type"/);assert.doesNotMatch(js,/profileButtons|opticButtons/);});
