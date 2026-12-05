@@ -121,11 +121,17 @@ test('all 10 required character states are defined, rendered, and triggered on r
  assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
 });
 
- test('desktop and website share the Signal Studio palette and reduced-motion behavior',()=>{
+ test('desktop and website share the After Hours palette and reduced-motion behavior',()=>{
   const desktop=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
   const site=fs.readFileSync(path.join(root,'website/styles.css'),'utf8');
-  for(const color of ['#101114','#17191d','#1e2127','#bccbe2','#f5f5f3','#405b85']){assert.ok(desktop.includes(color));assert.ok(site.includes(color));}
+  for(const color of ['#161925','#1e2231','#282d3e','#f2ca86','#f3ead9','#76502b']){assert.ok(desktop.includes(color));assert.ok(site.includes(color));}
   assert.match(desktop,/signalPageIn/);
   assert.match(desktop,/prefers-reduced-motion/);
   assert.match(desktop,/\.companio-overlay/);
  });
+
+test('retro display typography is bundled with the desktop',()=>{
+ assert.ok(fs.existsSync(path.join(root,'src/assets/fonts/PixelifySans.ttf')));
+ assert.ok(fs.existsSync(path.join(root,'src/assets/fonts/OFL.txt')));
+ assert.match(fs.readFileSync(path.join(root,'src/index.css'),'utf8'),/Pixelify Sans/);
+});

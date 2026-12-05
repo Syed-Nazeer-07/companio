@@ -51,11 +51,18 @@ test('all internal navigation targets exist, command & screenshot switchers work
   assert.match(js, /dataset\.screenSrc/);
 });
 
- test('hero showcases the real app and no longer duplicates a fake workspace', () => {
+ test('release gallery showcases the real app without a fake workspace', () => {
    assert.match(html, /class="hero-preview" id="desktop-views"/);
+   assert.match(html, /assets\/after-hours\.svg/);
    assert.match(html, /id="screen-image" src="assets\/screens\/ai-hub.png"/);
    assert.doesNotMatch(html, /class="hero-device"|class="device-command"/);
    assert.match(html, /id="example-safety-tag"/);
    assert.match(css, /prefers-reduced-motion/);
    assert.match(js, /flow-run/);
  });
+
+test('After Hours typography is bundled and licensed',()=>{
+ assert.match(css,/Pixelify Sans/);
+ for(const file of ['assets/fonts/PixelifySans.ttf','assets/fonts/OFL.txt','assets/after-hours.svg']) assert.ok(fs.existsSync(path.join(__dirname,'../website',file)),file);
+ assert.match(css,/object-fit:contain/);
+});

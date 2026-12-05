@@ -121,7 +121,7 @@ if (themeToggle) {
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
     themeToggle.setAttribute('aria-pressed', String(light));
     themeToggle.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f5f5f3' : '#101114');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f3ead9' : '#161925');
   });
 }
 if ('IntersectionObserver' in window) {
