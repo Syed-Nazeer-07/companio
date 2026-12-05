@@ -7,22 +7,23 @@ const html = fs.readFileSync(path.join(__dirname, '../website/index.html'), 'utf
 const js = fs.readFileSync(path.join(__dirname, '../website/script.js'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, '../website/styles.css'), 'utf8');
 
-test('website provides discoverable live v1.1.0-rc.28 ARM64/x64 installers and unsigned guidance', () => {
+test('website provides discoverable live v1.1.0-rc.29 ARM64/x64 installers and unsigned guidance', () => {
   assert.match(html, /Download ARM64/);
   assert.match(html, /Download x64/);
   assert.match(html, /Snapdragon\/Windows on ARM laptops/);
   assert.match(html, /Intel\/AMD PCs/);
   assert.match(html, /Other versions/);
   assert.match(html, /no ZIP or GitHub sign-in needed/i);
-  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.28/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.28\/Companio-Setup-1\.1\.0-rc\.28-arm64\.exe/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.28\/Companio-Setup-1\.1\.0-rc\.28-x64\.exe/);
+  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.29/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.29\/Companio-Setup-1\.1\.0-rc\.29-arm64\.exe/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.29\/Companio-Setup-1\.1\.0-rc\.29-x64\.exe/);
 });
 
-test('landing page stays a clearly labeled demonstration and avoids user data collection', () => {
+test('landing page stays a clearly labeled demonstration, uses Obsidian/Pearl system, and avoids user data collection', () => {
   assert.match(html, /Interactive illustration/);
   assert.match(html, /Doesn't operate your computer/);
   assert.doesNotMatch(js, /localStorage|sessionStorage|eval\(/);
+  assert.doesNotMatch(css, /#17291e|#f1efe8|#146a59/i);
   assert.match(html, /class="skip-link"/);
   assert.match(html, /rel="noopener noreferrer"/);
   assert.match(html, /id="preview-guide"/);
@@ -38,15 +39,15 @@ test('all internal navigation targets exist, command & screenshot switchers work
   for (const [, asset] of html.matchAll(/src="(assets\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '../website', asset)), asset);
   assert.equal([...html.matchAll(/class="example-option"/g)].length, 4);
   assert.equal([...html.matchAll(/class="mode-option"/g)].length, 2);
-  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 3);
+  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 4);
   assert.equal([...html.matchAll(/class="profile-number"/g)].length, 6);
-  for (const screen of ['overlay-live-ai.png', 'ai-hub.png', 'character-studio.png']) {
-    assert.ok(fs.existsSync(path.join(__dirname, '../website/assets/screens', screen)), screen);
+  for (const screen of ['overlay-live-ai.png', 'setup-bootstrapper.png', 'ai-hub.png', 'character-studio.png']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '../website', 'assets/screens', screen)), screen);
     assert.ok(html.includes('assets/screens/' + screen), screen);
   }
   assert.match(html, /aria-controls="mobile-nav"/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(js, /innerHTML|fetch\(/);
-  assert.match(js, /option\.dataset\.command/);
+  assert.match(js, /(?:activeExample|option)\.dataset\.command/);
   assert.match(js, /dataset\.screenSrc/);
 });

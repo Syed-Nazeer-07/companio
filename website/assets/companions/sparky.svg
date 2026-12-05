@@ -1,0 +1,44 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <radialGradient id="sp-shell" cx="42%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="52%" stop-color="#e9ecf1"/>
+      <stop offset="88%" stop-color="#c9cfd8"/>
+      <stop offset="100%" stop-color="#9ca3b0"/>
+    </radialGradient>
+    <linearGradient id="sp-base" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#323742"/>
+      <stop offset="55%" stop-color="#181b21"/>
+      <stop offset="100%" stop-color="#0d0f13"/>
+    </linearGradient>
+    <linearGradient id="sp-visor" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#1e222b"/>
+      <stop offset="50%" stop-color="#101217"/>
+      <stop offset="100%" stop-color="#08090c"/>
+    </linearGradient>
+    <linearGradient id="sp-trim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b92a0"/>
+      <stop offset="50%" stop-color="#e5e7eb"/>
+      <stop offset="100%" stop-color="#7c8391"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="36" ry="4.5" fill="#090b0f" opacity="0.20"/>
+  <!-- Anodized graphite pedestal base -->
+  <path d="M51 114 L109 114 L117 148 Q80 161 43 148 Z" fill="url(#sp-base)" stroke="#3f4654" stroke-width="1"/>
+  <path d="M56 121 L104 121" stroke="url(#sp-trim)" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
+  <path d="M62 135 L98 135" stroke="#363c48" stroke-width="1" stroke-linecap="round"/>
+  <!-- Titanium neck gimbal & lateral acoustic bezels -->
+  <rect x="57" y="106" width="46" height="9" rx="4.5" fill="#232730" stroke="#626978" stroke-width="0.9"/>
+  <rect x="29" y="62" width="8" height="28" rx="4" fill="#d3d8e0" stroke="#858d9b" stroke-width="0.9"/>
+  <rect x="123" y="62" width="8" height="28" rx="4" fill="#d3d8e0" stroke="#858d9b" stroke-width="0.9"/>
+  <!-- Top precision acoustic resonator ridge -->
+  <path d="M64 26 Q80 20 96 26 L92 31 L68 31 Z" fill="url(#sp-trim)" stroke="#707784" stroke-width="0.8"/>
+  <!-- Matte pearl sculpted acoustic capsule -->
+  <path d="M35 68 Q35 28 80 28 Q125 28 125 68 Q125 106 80 110 Q35 106 35 68 Z" fill="url(#sp-shell)" stroke="#b3bac6" stroke-width="1.2"/>
+  <path d="M47 40 Q80 31 113 40" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Recessed smoked obsidian optical visor -->
+  <rect x="42" y="55" width="76" height="42" rx="16" fill="url(#sp-visor)" stroke="#4c5362" stroke-width="1.25"/>
+  <path d="M51 60 Q80 57.5 109 60" fill="none" stroke="#8992a3" stroke-width="0.85" opacity="0.45" stroke-linecap="round"/>
+  <g><rect x="58.25" y="68.25" width="9.5" height="9.5" rx="4.75" fill="#f4f6f9"/><rect x="92.25" y="68.25" width="9.5" height="9.5" rx="4.75" fill="#f4f6f9"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#525968" opacity="0.7"/></g>
+</svg>
+

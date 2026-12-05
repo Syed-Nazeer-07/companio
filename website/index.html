@@ -1,52 +1,597 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f1efe8">
-<meta name="description" content="Companio is an open-source Windows 11 desktop companion. Use voice or text to launch apps, search the web, chat locally, and run permission-aware desktop actions.">
-<meta property="og:title" content="Companio — Your desktop, one request away."><meta property="og:description" content="An open-source Windows 11 desktop companion with built-in commands, managed local AI, bundled offline Whisper voice, and optional cloud AI."><meta property="og:type" content="website"><meta property="og:url" content="https://companio7.vercel.app/"><link rel="canonical" href="https://companio7.vercel.app/"><link rel="icon" href="assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css?v=presence-studio-rc28"><script src="script.js?v=presence-studio-rc28" defer></script><title>Companio — Your desktop, one request away.</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07080b">
+  <meta name="description" content="Companio is an open-source Windows 11 desktop companion crafted for clarity and privacy. Built-in desktop commands, hardware-matched local AI, bundled offline Whisper speech, and expressive companions.">
+  <meta property="og:title" content="Companio — Precision Windows 11 Desktop Companion">
+  <meta property="og:description" content="Click-through desktop companion with native ARM64 &amp; x64 installers, SHA-256-verified on-device AI, offline Whisper speech, and six industrial-minimalist companions.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://companio7.vercel.app/">
+  <link rel="canonical" href="https://companio7.vercel.app/">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=obsidian-v29">
+  <script src="script.js?v=obsidian-v29" defer></script>
+  <title>Companio — Precision Windows 11 Desktop Companion</title>
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
-<header id="top" class="site-header"><div class="wrap nav"><a class="brand" href="#top" aria-label="Companio home"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M26 9a13 13 0 1 0 0 18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M26 15v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>companio</span></a><nav class="nav-links" aria-label="Main navigation"><a href="#product">Product</a><a href="#desktop-views">App preview</a><a href="#intelligence">Intelligence</a><a href="#personalization">Personalization</a></nav><div class="nav-right"><a class="github" href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">GitHub</a><a class="button nav-download" href="#download">Download <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><button class="menu-toggle" type="button" aria-label="Open menu" aria-controls="mobile-nav" aria-expanded="false"><span></span><span></span></button></div></div><nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden><a href="#product">Product</a><a href="#desktop-views">App preview</a><a href="#intelligence">Intelligence</a><a href="#personalization">Personalization</a><a href="#download">Download</a><a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">GitHub</a></nav></header>
-<main id="main">
-<section class="hero wrap" aria-labelledby="hero-title">
-<div class="hero-copy"><div class="hero-meta"><span class="version-dot"></span> Open-source desktop companion <span class="separator"></span> Windows 11</div>
-<h1 id="hero-title">A little closer<br>to <em>effortless.</em></h1>
-<p>Meet the Windows desktop companion that turns everyday speech and text into verified actions—with optional on-device AI built in.</p>
-<div class="hero-actions"><a class="button button-large" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg> Download v1.1.0-rc.28</a><a class="plain-link" href="#desktop-views">See actual app <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div><div class="hero-small">MIT licensed <span>·</span> Native ARM64 &amp; x64 <span>·</span> No mandatory API key</div></div><div class="presence" data-tilt aria-hidden="true"><div class="presence-caption"><span>COMPANIO / RC.28</span><span>DESKTOP PRESENCE</span></div><div class="presence-field"><div class="presence-orbit orbit-a"></div><div class="presence-orbit orbit-b"></div><div class="presence-orbit orbit-c"></div><div class="presence-core"><svg viewBox="0 0 240 240" fill="none"><defs><linearGradient id="presence-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f8d9"/><stop offset=".42" stop-color="#a5b88c"/><stop offset="1" stop-color="#4c6948"/></linearGradient><linearGradient id="presence-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9cae81"/><stop offset="1" stop-color="#283c30"/></linearGradient></defs><path d="M176 61A83 83 0 1 0 176 179" stroke="#0a1510" stroke-width="38" stroke-linecap="round" transform="translate(3 10)"/><path d="M176 61A83 83 0 1 0 176 179" stroke="url(#presence-edge)" stroke-width="37" stroke-linecap="round"/><path d="M176 57A83 83 0 1 0 176 175" stroke="url(#presence-metal)" stroke-width="30" stroke-linecap="round"/><path d="M176 104v32" stroke="#e4efc6" stroke-width="20" stroke-linecap="round"/></svg></div><div class="presence-glint"></div><div class="presence-command"><span class="presence-led"></span><span>Ready when you are.</span><span class="presence-wave">|||</span></div></div><div class="presence-caption bottom"><span>VOICE / TEXT / ACTION</span><span>BRAND ILLUSTRATION</span></div></div>
-</section>
-<section class="wrap experience reveal" aria-label="Interactive illustration of supported commands">
-<div class="experience-panel">
-<div class="experience-top"><div class="experience-brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M26 9a13 13 0 1 0 0 18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M26 15v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>Companio</span></div><span class="example-label">VOICE &amp; TEXT WORKFLOW</span></div>
-<div class="experience-body"><div class="experience-copy"><span class="micro"><i></i> BUILT-IN + LOCAL AI</span><h2>Ask naturally.<br>Keep moving.</h2><p>Toggle voice or text input and preview how Companio routes requests safely.</p>
-<div class="input-mode-toggle" role="group" aria-label="Choose input mode"><button type="button" class="mode-option" data-input-mode="type" aria-pressed="true">Type request</button><button type="button" class="mode-option" data-input-mode="speak" aria-pressed="false">Speak (Push-to-talk)</button></div>
-<div class="example-options" role="group" aria-label="Choose a command example"><button type="button" class="example-option" data-example="apps" data-command="Open Calculator" data-voice-command="Companio, open Calculator" data-result="Launch Calculator" data-detail="Opens the supported Windows app." data-safety="Instant OS launch" aria-pressed="true">Open an app<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button><button type="button" class="example-option" data-example="web" data-command="Search YouTube for Python DSA" data-voice-command="Search YouTube for Python DSA" data-result="Open a browser search" data-detail="Hands the search cleanly to your default browser." data-safety="Default browser handoff" aria-pressed="false">Search the web<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button><button type="button" class="example-option" data-example="capture" data-command="Take a screenshot" data-voice-command="Hey Companio, take a screenshot" data-result="Capture your screen" data-detail="Verifies a PNG image in Pictures / Companio_Captures." data-safety="Verified file write" aria-pressed="false">Take a screenshot<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button><button type="button" class="example-option" data-example="files" data-command="Open my Downloads folder" data-voice-command="Show my Downloads folder" data-result="Open Downloads" data-detail="Opens your standard Downloads folder in File Explorer." data-safety="Safe user directory" aria-pressed="false">Find a folder<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div></div>
-<div class="experience-stage"><div class="line-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div class="command-flow"><div class="flow-block"><div class="flow-heading"><span>01</span> <strong id="example-mode-label">TYPED REQUEST</strong><em class="flow-mode-tag" id="example-safety-tag">Instant OS launch</em></div><div class="flow-request" id="example-command">Open Calculator</div></div><div class="flow-connector" aria-hidden="true"><div></div></div><div class="flow-block flow-result" aria-live="polite" aria-atomic="true"><div class="flow-heading"><span>02</span> SUPPORTED ACTION</div><strong id="example-result">Launch Calculator</strong><p id="example-detail">Opens the supported Windows app.</p></div></div></div></div>
-<div class="experience-foot"><span><i></i> Local built-in commands &amp; offline Whisper voice</span><span>Interactive illustration · Doesn't operate your computer</span></div></div>
-</section>
-<div class="wrap platform"><span>Built for Windows 11.</span><div><span>Click-through overlay</span><span>Offline Whisper + Qwen 2.5</span><span>MIT licensed</span></div></div>
-<section class="wrap section product reveal" id="product"><div class="section-heading"><span class="eyebrow">01 / THE PRODUCT</span><h2>Less friction.<br>More focus.</h2><p>Small, useful actions should live gracefully on your desktop without blocking your work underneath.</p></div><div class="product-list">
-<article><span class="feature-index">01</span><div><h3>Speak offline or type.</h3><p>Push-to-talk ships with verified offline English Whisper recognition (ggml-base.en-q5_1.bin) and Windows dictation fallback—no external server setup needed.</p></div><div class="feature-visual waveform" aria-hidden="true"><span style="--n:0;--h:12px"></span><span style="--n:1;--h:25px"></span><span style="--n:2;--h:42px"></span><span style="--n:3;--h:19px"></span><span style="--n:4;--h:55px"></span><span style="--n:5;--h:32px"></span><span style="--n:6;--h:13px"></span><span style="--n:7;--h:46px"></span><span style="--n:8;--h:70px"></span><span style="--n:9;--h:38px"></span><span style="--n:10;--h:20px"></span><span style="--n:11;--h:51px"></span><span style="--n:12;--h:26px"></span><span style="--n:13;--h:12px"></span><span style="--n:14;--h:38px"></span><span style="--n:15;--h:23px"></span><span style="--n:16;--h:13px"></span><span style="--n:17;--h:8px"></span></div></article>
-<article><span class="feature-index">02</span><div><h3>Click-through on your desktop.</h3><p>Summon with a keyboard shortcut (Ctrl+Shift+Space). Transparent WS_EX_TRANSPARENT hit-testing lets mouse clicks pass straight to windows underneath.</p></div><div class="feature-visual keys" aria-label="Control Shift Space keyboard shortcut"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div></article>
-<article><span class="feature-index">03</span><div><h3>Allowlisted actions you review.</h3><p>Deterministic commands need no LLM. Compound workflows or higher-risk steps present an explicit approval card and report real execution outcomes.</p></div><div class="feature-visual approval" aria-hidden="true"><div class="approval-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4 6v6c0 4 3 7 8 9 5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div><span>Review before execution</span></div></article>
-</div></section>
-<section class="wrap section screens reveal" id="desktop-views" aria-labelledby="screens-title">
-<div class="screens-wrap">
-<div class="section-heading"><span class="eyebrow">02 / REAL APPLICATION · RC.28</span><h2 id="screens-title">Captured live on<br><em>Windows 11 ARM64.</em></h2><p>Actual unretouched views from packaged desktop verification—no invented mockups or marketing renders.</p>
-<div class="screen-tabs" role="group" aria-label="Select application screenshot"><button type="button" class="screen-tab" data-screen-src="assets/screens/overlay-live-ai.png" data-screen-alt="Packaged Companio desktop overlay displaying Boba speaking a managed local AI timer recommendation" data-screen-caption="Floating Overlay: click-through desktop companion replying with managed on-device Qwen 2.5 1.5B, audio reactivity bars, and Move handle." aria-pressed="true">Floating Overlay</button><button type="button" class="screen-tab" data-screen-src="assets/screens/ai-hub.png" data-screen-alt="Companio Control Center AI Intelligence Hub showing managed local models, cloud providers, and privacy controls" data-screen-caption="AI Intelligence Hub: hardware-matched local model catalog (~1.05 GB Qwen 2.5 1.5B), RAM/disk checks, or 6 optional DPAPI-encrypted Cloud providers." aria-pressed="false">AI Intelligence Hub</button><button type="button" class="screen-tab" data-screen-src="assets/screens/character-studio.png" data-screen-alt="Companio Control Center Character Studio showing redesigned Sparky and Boba companions with distinct Windows voice profiles" data-screen-caption="Character Studio: switch between six distinct companions across ten states, preview Windows OneCore voices, and customize your companion." aria-pressed="false">Character Studio</button></div>
-</div>
-<figure class="screen-frame"><div class="screen-stage"><img id="screen-image" src="assets/screens/overlay-live-ai.png" alt="Packaged Companio desktop overlay displaying Boba speaking a managed local AI timer recommendation" loading="lazy"></div><figcaption id="screen-caption">Floating Overlay: click-through desktop companion replying with managed on-device Qwen 2.5 1.5B, audio reactivity bars, and Move handle.</figcaption></figure>
-</div>
-</section>
-<section class="intelligence" id="intelligence"><div class="wrap intelligence-wrap reveal"><div class="section-heading"><span class="eyebrow">03 / HYBRID INTELLIGENCE · RC.28</span><h2>Your AI.<br>Your privacy.</h2><p>Choose your setup mode in the installer, first-launch wizard, or AI Hub. Built-in tools never wait on a server.</p><a class="plain-link" href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.28" target="_blank" rel="noopener noreferrer">View v1.1.0-rc.28 release <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div><div class="ai-options">
-<article><span class="ai-index">01</span><div><h3>Built-in Instant Engine</h3><p>Launch apps, folders, timers, quick notes, bare arithmetic, and browser searches immediately offline with deterministic safety.</p><span class="ai-detail">Included in base installer (~206–212 MB) · Works offline</span></div></article>
-<article><span class="ai-index">02</span><div><h3>Managed On-Device Local AI</h3><p>One-click setup probes ARM64/x64 hardware, RAM, and disk space, then downloads a SHA-256-verified llama.cpp runtime and model—no Ollama or LM Studio required.</p><span class="ai-detail">Qwen 2.5 1.5B (~1.05 GB) · Loopback Bearer auth · Offline inference</span></div></article>
-<article><span class="ai-index">03</span><div><h3>Optional Cloud AI</h3><p>Connect your own API key for OpenAI, Gemini, Anthropic, Groq, OpenRouter, or a custom endpoint, encrypted locally via Windows DPAPI.</p><span class="ai-detail">Optional · Internet required for cloud calls · Keys never logged</span></div></article>
-</div><p class="release-note">Built-in commands and Managed On-Device AI run locally on your Windows PC without sending prompts over the internet. External Ollama / LM Studio servers remain available under Advanced Settings. Cloud AI is opt-in and only contacts your chosen provider.</p></div></section>
-<section class="wrap section personal reveal" id="personalization"><div class="section-heading"><span class="eyebrow">04 / PERSONALIZATION · 10 STATES</span><h2>Six companions.<br>Expressive states.</h2><p>Each companion adapts across 10 real states—idle, listening, thinking, talking, executing, success, failure, confused, sleeping, and waking—with distinct Windows voice profiles.</p><p class="personal-note">Abstract resonance studies below identify each companion's tone; see actual in-app artwork in <a href="#desktop-views">Character Studio above</a>. Voice availability depends on installed Windows speech packs.</p></div><div class="profile-studio"><div class="profile-portrait"><div class="profile-sculpture" aria-hidden="true" data-profile="sparky"><span></span><span></span><span></span></div><div class="profile-legend" aria-live="polite"><span>COMPANION IDENTITY / VOICE PROFILE</span><strong id="profile-name">Sparky</strong><span id="profile-tone">Balanced and crisp · Microsoft Mark cadence</span><p class="profile-role" id="profile-role">Astral sprite — methodical step tracking &amp; concise confirmation</p></div></div><div class="profile-list" role="group" aria-label="Explore companion voice profiles"><button type="button" class="profile-option" data-profile="sparky" data-name="Sparky" data-tone="Balanced and crisp · Microsoft Mark cadence" data-role="Astral sprite — methodical step tracking &amp; concise confirmation" aria-pressed="true"><span class="profile-number">01</span><strong>Sparky</strong><span>Balanced and crisp</span></button><button type="button" class="profile-option" data-profile="pixel" data-name="Pixel" data-tone="Upbeat and responsive · Rapid task cadence" data-role="Woodland fox — nimble for research, lookup &amp; shortcuts" aria-pressed="false"><span class="profile-number">02</span><strong>Pixel</strong><span>Upbeat and responsive</span></button><button type="button" class="profile-option" data-profile="mochi" data-name="Mochi" data-tone="Soft and even-paced · Quiet workspace tone" data-role="Ivory Shiba — calm, unhurried status updates" aria-pressed="false"><span class="profile-number">03</span><strong>Mochi</strong><span>Soft and even-paced</span></button><button type="button" class="profile-option" data-profile="cloudie" data-name="Cloudie" data-tone="Composed and articulate · Minimal filler" data-role="Scholar owl — structured reasoning &amp; context memory" aria-pressed="false"><span class="profile-number">04</span><strong>Cloudie</strong><span>Composed and articulate</span></button><button type="button" class="profile-option" data-profile="kiko" data-name="Kiko" data-tone="Measured and deliberate · Crisp phrasing" data-role="Obsidian feline — composed desktop presence until summoned" aria-pressed="false"><span class="profile-number">05</span><strong>Kiko</strong><span>Measured and deliberate</span></button><button type="button" class="profile-option" data-profile="boba" data-name="Boba" data-tone="Warm and grounded · Steady everyday pacing" data-role="Red panda — dependable companion for daily workflows" aria-pressed="false"><span class="profile-number">06</span><strong>Boba</strong><span>Warm and grounded</span></button></div></div></section>
-<section class="wrap section faq reveal" id="preview-guide"><div class="section-heading"><span class="eyebrow">05 / GOOD TO KNOW</span><h2>Before you<br>get started.</h2><p>Companio is an active Windows 11 preview.</p></div><div class="faq-list"><details><summary>Do I need an AI subscription or Ollama?</summary><p>No. Supported built-in commands work out of the box with zero downloads. For natural AI conversation offline, Companio downloads and manages its own SHA-256-verified llama.cpp runtime and Qwen 2.5 1.5B model—no Ollama or LM Studio required (though external loopback servers remain supported).</p></details><details><summary>Does Companio work on Snapdragon ARM64 laptops?</summary><p>Yes. Native Windows ARM64 and x64 installers are published and smoke-tested on native Windows 11 ARM64 CI runners and Surface Laptop 7 hardware. CPU inference speeds vary with workload and battery mode.</p></details><details><summary>Where are voice settings and screenshots?</summary><p>Voice preferences, microphone device selection, and offline Whisper controls are in Control Center → Voice Settings. Screenshots are saved to Pictures / Companio_Captures after verifying the PNG output.</p></details><details><summary>Why is there a Windows publisher warning?</summary><p>Preview installers are unsigned. Verify the published SHA-256 digest on the GitHub Release page, keep Microsoft Defender enabled, and install only if you trust this release.</p></details><details><summary>How large are the base installers vs local AI?</summary><p>The base installer is ~205.6 MB (ARM64) or ~211.7 MB (x64) with offline speech bundled and zero GGUF weights baked in. During NSIS setup or later in Settings, you can optionally download local AI (~1.05 GB) or skip it cleanly.</p></details></div></section>
-<section id="download" class="download"><div class="wrap download-wrap"><div><span class="eyebrow">AVAILABLE NOW / RC.28</span><h2>Make room<br>for Companio.</h2><p>Choose the Windows 11 build for your architecture.</p></div><div class="download-options"><a class="download-option" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-arm64.exe" download rel="noopener noreferrer"><span><strong>Download ARM64</strong><small>Snapdragon/Windows on ARM laptops · v1.1.0-rc.28 (205.6 MB)</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a><a class="download-option" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-x64.exe" download rel="noopener noreferrer"><span><strong>Download x64</strong><small>Intel/AMD PCs · v1.1.0-rc.28 (211.7 MB)</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a><p>Preview v1.1.0-rc.28: direct executables — no ZIP or GitHub sign-in needed. Unsigned preview build; verify checksums before running. <a href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.28" target="_blank" rel="noopener noreferrer">Release notes and SHA-256 checksums</a> · <a href="https://github.com/Syed-Nazeer-07/companio/releases" target="_blank" rel="noopener noreferrer">Other versions</a>.</p></div></div></section>
-</main>
-<footer class="wrap footer"><a class="brand" href="#top"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M26 9a13 13 0 1 0 0 18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M26 15v6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>companio</span></a><span>© <span id="year">2026</span> Companio</span><div><a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://github.com/Syed-Nazeer-07/companio/issues" target="_blank" rel="noopener noreferrer">Feedback</a><a href="#top">Back to top</a></div></footer>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header id="top" class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="Companio home">
+        <img src="assets/mark.svg" alt="" width="28" height="28">
+        <span>companio</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#demo">Workflow</a>
+        <a href="#desktop-views">Desktop app</a>
+        <a href="#companions">Companions</a>
+        <a href="#intelligence">Intelligence</a>
+        <a href="#preview-guide">Guide</a>
+      </nav>
+
+      <div class="nav-right">
+        <a class="nav-gh" href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="#download">Download</a>
+        <button class="menu-toggle" type="button" aria-label="Open menu" aria-controls="mobile-nav" aria-expanded="false">
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden>
+      <a href="#demo">Workflow</a>
+      <a href="#desktop-views">Desktop app</a>
+      <a href="#companions">Companions</a>
+      <a href="#intelligence">Intelligence</a>
+      <a href="#preview-guide">Guide</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <div class="hero-kicker">
+          <span class="kicker-dot" aria-hidden="true"></span>
+          <span>v1.1.0-rc.29</span>
+          <span class="kicker-sep" aria-hidden="true"></span>
+          <span>Windows 11 · ARM64 &amp; x64</span>
+        </div>
+
+        <h1 class="hero-title">
+          Quiet intelligence.<br>
+          <span>Always within reach.</span>
+        </h1>
+
+        <p class="hero-lead">
+          An open-source, click-through desktop companion for Windows 11. Speak offline or type to launch apps, inspect actions before they run, and chat privately on your own hardware.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.29/Companio-Setup-1.1.0-rc.29-arm64.exe" download rel="noopener noreferrer">
+            <span>Download ARM64</span>
+            <small>Snapdragon / ARM</small>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.29/Companio-Setup-1.1.0-rc.29-x64.exe" download rel="noopener noreferrer">
+            <span>Download x64</span>
+            <small>Intel / AMD</small>
+          </a>
+        </div>
+
+        <p class="hero-meta">
+          MIT open source · No mandatory account or cloud key · <a href="#desktop-views">See actual desktop captures</a>
+        </p>
+      </div>
+
+      <div class="hero-stage reveal" aria-hidden="true">
+        <div class="stage-grid"></div>
+        <div class="stage-halo"></div>
+        <div class="stage-companion">
+          <img src="assets/companions/sparky.svg" alt="" width="160" height="180">
+        </div>
+        <div class="stage-command-pill">
+          <span class="stage-shortcut"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span>
+          <span class="stage-divider"></span>
+          <span class="stage-status"><i class="optical-pulse"></i>Ready on desktop</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust / Spec Strip -->
+    <div class="wrap spec-strip reveal">
+      <div class="spec-item">
+        <strong>Click-Through Surface</strong>
+        <span>Transparent WS_EX_TRANSPARENT overlay never steals clicks underneath.</span>
+      </div>
+      <div class="spec-item">
+        <strong>Private Local AI &amp; Speech</strong>
+        <span>SHA-256-verified GGUF weights and bundled native Whisper voice runtime.</span>
+      </div>
+      <div class="spec-item">
+        <strong>Dedicated Setup Bootstrapper</strong>
+        <span>Choose Local AI, Install Later, DPAPI Cloud Key, or Instant Mode at setup.</span>
+      </div>
+    </div>
+
+    <!-- Interactive Workflow Demonstration -->
+    <section id="demo" class="wrap section reveal" aria-labelledby="demo-title">
+      <div class="section-head">
+        <span class="eyebrow">01 · REQUEST FLOW</span>
+        <h2 id="demo-title">From speech or text to verified action.</h2>
+        <p>Preview how Companio separates instant deterministic commands, default-browser handoffs, and on-device reasoning without silent execution.</p>
+      </div>
+
+      <div class="workflow-surface">
+        <div class="workflow-topbar">
+          <div class="workflow-title">
+            <img src="assets/mark.svg" alt="" width="18" height="18">
+            <span>Command Routing Preview</span>
+          </div>
+          <span class="workflow-disclaimer">Interactive illustration · Doesn't operate your computer</span>
+        </div>
+
+        <div class="workflow-grid">
+          <div class="workflow-controls">
+            <div class="mode-switch" role="group" aria-label="Choose input mode">
+              <button type="button" class="mode-option" data-input-mode="type" aria-pressed="true">Type request</button>
+              <button type="button" class="mode-option" data-input-mode="speak" aria-pressed="false">Speak (Push-to-talk)</button>
+            </div>
+
+            <div class="example-list" role="group" aria-label="Choose a command example">
+              <button
+                type="button"
+                class="example-option"
+                data-command="Open Calculator"
+                data-voice-command="Companio, open Calculator"
+                data-result="Launch Calculator"
+                data-detail="Resolves the allowlisted Windows application directly without waiting on a language model."
+                data-safety="Instant OS launch"
+                data-state="executing"
+                aria-pressed="true"
+              >
+                <span class="example-title">Open a Windows app</span>
+                <span class="example-sub">Instant allowlisted launch</span>
+              </button>
+
+              <button
+                type="button"
+                class="example-option"
+                data-command="Search YouTube for Python DSA"
+                data-voice-command="Search YouTube for Python DSA"
+                data-result="Default browser search"
+                data-detail="Parses site intent deterministically and opens the search query cleanly in your default browser."
+                data-safety="Default browser handoff"
+                data-state="success"
+                aria-pressed="false"
+              >
+                <span class="example-title">Search the web cleanly</span>
+                <span class="example-sub">Deterministic URL handoff</span>
+              </button>
+
+              <button
+                type="button"
+                class="example-option"
+                data-command="Take a screenshot"
+                data-voice-command="Hey Companio, take a screenshot"
+                data-result="Capture primary monitor"
+                data-detail="Writes and verifies the PNG capture inside Pictures / Companio_Captures."
+                data-safety="Verified file write"
+                data-state="success"
+                aria-pressed="false"
+              >
+                <span class="example-title">Verify a screen capture</span>
+                <span class="example-sub">Verified output path</span>
+              </button>
+
+              <button
+                type="button"
+                class="example-option"
+                data-command="Summarize what makes a clear daily checklist"
+                data-voice-command="Summarize what makes a clear daily checklist"
+                data-result="On-device response (Qwen 2.5 1.5B)"
+                data-detail="Processed completely locally via Companio's Managed llama.cpp server using loopback Bearer auth."
+                data-safety="Private Local AI"
+                data-state="talking"
+                aria-pressed="false"
+              >
+                <span class="example-title">Ask your local model</span>
+                <span class="example-sub">Zero external network call</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="workflow-stage">
+            <div class="stage-step">
+              <div class="step-label">
+                <span id="example-mode-label">TYPED REQUEST</span>
+                <em class="step-badge" id="example-safety-tag">Instant OS launch</em>
+              </div>
+              <div class="step-command" id="example-command">Open Calculator</div>
+            </div>
+
+            <div class="stage-companion-inline" aria-hidden="true">
+              <div class="inline-avatar" id="demo-avatar-shell" data-state="executing">
+                <img src="assets/companions/sparky.svg" alt="" width="76" height="86">
+              </div>
+              <div class="inline-telemetry">
+                <span id="demo-state-label">STATE · EXECUTING</span>
+                <div class="signal-bars">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-step stage-step-result" aria-live="polite" aria-atomic="true">
+              <div class="step-label">
+                <span>VERIFIED PLANNER OUTCOME</span>
+              </div>
+              <strong class="step-outcome" id="example-result">Launch Calculator</strong>
+              <p class="step-detail" id="example-detail">Resolves the allowlisted Windows application directly without waiting on a language model.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Windows 11 Desktop Captures -->
+    <section id="desktop-views" class="wrap section reveal" aria-labelledby="screens-title">
+      <div class="section-head">
+        <span class="eyebrow">02 · REAL APPLICATION · V1.1.0-RC.29</span>
+        <h2 id="screens-title">Captured unretouched on Windows 11 ARM64.</h2>
+        <p>Every view below is taken straight from packaged verification runs of Companio v1.1.0-rc.29 on Windows 11.</p>
+      </div>
+
+      <div class="screen-tabs" role="group" aria-label="Select application screenshot">
+        <button
+          type="button"
+          class="screen-tab"
+          data-screen-src="assets/screens/overlay-live-ai.png"
+          data-screen-alt="Packaged Companio desktop overlay displaying redesigned Sparky replying via local AI"
+          data-screen-caption="Floating Companion Overlay: click-through transparent desktop presence replying with managed local AI and live voice bars."
+          aria-pressed="true"
+        >
+          Floating Overlay
+        </button>
+
+        <button
+          type="button"
+          class="screen-tab"
+          data-screen-src="assets/screens/setup-bootstrapper.png"
+          data-screen-alt="Companio Setup Bootstrapper window showing 4 setup modes, detected ARM64 hardware, and 5 verified local AI models"
+          data-screen-caption="Setup Bootstrapper (--installer-setup): hardware detection, 4 setup choices, 5 GGUF models with RAM &amp; storage breakdowns, and live SHA-256 verification."
+          aria-pressed="false"
+        >
+          Setup Bootstrapper
+        </button>
+
+        <button
+          type="button"
+          class="screen-tab"
+          data-screen-src="assets/screens/ai-hub.png"
+          data-screen-alt="Companio Control Center AI Intelligence Hub in Dark Obsidian mode showing local model manager and DPAPI vault"
+          data-screen-caption="AI Intelligence Hub: Dark Obsidian surface managing local llama.cpp weights, performance modes, and 6 optional DPAPI-encrypted cloud providers."
+          aria-pressed="false"
+        >
+          AI Intelligence Hub
+        </button>
+
+        <button
+          type="button"
+          class="screen-tab"
+          data-screen-src="assets/screens/character-studio.png"
+          data-screen-alt="Companio Control Center Character Studio displaying all six redesigned hardware companions"
+          data-screen-caption="Character Studio: switch effortlessly between six hardware-minimalist companions, 10 expression states, and Windows voice profiles."
+          aria-pressed="false"
+        >
+          Character Studio
+        </button>
+      </div>
+
+      <figure class="capture-frame">
+        <div class="capture-chrome" aria-hidden="true">
+          <span class="chrome-dots"><i></i><i></i><i></i></span>
+          <span class="chrome-label">Windows 11 ARM64 · Packaged Capture</span>
+        </div>
+        <div class="capture-viewport">
+          <img
+            id="screen-image"
+            src="assets/screens/overlay-live-ai.png"
+            alt="Packaged Companio desktop overlay displaying redesigned Sparky replying via local AI"
+            loading="lazy"
+          >
+        </div>
+        <figcaption id="screen-caption">
+          Floating Companion Overlay: click-through transparent desktop presence replying with managed local AI and live voice bars.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- Six Companions Studio -->
+    <section id="companions" class="wrap section reveal" aria-labelledby="companions-title">
+      <div class="section-head">
+        <span class="eyebrow">03 · SIX COMPANIONS · TEN OPTICAL STATES</span>
+        <h2 id="companions-title">Minimalist hardware silhouettes built for focus.</h2>
+        <p>No cartoonish mascots or noisy visual clutter. Each companion pairs distinct machined materials with optical visor telemetry across ten real states.</p>
+      </div>
+
+      <div class="companion-studio">
+        <div class="companion-showcase">
+          <div class="showcase-header">
+            <span class="showcase-id" id="profile-model-tag">AETHER CAPSULE</span>
+            <span class="showcase-state-badge" id="companion-state-badge">STATE · IDLE</span>
+          </div>
+
+          <div class="showcase-canvas">
+            <div class="showcase-ring" id="showcase-ring" data-optic-state="idle"></div>
+            <img id="companion-preview-img" src="assets/companions/sparky.svg" alt="Sparky hardware companion preview" width="160" height="180">
+          </div>
+
+          <div class="showcase-states" role="group" aria-label="Preview companion state">
+            <button type="button" class="optic-state-btn" data-optic="idle" aria-pressed="true">Idle</button>
+            <button type="button" class="optic-state-btn" data-optic="listening" aria-pressed="false">Listening</button>
+            <button type="button" class="optic-state-btn" data-optic="thinking" aria-pressed="false">Thinking</button>
+            <button type="button" class="optic-state-btn" data-optic="talking" aria-pressed="false">Talking</button>
+            <button type="button" class="optic-state-btn" data-optic="executing" aria-pressed="false">Executing</button>
+            <button type="button" class="optic-state-btn" data-optic="success" aria-pressed="false">Verified</button>
+          </div>
+
+          <div class="showcase-legend" aria-live="polite">
+            <strong id="profile-name">Sparky</strong>
+            <span id="profile-tone">Balanced and crisp articulation · Microsoft Mark cadence</span>
+            <p id="profile-role">Matte pearl acoustic capsule with brushed titanium trim and dual platinum optical bars.</p>
+          </div>
+        </div>
+
+        <div class="companion-list" role="group" aria-label="Select a companion silhouette">
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="sparky"
+            data-img="assets/companions/sparky.svg"
+            data-model="AETHER CAPSULE"
+            data-name="Sparky"
+            data-tone="Balanced and crisp articulation · Microsoft Mark cadence"
+            data-role="Matte pearl acoustic capsule with brushed titanium trim and dual platinum optical bars."
+            aria-pressed="true"
+          >
+            <span class="profile-number">01</span>
+            <img class="option-thumb" src="assets/companions/sparky.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Sparky · Aether Capsule</strong>
+              <span>Matte pearl &amp; titanium</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="boba"
+            data-img="assets/companions/boba.svg"
+            data-model="OBSIDIAN PEBBLE"
+            data-name="Boba"
+            data-tone="Warm and grounded everyday pacing"
+            data-role="Weighted anodized obsidian monolith with a machined titanium equator band."
+            aria-pressed="false"
+          >
+            <span class="profile-number">02</span>
+            <img class="option-thumb" src="assets/companions/boba.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Boba · Obsidian Pebble</strong>
+              <span>Anodized dark aluminum</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="pixel"
+            data-img="assets/companions/pixel.svg"
+            data-model="PRISM MODULE"
+            data-name="Pixel"
+            data-tone="Upbeat and responsive rapid task cadence"
+            data-role="Chamfered octagonal gunmetal hardware unit with silver trim and linear optics."
+            aria-pressed="false"
+          >
+            <span class="profile-number">03</span>
+            <img class="option-thumb" src="assets/companions/pixel.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Pixel · Prism Module</strong>
+              <span>Octagonal gunmetal chassis</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="mochi"
+            data-img="assets/companions/mochi.svg"
+            data-model="PORCELAIN SPHERE"
+            data-name="Mochi"
+            data-tone="Soft, unhurried workspace tone"
+            data-role="Satin porcelain acoustic sphere balanced above a weighted machined collar."
+            aria-pressed="false"
+          >
+            <span class="profile-number">04</span>
+            <img class="option-thumb" src="assets/companions/mochi.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Mochi · Porcelain Sphere</strong>
+              <span>Satin ceramic &amp; steel</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="cloudie"
+            data-img="assets/companions/cloudie.svg"
+            data-model="HALO GIMBAL"
+            data-name="Cloudie"
+            data-tone="Composed and articulate minimal filler"
+            data-role="Concentric brushed-silver gyroscopic rings suspending an orbital optical core."
+            aria-pressed="false"
+          >
+            <span class="profile-number">05</span>
+            <img class="option-thumb" src="assets/companions/cloudie.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Cloudie · Halo Gimbal</strong>
+              <span>Dual silver orbital rings</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="profile-option"
+            data-profile="kiko"
+            data-img="assets/companions/kiko.svg"
+            data-model="ONYX SENTINEL"
+            data-name="Kiko"
+            data-tone="Measured, deliberate phrasing"
+            data-role="Faceted matte-obsidian monolith with dual stealth acoustic fin reliefs."
+            aria-pressed="false"
+          >
+            <span class="profile-number">06</span>
+            <img class="option-thumb" src="assets/companions/kiko.svg" alt="" width="40" height="45">
+            <div class="option-meta">
+              <strong>Kiko · Onyx Sentinel</strong>
+              <span>Stealth obsidian housing</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hybrid Intelligence Architecture -->
+    <section id="intelligence" class="wrap section reveal" aria-labelledby="intel-title">
+      <div class="section-head">
+        <span class="eyebrow">04 · INTELLIGENCE &amp; SECURITY</span>
+        <h2 id="intel-title">Run locally. Pay nothing. Verify everything.</h2>
+        <p>Start immediately with built-in commands or install hardware-matched local AI via the Setup Bootstrapper—zero Ollama server prerequisites.</p>
+      </div>
+
+      <div class="intel-table">
+        <article class="intel-row">
+          <div class="intel-num">01</div>
+          <div class="intel-content">
+            <h3>Managed On-Device Local AI</h3>
+            <p>Probes CPU architecture (ARM64/x64), RAM, and free disk space, then downloads a SHA-256-verified llama.cpp binary and your choice of five Apache-2.0 GGUF models—from 378 MB Qwen 3 0.6B to 1.04 GB Qwen 2.5 1.5B or 2.33 GB Qwen 3 4B.</p>
+          </div>
+          <div class="intel-tag">Pause / Resume · Loopback Bearer Auth</div>
+        </article>
+
+        <article class="intel-row">
+          <div class="intel-num">02</div>
+          <div class="intel-content">
+            <h3>Bundled Offline Whisper Speech</h3>
+            <p>Ships ready with native Windows ARM64/x64 whisper.cpp recognition (<code>ggml-base.en-q5_1.bin</code>) and Windows dictation fallback. Spoken transcripts stay editable before sending, configured in <span>Control Center → Voice Settings</span>.</p>
+          </div>
+          <div class="intel-tag">100% On-Device Audio</div>
+        </article>
+
+        <article class="intel-row">
+          <div class="intel-num">03</div>
+          <div class="intel-content">
+            <h3>Built-in Deterministic Engine</h3>
+            <p>App launches, standard folders, screen captures in <code>Companio_Captures</code>, system volume, arithmetic, timers, and notes run instantaneously with zero downloads and zero model latency.</p>
+          </div>
+          <div class="intel-tag">Works Immediately Offline</div>
+        </article>
+
+        <article class="intel-row">
+          <div class="intel-num">04</div>
+          <div class="intel-content">
+            <h3>Optional Cloud AI &amp; DPAPI Vault</h3>
+            <p>Connect OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, or custom HTTPS endpoints. Keys are encrypted per Windows user via OS DPAPI and never written to setup manifests or logs.</p>
+          </div>
+          <div class="intel-tag">OS DPAPI · Write-Only Storage</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="download-band reveal" aria-labelledby="download-title">
+      <div class="wrap download-inner">
+        <div class="download-copy">
+          <span class="eyebrow">AVAILABLE NOW · V1.1.0-RC.29</span>
+          <h2 id="download-title">Install cleanly on Windows 11.</h2>
+          <p>Lightweight base installers keep bundled offline voice ready while letting the Setup Bootstrapper download local AI weights only when you choose.</p>
+        </div>
+
+        <div class="download-cards">
+          <a class="download-card" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.29/Companio-Setup-1.1.0-rc.29-arm64.exe" download rel="noopener noreferrer">
+            <div>
+              <strong>Download ARM64</strong>
+              <small>Snapdragon/Windows on ARM laptops · v1.1.0-rc.29</small>
+            </div>
+            <span class="dl-arrow" aria-hidden="true">→</span>
+          </a>
+
+          <a class="download-card" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.29/Companio-Setup-1.1.0-rc.29-x64.exe" download rel="noopener noreferrer">
+            <div>
+              <strong>Download x64</strong>
+              <small>Intel/AMD PCs · v1.1.0-rc.29</small>
+            </div>
+            <span class="dl-arrow" aria-hidden="true">→</span>
+          </a>
+
+          <p class="download-note">
+            Direct Windows installers — no ZIP or GitHub sign-in needed. Unsigned preview build; verify checksums before running.
+            <a href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.29" target="_blank" rel="noopener noreferrer">Release notes &amp; SHA-256 checksums</a> ·
+            <a href="https://github.com/Syed-Nazeer-07/companio/releases" target="_blank" rel="noopener noreferrer">Other versions</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ & Unsigned Verification Guide -->
+    <section id="preview-guide" class="wrap section reveal" aria-labelledby="faq-title">
+      <div class="section-head">
+        <span class="eyebrow">05 · INSTALLATION &amp; VERIFICATION</span>
+        <h2 id="faq-title">Technical notes before installing.</h2>
+        <p>Companio is published as an open-source Windows 11 preview with transparent checksum verification.</p>
+      </div>
+
+      <div class="faq-list">
+        <details>
+          <summary>Why does Windows SmartScreen warn on unsigned preview builds?</summary>
+          <p>Companio is community-maintained open-source software distributed without a commercial Authenticode certificate. Verify the published SHA-256 digest against the release notes with PowerShell <code>Get-FileHash</code>, keep Microsoft Defender active, and install only after confirming the hash matches.</p>
+        </details>
+
+        <details>
+          <summary>Do I need to install Ollama or LM Studio separately?</summary>
+          <p>No. Built-in commands work instantly with zero AI runtime, and Companio's dedicated Setup Bootstrapper automatically installs a verified <code>llama.cpp</code> engine and model on demand (while still supporting existing Ollama or LM Studio endpoints in Advanced Settings).</p>
+        </details>
+
+        <details>
+          <summary>Does Companio run natively on Snapdragon Windows 11 ARM64 laptops?</summary>
+          <p>Yes. Native ARM64 binaries—including Electron, bundled offline Whisper speech, and <code>arm64-cpu</code> local inference—are compiled specifically for Snapdragon X / Windows on ARM hardware alongside x64 builds.</p>
+        </details>
+
+        <details>
+          <summary>Where are screenshots stored and voice settings configured?</summary>
+          <p>Voice input devices, Whisper verification, and speech synthesis overrides live inside Control Center → Voice Settings. Screen captures save as verified PNG files in <code>Pictures / Companio_Captures</code>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a class="brand" href="#top">
+      <img src="assets/mark.svg" alt="" width="22" height="22">
+      <span>companio</span>
+    </a>
+    <span class="footer-copy">© <span id="year">2026</span> Companio · MIT Open Source</span>
+    <div class="footer-links">
+      <a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">Source code</a>
+      <a href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.29" target="_blank" rel="noopener noreferrer">v1.1.0-rc.29</a>
+      <a href="#top">Back to top</a>
+    </div>
+  </footer>
 </body>
 </html>

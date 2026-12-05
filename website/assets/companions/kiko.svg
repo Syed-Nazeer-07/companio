@@ -1,0 +1,31 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <linearGradient id="kk-shell" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#353b47"/>
+      <stop offset="50%" stop-color="#181b22"/>
+      <stop offset="100%" stop-color="#0b0c10"/>
+    </linearGradient>
+    <linearGradient id="kk-blade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eef0f4"/>
+      <stop offset="100%" stop-color="#7c8494"/>
+    </linearGradient>
+    <linearGradient id="kk-visor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191c24"/>
+      <stop offset="100%" stop-color="#060709"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="37" ry="4.5" fill="#07080b" opacity="0.24"/>
+  <!-- Twin minimal precision titanium crest fins (architectural blades) -->
+  <path d="M48 36 L44 19 L64 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
+  <path d="M112 36 L116 19 L96 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
+  <!-- Tapered carbon architectural chassis -->
+  <path d="M46 34 Q80 26 114 34 L125 90 L118 148 Q80 160 42 148 L35 90 Z" fill="url(#kk-shell)" stroke="#535a68" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Central vertical titanium spine accent -->
+  <line x1="80" y1="108" x2="80" y2="146" stroke="url(#kk-blade)" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
+  <circle cx="80" cy="119" r="3" fill="#d4d8e0" opacity="0.9"/>
+  <!-- Sleek dark glass sentinel visor -->
+  <rect x="42" y="54" width="76" height="44" rx="13" fill="url(#kk-visor)" stroke="#687082" stroke-width="1.2"/>
+  <path d="M51 59 Q80 57 109 59" fill="none" stroke="#9ea6b5" stroke-width="0.85" opacity="0.4" stroke-linecap="round"/>
+  <g><path d="M57.5 69.5 L68.5 72 L67 78 L58 76.5 Z" fill="#eef2f6"/><path d="M102.5 69.5 L91.5 72 L93 78 L102 76.5 Z" fill="#eef2f6"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#4b5563" opacity="0.7"/></g>
+</svg>
+

@@ -1,1 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180"><defs><radialGradient id="shiba" cx="46%" cy="34%" r="65%"><stop stop-color="#f7ca8c"/><stop offset=".65" stop-color="#dc9e5d"/><stop offset="1" stop-color="#b2743b"/></radialGradient><radialGradient id="ivory" cx="50%" cy="52%" r="55%"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#efe0c8"/></radialGradient><linearGradient id="scarf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2c7a64"/><stop offset="1" stop-color="#174e3f"/></linearGradient></defs><ellipse cx="80" cy="166" rx="41" ry="5.5" fill="#17130d" opacity=".16"/><path d="M106 144 Q137 146 135 123 Q133 111 122 118 Q125 130 112 136Z" fill="url(#shiba)" stroke="#a36936" stroke-width="1"/><path d="M53 113 Q80 105 107 113 L116 150 Q80 163 44 150Z" fill="url(#ivory)" stroke="#bfa480" stroke-width="1.1"/><path d="M49 112 Q80 123 111 112 L109 127 Q80 135 51 127Z" fill="url(#scarf)" stroke="#3e957b" stroke-width=".9"/><path d="M87 125 L96 144 L84 146 L78 128Z" fill="#216552" stroke="#3e957b" stroke-width=".7"/><path d="M32 58 L35 21 L61 36 Q80 30 99 36 L125 21 L128 58 Q142 75 136 93 Q125 116 80 117 Q35 116 24 93 Q18 75 32 58Z" fill="url(#shiba)" stroke="#a36936" stroke-width="1.2"/><path d="M39 29 L54 39 L40 50Z" fill="#f7dec1"/><path d="M121 29 L106 39 L120 50Z" fill="#f7dec1"/><path d="M26 84 Q42 72 64 78 Q80 69 96 78 Q118 72 134 84 Q124 115 80 116 Q36 115 26 84Z" fill="url(#ivory)"/><ellipse cx="52" cy="86" rx="6.5" ry="3.6" fill="#f59e96" opacity=".32"/><ellipse cx="108" cy="86" rx="6.5" ry="3.6" fill="#f59e96" opacity=".32"/><ellipse cx="64" cy="61" rx="4.5" ry="2.6" fill="#fff7ea" opacity=".9"/><ellipse cx="96" cy="61" rx="4.5" ry="2.6" fill="#fff7ea" opacity=".9"/><ellipse cx="80" cy="82.5" rx="4.3" ry="3" fill="#291f1b"/></svg>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <radialGradient id="mc-pearl" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="56%" stop-color="#eaedf2"/>
+      <stop offset="88%" stop-color="#cdd3dc"/>
+      <stop offset="100%" stop-color="#a2aab8"/>
+    </radialGradient>
+    <linearGradient id="mc-cradle" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#171a20"/>
+      <stop offset="50%" stop-color="#353b47"/>
+      <stop offset="100%" stop-color="#121419"/>
+    </linearGradient>
+    <linearGradient id="mc-visor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1f232c"/>
+      <stop offset="100%" stop-color="#090a0d"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="35" ry="4.5" fill="#090b0f" opacity="0.18"/>
+  <!-- Magnetic acoustic cradle stand -->
+  <path d="M44 123 Q80 140 116 123 L121 146 Q80 160 39 146 Z" fill="url(#mc-cradle)" stroke="#555c6b" stroke-width="1.1"/>
+  <ellipse cx="80" cy="123" rx="36" ry="7" fill="none" stroke="#9ea5b3" stroke-width="1.1" opacity="0.65"/>
+  <!-- Pure porcelain-pearl acoustic sphere -->
+  <circle cx="80" cy="74" r="46" fill="url(#mc-pearl)" stroke="#b4bcc9" stroke-width="1.2"/>
+  <path d="M47 47 Q80 33 113 47" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+  <!-- Flush horizontal obsidian optical window -->
+  <rect x="41" y="55" width="78" height="42" rx="20" fill="url(#mc-visor)" stroke="#535a68" stroke-width="1.2"/>
+  <path d="M54 60 Q80 57 106 60" fill="none" stroke="#9ba3b2" stroke-width="0.8" opacity="0.45" stroke-linecap="round"/>
+  <g><circle cx="63" cy="73" r="4.8" fill="#f5f6f8"/><circle cx="97" cy="73" r="4.8" fill="#f5f6f8"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#5a606e" opacity="0.7"/></g>
+</svg>
+

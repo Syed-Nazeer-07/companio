@@ -1,0 +1,31 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <radialGradient id="mc-pearl" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="56%" stop-color="#eaedf2"/>
+      <stop offset="88%" stop-color="#cdd3dc"/>
+      <stop offset="100%" stop-color="#a2aab8"/>
+    </radialGradient>
+    <linearGradient id="mc-cradle" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#171a20"/>
+      <stop offset="50%" stop-color="#353b47"/>
+      <stop offset="100%" stop-color="#121419"/>
+    </linearGradient>
+    <linearGradient id="mc-visor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1f232c"/>
+      <stop offset="100%" stop-color="#090a0d"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="35" ry="4.5" fill="#090b0f" opacity="0.18"/>
+  <!-- Magnetic acoustic cradle stand -->
+  <path d="M44 123 Q80 140 116 123 L121 146 Q80 160 39 146 Z" fill="url(#mc-cradle)" stroke="#555c6b" stroke-width="1.1"/>
+  <ellipse cx="80" cy="123" rx="36" ry="7" fill="none" stroke="#9ea5b3" stroke-width="1.1" opacity="0.65"/>
+  <!-- Pure porcelain-pearl acoustic sphere -->
+  <circle cx="80" cy="74" r="46" fill="url(#mc-pearl)" stroke="#b4bcc9" stroke-width="1.2"/>
+  <path d="M47 47 Q80 33 113 47" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+  <!-- Flush horizontal obsidian optical window -->
+  <rect x="41" y="55" width="78" height="42" rx="20" fill="url(#mc-visor)" stroke="#535a68" stroke-width="1.2"/>
+  <path d="M54 60 Q80 57 106 60" fill="none" stroke="#9ba3b2" stroke-width="0.8" opacity="0.45" stroke-linecap="round"/>
+  <g><circle cx="63" cy="73" r="4.8" fill="#f5f6f8"/><circle cx="97" cy="73" r="4.8" fill="#f5f6f8"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#5a606e" opacity="0.7"/></g>
+</svg>
+

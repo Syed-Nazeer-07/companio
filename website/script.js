@@ -1,133 +1,164 @@
-'use strict';
+(() => {
+  'use strict';
 
-const options = [...document.querySelectorAll('.example-option')];
-const modeButtons = [...document.querySelectorAll('.mode-option')];
-const command = document.getElementById('example-command');
-const result = document.getElementById('example-result');
-const detail = document.getElementById('example-detail');
-const modeLabel = document.getElementById('example-mode-label');
-const safetyTag = document.getElementById('example-safety-tag');
-
-let currentMode = 'type';
-let currentOption = options.find((el) => el.getAttribute('aria-pressed') === 'true') || options[0];
-
-function renderExample(option) {
-  if (!option || !command || !result || !detail) return;
-  currentOption = option;
-  for (const other of options) other.setAttribute('aria-pressed', String(other === option));
-  const promptText = currentMode === 'speak' && option.dataset.voiceCommand
-    ? option.dataset.voiceCommand
-    : option.dataset.command;
-  command.textContent = promptText;
-  result.textContent = option.dataset.result;
-  detail.textContent = option.dataset.detail;
-  if (modeLabel) {
-    modeLabel.textContent = currentMode === 'speak' ? 'SPOKEN REQUEST (WHISPER)' : 'TYPED REQUEST';
+  const yearEl = document.getElementById('year');
+  if (yearEl) {
+    yearEl.textContent = String(new Date().getFullYear());
   }
-  if (safetyTag) {
-    safetyTag.textContent = option.dataset.safety || 'Allowlisted action';
-  }
-  result.parentElement.classList.remove('changed');
-  void result.parentElement.offsetWidth;
-  result.parentElement.classList.add('changed');
-}
 
-for (const option of options) {
-  option.addEventListener('click', () => renderExample(option));
-}
-
-for (const btn of modeButtons) {
-  btn.addEventListener('click', () => {
-    currentMode = btn.dataset.inputMode === 'speak' ? 'speak' : 'type';
-    for (const other of modeButtons) other.setAttribute('aria-pressed', String(other === btn));
-    if (currentOption) renderExample(currentOption);
-  });
-}
-
-const screenTabs = [...document.querySelectorAll('.screen-tab')];
-const screenImg = document.getElementById('screen-image');
-const screenCaption = document.getElementById('screen-caption');
-for (const tab of screenTabs) {
-  tab.addEventListener('click', () => {
-    if (!screenImg || !screenCaption) return;
-    for (const other of screenTabs) other.setAttribute('aria-pressed', String(other === tab));
-    screenImg.src = tab.dataset.screenSrc || '';
-    screenImg.alt = tab.dataset.screenAlt || '';
-    screenCaption.textContent = tab.dataset.screenCaption || '';
-  });
-}
-
-const toggle = document.querySelector('.menu-toggle');
-const menu = document.getElementById('mobile-nav');
-if (toggle && menu) {
-  function setOpen(open) {
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    menu.hidden = !open;
-  }
-  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
-  for (const link of menu.querySelectorAll('a')) link.addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-      setOpen(false);
-      toggle.focus();
-    }
-  });
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 760) setOpen(false);
-  });
-}
-
-const year = document.getElementById('year');
-if (year) year.textContent = String(new Date().getFullYear());
-
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-const presence = document.querySelector('[data-tilt]');
-if (presence) {
-  const reset = () => {
-    for (const [key, value] of [['--rx', '0deg'], ['--ry', '0deg'], ['--mx', '50%'], ['--my', '45%']]) {
-      presence.style.setProperty(key, value);
-    }
-  };
-  presence.addEventListener('pointermove', (event) => {
-    if (reducedMotion.matches || !finePointer.matches) return;
-    const bounds = presence.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
-    presence.style.setProperty('--rx', String((0.5 - y) * 5) + 'deg');
-    presence.style.setProperty('--ry', String((x - 0.5) * 5) + 'deg');
-    presence.style.setProperty('--mx', String(x * 100) + '%');
-    presence.style.setProperty('--my', String(y * 100) + '%');
-  });
-  presence.addEventListener('pointerleave', reset);
-  reducedMotion.addEventListener?.('change', reset);
-}
-
-const profileOptions = [...document.querySelectorAll('.profile-option')];
-const sculpture = document.querySelector('.profile-sculpture');
-const profileName = document.getElementById('profile-name');
-const profileTone = document.getElementById('profile-tone');
-const profileRole = document.getElementById('profile-role');
-for (const option of profileOptions) {
-  option.addEventListener('click', () => {
-    if (!sculpture || !profileName || !profileTone) return;
-    for (const other of profileOptions) other.setAttribute('aria-pressed', String(other === option));
-    sculpture.dataset.profile = option.dataset.profile;
-    profileName.textContent = option.dataset.name;
-    profileTone.textContent = option.dataset.tone;
-    if (profileRole) profileRole.textContent = option.dataset.role || '';
-  });
-}
-
-if ('IntersectionObserver' in window && !reducedMotion.matches) {
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('entered');
-        observer.unobserve(entry.target);
+  // Mobile navigation drawer
+  const menuBtn = document.querySelector('.menu-toggle');
+  const mobileNav = document.getElementById('mobile-nav');
+  if (menuBtn && mobileNav) {
+    menuBtn.addEventListener('click', () => {
+      const expanded = menuBtn.getAttribute('aria-expanded') === 'true';
+      menuBtn.setAttribute('aria-expanded', String(!expanded));
+      if (expanded) {
+        mobileNav.setAttribute('hidden', '');
+      } else {
+        mobileNav.removeAttribute('hidden');
       }
+    });
+
+    for (const link of mobileNav.querySelectorAll('a')) {
+      link.addEventListener('click', () => {
+        menuBtn.setAttribute('aria-expanded', 'false');
+        mobileNav.setAttribute('hidden', '');
+      });
     }
-  }, { threshold: 0.08 });
-  for (const section of document.querySelectorAll('.reveal')) observer.observe(section);
-}
+  }
+
+  // Interactive Command & Voice Mode Switcher
+  let currentInputMode = 'type';
+  let activeExample = document.querySelector('.example-option[aria-pressed="true"]') || document.querySelector('.example-option');
+
+  const modeButtons = Array.from(document.querySelectorAll('.mode-option'));
+  const exampleButtons = Array.from(document.querySelectorAll('.example-option'));
+  const modeLabelEl = document.getElementById('example-mode-label');
+  const safetyTagEl = document.getElementById('example-safety-tag');
+  const commandEl = document.getElementById('example-command');
+  const resultEl = document.getElementById('example-result');
+  const detailEl = document.getElementById('example-detail');
+  const avatarShell = document.getElementById('demo-avatar-shell');
+  const stateLabelEl = document.getElementById('demo-state-label');
+
+  function renderWorkflowExample() {
+    if (!activeExample) return;
+    const isVoice = currentInputMode === 'speak';
+    const commandText = isVoice
+      ? (activeExample.dataset.voiceCommand || activeExample.dataset.command || '')
+      : (activeExample.dataset.command || '');
+
+    if (modeLabelEl) modeLabelEl.textContent = isVoice ? 'PUSH-TO-TALK SPEECH' : 'TYPED REQUEST';
+    if (safetyTagEl) safetyTagEl.textContent = activeExample.dataset.safety || 'Verified plan';
+    if (commandEl) commandEl.textContent = commandText;
+    if (resultEl) resultEl.textContent = activeExample.dataset.result || '';
+    if (detailEl) detailEl.textContent = activeExample.dataset.detail || '';
+
+    const nextState = (activeExample.dataset.state || 'idle').toUpperCase();
+    if (stateLabelEl) stateLabelEl.textContent = 'STATE · ' + nextState;
+    if (avatarShell) avatarShell.setAttribute('data-state', activeExample.dataset.state || 'idle');
+  }
+
+  for (const btn of modeButtons) {
+    btn.addEventListener('click', () => {
+      currentInputMode = btn.dataset.inputMode || 'type';
+      for (const other of modeButtons) {
+        other.setAttribute('aria-pressed', String(other === btn));
+      }
+      renderWorkflowExample();
+    });
+  }
+
+  for (const option of exampleButtons) {
+    option.addEventListener('click', () => {
+      activeExample = option;
+      for (const other of exampleButtons) {
+        other.setAttribute('aria-pressed', String(other === option));
+      }
+      renderWorkflowExample();
+    });
+  }
+
+  // Real Windows 11 Desktop Capture Switcher
+  const screenTabs = Array.from(document.querySelectorAll('.screen-tab'));
+  const screenImage = document.getElementById('screen-image');
+  const screenCaption = document.getElementById('screen-caption');
+
+  for (const tab of screenTabs) {
+    tab.addEventListener('click', () => {
+      for (const other of screenTabs) {
+        other.setAttribute('aria-pressed', String(other === tab));
+      }
+      if (screenImage && tab.dataset.screenSrc) {
+        screenImage.src = tab.dataset.screenSrc;
+        screenImage.alt = tab.dataset.screenAlt || '';
+      }
+      if (screenCaption && tab.dataset.screenCaption) {
+        screenCaption.textContent = tab.dataset.screenCaption;
+      }
+    });
+  }
+
+  // Six Hardware Companion Selector & Optical State Preview
+  const profileButtons = Array.from(document.querySelectorAll('.profile-option'));
+  const profileModelTag = document.getElementById('profile-model-tag');
+  const profileNameEl = document.getElementById('profile-name');
+  const profileToneEl = document.getElementById('profile-tone');
+  const profileRoleEl = document.getElementById('profile-role');
+  const previewImg = document.getElementById('companion-preview-img');
+
+  for (const btn of profileButtons) {
+    btn.addEventListener('click', () => {
+      for (const other of profileButtons) {
+        other.setAttribute('aria-pressed', String(other === btn));
+      }
+      if (profileModelTag) profileModelTag.textContent = btn.dataset.model || '';
+      if (profileNameEl) profileNameEl.textContent = btn.dataset.name || '';
+      if (profileToneEl) profileToneEl.textContent = btn.dataset.tone || '';
+      if (profileRoleEl) profileRoleEl.textContent = btn.dataset.role || '';
+      if (previewImg && btn.dataset.img) {
+        previewImg.src = btn.dataset.img;
+        previewImg.alt = (btn.dataset.name || 'Companion') + ' hardware companion preview';
+      }
+    });
+  }
+
+  const opticButtons = Array.from(document.querySelectorAll('.optic-state-btn'));
+  const showcaseRing = document.getElementById('showcase-ring');
+  const stateBadge = document.getElementById('companion-state-badge');
+
+  for (const btn of opticButtons) {
+    btn.addEventListener('click', () => {
+      const optic = btn.dataset.optic || 'idle';
+      for (const other of opticButtons) {
+        other.setAttribute('aria-pressed', String(other === btn));
+      }
+      if (showcaseRing) showcaseRing.setAttribute('data-optic-state', optic);
+      if (stateBadge) stateBadge.textContent = 'STATE · ' + (btn.textContent || optic).toUpperCase();
+    });
+  }
+
+  // IntersectionObserver scroll reveal (falls back gracefully when unsupported)
+  const revealNodes = Array.from(document.querySelectorAll('.reveal'));
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12 }
+    );
+    for (const node of revealNodes) {
+      observer.observe(node);
+    }
+  } else {
+    for (const node of revealNodes) {
+      node.classList.add('is-visible');
+    }
+  }
+})();

@@ -1,1 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180"><defs><radialGradient id="face" cx="50%" cy="38%" r="60%"><stop stop-color="#3c4253"/><stop offset=".65" stop-color="#222633"/><stop offset="1" stop-color="#141721"/></radialGradient><linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2c3140"/><stop offset="1" stop-color="#131620"/></linearGradient><linearGradient id="earIn" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c996a3"/><stop offset="1" stop-color="#76525e"/></linearGradient><linearGradient id="scarf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b7e65"/><stop offset="1" stop-color="#0f4e3f"/></linearGradient><radialGradient id="muzzle" cx="50%" cy="45%" r="55%"><stop stop-color="#353b4b"/><stop offset="1" stop-color="#232735"/></radialGradient></defs><ellipse cx="80" cy="166" rx="38" ry="5.5" fill="#0d111a" opacity=".18"/><path d="M105 144 Q143 145 140 112 Q137 97 126 105 Q132 117 125 130 Q117 137 104 136Z" fill="url(#body)" stroke="#4c5368" stroke-width="1"/><path d="M137 104 Q141 114 134 126" stroke="#858ea8" stroke-opacity=".35" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M55 112 Q80 104 105 112 L113 151 Q80 163 47 151Z" fill="url(#body)" stroke="#444b5e" stroke-width="1"/><path d="M62 150 Q62 158 70 158 Q74 158 74 150M86 150 Q86 158 90 158 Q98 158 98 150" fill="#292e3d" stroke="#4c5368" stroke-width="1"/><path d="M50 111 Q80 124 110 111 L107 125 Q80 135 53 125Z" fill="url(#scarf)" stroke="#259276" stroke-width=".9"/><circle cx="80" cy="126" r="4.2" fill="#f3c86a" stroke="#b68a32" stroke-width=".9"/><path d="M35 57 L34 14 Q47 22 61 36 Q80 31 99 36 Q113 22 126 14 L125 57 Q138 72 133 91 Q124 114 80 116 Q36 114 27 91 Q22 72 35 57Z" fill="url(#face)" stroke="#4e556a" stroke-width="1.2"/><path d="M41 25 L55 37 Q44 43 39 50Z" fill="url(#earIn)"/><path d="M119 25 L105 37 Q116 43 121 50Z" fill="url(#earIn)"/><path d="M63 36 Q80 32 97 36" stroke="#a4adc7" stroke-opacity=".35" stroke-width="1.5" fill="none" stroke-linecap="round"/><ellipse cx="80" cy="87" rx="19" ry="11.5" fill="url(#muzzle)" opacity=".85"/><path d="M77 80.5 H83 L80 84.5Z" fill="#d98e9a"/><path d="M31 82 H43 M32 87 H44 M117 82 H129 M116 87 H128" stroke="#7d869f" stroke-opacity=".45" stroke-width="1.1" stroke-linecap="round"/></svg>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <linearGradient id="kk-shell" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#353b47"/>
+      <stop offset="50%" stop-color="#181b22"/>
+      <stop offset="100%" stop-color="#0b0c10"/>
+    </linearGradient>
+    <linearGradient id="kk-blade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eef0f4"/>
+      <stop offset="100%" stop-color="#7c8494"/>
+    </linearGradient>
+    <linearGradient id="kk-visor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191c24"/>
+      <stop offset="100%" stop-color="#060709"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="37" ry="4.5" fill="#07080b" opacity="0.24"/>
+  <!-- Twin minimal precision titanium crest fins (architectural blades) -->
+  <path d="M48 36 L44 19 L64 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
+  <path d="M112 36 L116 19 L96 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
+  <!-- Tapered carbon architectural chassis -->
+  <path d="M46 34 Q80 26 114 34 L125 90 L118 148 Q80 160 42 148 L35 90 Z" fill="url(#kk-shell)" stroke="#535a68" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Central vertical titanium spine accent -->
+  <line x1="80" y1="108" x2="80" y2="146" stroke="url(#kk-blade)" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
+  <circle cx="80" cy="119" r="3" fill="#d4d8e0" opacity="0.9"/>
+  <!-- Sleek dark glass sentinel visor -->
+  <rect x="42" y="54" width="76" height="44" rx="13" fill="url(#kk-visor)" stroke="#687082" stroke-width="1.2"/>
+  <path d="M51 59 Q80 57 109 59" fill="none" stroke="#9ea6b5" stroke-width="0.85" opacity="0.4" stroke-linecap="round"/>
+  <g><path d="M57.5 69.5 L68.5 72 L67 78 L58 76.5 Z" fill="#eef2f6"/><path d="M102.5 69.5 L91.5 72 L93 78 L102 76.5 Z" fill="#eef2f6"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#4b5563" opacity="0.7"/></g>
+</svg>
+

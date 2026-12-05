@@ -1,14 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180" role="img" aria-label="Boba bear companion">
-<defs><linearGradient id="bofur" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe6be"/><stop offset="1" stop-color="#edb77f"/></linearGradient></defs>
-<ellipse cx="80" cy="159" rx="39" ry="6" fill="#7c5537" opacity=".14"/>
-<circle cx="49" cy="53" r="18" fill="url(#bofur)" stroke="#ce9566" stroke-width="2"/><circle cx="111" cy="53" r="18" fill="url(#bofur)" stroke="#ce9566" stroke-width="2"/>
-<circle cx="49" cy="53" r="9" fill="#f6b9b3"/><circle cx="111" cy="53" r="9" fill="#f6b9b3"/>
-<ellipse cx="80" cy="128" rx="37" ry="27" fill="url(#bofur)" stroke="#ce9566" stroke-width="2"/><ellipse cx="80" cy="130" rx="21" ry="17" fill="#fff3dd"/>
-<ellipse cx="80" cy="90" rx="51" ry="46" fill="url(#bofur)" stroke="#ce9566" stroke-width="2"/>
-<ellipse cx="80" cy="110" rx="20" ry="14" fill="#fff2da"/>
-<ellipse cx="59" cy="150" rx="15" ry="9" fill="#f6cda3" stroke="#ce9566" stroke-width="1.5"/><ellipse cx="101" cy="150" rx="15" ry="9" fill="#f6cda3" stroke="#ce9566" stroke-width="1.5"/>
-<path d="M66 133Q54 119 52 134Q55 147 66 138L80 136L94 138Q105 147 108 134Q106 119 94 133Z" fill="#74b7b4" stroke="#4f918d" stroke-width="1.5"/><circle cx="80" cy="136" r="6" fill="#4f918d"/>
-<ellipse cx="45" cy="105" rx="8" ry="5" fill="#ed9e9e"/><ellipse cx="115" cy="105" rx="8" ry="5" fill="#ed9e9e"/>
-<ellipse cx="62" cy="91" rx="6" ry="7.5" fill="#303b4a"/><ellipse cx="98" cy="91" rx="6" ry="7.5" fill="#303b4a"/><circle cx="60" cy="88" r="2.5" fill="#fff"/><circle cx="96" cy="88" r="2.5" fill="#fff"/>
-<ellipse cx="80" cy="105" rx="5.5" ry="4" fill="#57423c"/><path d="M74 116Q80 121 86 116" stroke="#57423c" stroke-width="2" stroke-linecap="round" fill="none"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+  <defs>
+    <radialGradient id="bb-obsidian" cx="40%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#3c424f"/>
+      <stop offset="48%" stop-color="#1b1e25"/>
+      <stop offset="100%" stop-color="#0b0d11"/>
+    </radialGradient>
+    <linearGradient id="bb-band" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6b6862"/>
+      <stop offset="50%" stop-color="#d2cdc4"/>
+      <stop offset="100%" stop-color="#5c5953"/>
+    </linearGradient>
+    <linearGradient id="bb-visor" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#17191f"/>
+      <stop offset="100%" stop-color="#060709"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="167" rx="40" ry="4.5" fill="#07080b" opacity="0.24"/>
+  <!-- Weighted sculpted obsidian monolith pebble -->
+  <path d="M36 74 Q37 32 80 30 Q123 32 124 74 L130 132 Q132 154 80 158 Q28 154 30 132 Z" fill="url(#bb-obsidian)" stroke="#4b5262" stroke-width="1.2"/>
+  <path d="M46 42 Q80 34 114 42" fill="none" stroke="#808899" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
+  <!-- Precision brushed warm titanium waist collar -->
+  <path d="M32 115 Q80 123 128 115 L129 120 Q80 128 31 120 Z" fill="url(#bb-band)" opacity="0.9"/>
+  <path d="M40 138 Q80 144 120 138" fill="none" stroke="#2f343f" stroke-width="1" stroke-linecap="round"/>
+  <!-- Chamfered top crown groove -->
+  <path d="M68 30 L92 30 L88 34 L72 34 Z" fill="#a8a39b" opacity="0.75"/>
+  <!-- Panoramic dark glass optical chamber -->
+  <rect x="40" y="54" width="80" height="44" rx="19" fill="url(#bb-visor)" stroke="#626875" stroke-width="1.25"/>
+  <path d="M51 59 Q80 56 109 59" fill="none" stroke="#9fa6b5" stroke-width="0.9" opacity="0.4" stroke-linecap="round"/>
+  <g><circle cx="63" cy="73" r="5" fill="#eae5dc"/><circle cx="97" cy="73" r="5" fill="#eae5dc"/><circle cx="61.5" cy="71.5" r="1.6" fill="#f5f2eb" opacity="0.85"/><circle cx="95.5" cy="71.5" r="1.6" fill="#f5f2eb" opacity="0.85"/><rect x="70" y="87" width="20" height="1.8" rx="0.9" fill="#5c5852" opacity="0.7"/></g>
 </svg>
+
