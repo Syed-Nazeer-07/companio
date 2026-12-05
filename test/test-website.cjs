@@ -19,7 +19,7 @@ test('website provides discoverable live v1.1.0-rc.29 ARM64/x64 installers and u
   assert.match(html, /releases\/download\/v1\.1\.0-rc\.29\/Companio-Setup-1\.1\.0-rc\.29-x64\.exe/);
 });
 
-test('landing page stays a clearly labeled demonstration, uses Obsidian/Pearl system, and avoids user data collection', () => {
+test('landing page stays a clearly labeled demonstration, uses Studio design system, and avoids user data collection', () => {
   assert.match(html, /Interactive illustration/);
   assert.match(html, /Doesn't operate your computer/);
   assert.doesNotMatch(js, /localStorage|sessionStorage|eval\(/);
@@ -51,3 +51,5 @@ test('all internal navigation targets exist, command & screenshot switchers work
   assert.match(js, /(?:activeExample|option)\.dataset\.command/);
   assert.match(js, /dataset\.screenSrc/);
 });
+
+test('Studio editorial site preserves real release assets and locally bundled typography',()=>{assert.match(html,/class="hero-visual"/);assert.doesNotMatch(html,/class="hero-device"|After Hours|Pixelify/);assert.match(html,/id="screen-image" src="assets\/screens\/ai-hub.png"/);assert.match(html,/class="theme-toggle"/);assert.match(css,/object-fit:contain/);for(const font of ['Manrope','Inter']){for(const name of [font+'.ttf',font+'-OFL.txt'])assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/fonts',name)),name);}assert.match(js,/prefers-reduced-motion/);assert.match(js,/requestAnimationFrame/);});

@@ -124,3 +124,5 @@ test('all 10 required character states are defined, rendered, and triggered on r
  assert.match(overlaySrc,/setCharacterState\('listening'\)/);
  assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
 });
+
+test('Studio desktop shares locally bundled type and theme with the website',()=>{const desktop=fs.readFileSync(path.join(root,'src/index.css'),'utf8');const site=fs.readFileSync(path.join(root,'website/styles.css'),'utf8');for(const token of ['#141416','#f7f6f2','#a6a0ff','#6459c8']){assert.ok(desktop.includes(token));assert.ok(site.includes(token));}for(const font of ['Manrope','Inter']){assert.ok(fs.existsSync(path.join(root,'src/assets/fonts',font+'.ttf')));assert.ok(fs.existsSync(path.join(root,'src/assets/fonts',font+'-OFL.txt')));}assert.match(desktop,/studioPageIn/);});

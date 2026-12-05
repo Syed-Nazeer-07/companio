@@ -22,3 +22,6 @@ Visit `http://localhost:4173`. No build step is required.
 - Direct ARM64 and x64 download buttons target the `v1.1.0-rc.29` Windows installers (`Companio-Setup-1.1.0-rc.29-arm64.exe` and `Companio-Setup-1.1.0-rc.29-x64.exe`) alongside published SHA-256 checksums on GitHub Releases.
 - `assets/screens/` contains real, unretouched Windows 11 ARM64 captures of the floating companion overlay, dedicated `--installer-setup` Setup Bootstrapper, AI Intelligence Hub, and Character Studio.
 - `assets/companions/` contains the redesigned industrial Obsidian, Titanium, and Pearl companion SVG silhouettes.
+
+## Studio design
+The editorial landing page uses locally bundled Manrope and Inter (SIL OFL; notices under assets/fonts). It presents existing RC.29 companion assets and unretouched screenshots, not mock app screens. The desktop Studio theme is a source update and will require a future packaged release; the installer links remain RC.29.

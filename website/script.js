@@ -58,6 +58,8 @@
     const nextState = (activeExample.dataset.state || 'idle').toUpperCase();
     if (stateLabelEl) stateLabelEl.textContent = 'STATE · ' + nextState;
     if (avatarShell) avatarShell.setAttribute('data-state', activeExample.dataset.state || 'idle');
+    const stage = document.querySelector('.workflow-stage');
+    if (stage) { stage.classList.remove('changed'); void stage.offsetWidth; stage.classList.add('changed'); }
   }
 
   for (const btn of modeButtons) {
@@ -93,6 +95,7 @@
       if (screenImage && tab.dataset.screenSrc) {
         screenImage.src = tab.dataset.screenSrc;
         screenImage.alt = tab.dataset.screenAlt || '';
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && screenImage.animate) screenImage.animate([{opacity:.4},{opacity:1}], {duration:300,easing:'ease-out'});
       }
       if (screenCaption && tab.dataset.screenCaption) {
         screenCaption.textContent = tab.dataset.screenCaption;
@@ -120,6 +123,7 @@
       if (previewImg && btn.dataset.img) {
         previewImg.src = btn.dataset.img;
         previewImg.alt = (btn.dataset.name || 'Companion') + ' hardware companion preview';
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && previewImg.animate) previewImg.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}], {duration:350,easing:'ease-out'});
       }
     });
   }
@@ -137,6 +141,35 @@
       if (showcaseRing) showcaseRing.setAttribute('data-optic-state', optic);
       if (stateBadge) stateBadge.textContent = 'STATE · ' + (btn.textContent || optic).toUpperCase();
     });
+  }
+
+  const theme = document.querySelector('.theme-toggle');
+  if (theme) theme.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    theme.setAttribute('aria-pressed', String(dark));
+    theme.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141416' : '#f7f6f2');
+  });
+  if (menuBtn && mobileNav) {
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mobileNav.hidden) { mobileNav.hidden = true; menuBtn.setAttribute('aria-expanded','false'); menuBtn.focus(); } });
+    window.addEventListener('resize', () => { if(window.innerWidth > 760){ mobileNav.hidden=true; menuBtn.setAttribute('aria-expanded','false'); } });
+  }
+  const progress = document.querySelector('.scroll-line');
+  let queued = false;
+  const draw = () => { queued=false; const max=document.documentElement.scrollHeight-window.innerHeight; if(progress) progress.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,window.scrollY/max)):0)+')'; };
+  const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(draw);}};
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);draw();
+  const hero = document.querySelector('.hero-visual');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if(hero && window.matchMedia('(hover:hover) and (pointer:fine)').matches){
+    hero.addEventListener('pointermove',e=>{if(motion.matches)return;const b=hero.getBoundingClientRect();hero.style.setProperty('--mx',((e.clientX-b.left)/b.width-.5)*12+'px');hero.style.setProperty('--my',((e.clientY-b.top)/b.height-.5)*8+'px');});
+    hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--mx','0px');hero.style.setProperty('--my','0px');});
+  }
+  if('IntersectionObserver' in window){
+    const links=[...document.querySelectorAll('.nav-links a')];
+    const navObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){for(const link of links){if(link.getAttribute('href')==='#'+entry.target.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');}}},{rootMargin:'-20% 0px -55% 0px'});
+    for(const link of links){const target=document.querySelector(link.getAttribute('href'));if(target)navObserver.observe(target);}
   }
 
   // IntersectionObserver scroll reveal (falls back gracefully when unsupported)
