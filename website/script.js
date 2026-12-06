@@ -77,27 +77,6 @@
     });
   }
 
-  // Real Windows 11 Desktop Capture Switcher
-  const screenTabs = Array.from(document.querySelectorAll('.screen-tab'));
-  const screenImage = document.getElementById('screen-image');
-  const screenCaption = document.getElementById('screen-caption');
-
-  for (const tab of screenTabs) {
-    tab.addEventListener('click', () => {
-      for (const other of screenTabs) {
-        other.setAttribute('aria-pressed', String(other === tab));
-      }
-      if (screenImage && tab.dataset.screenSrc) {
-        screenImage.src = tab.dataset.screenSrc;
-        screenImage.alt = tab.dataset.screenAlt || '';
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && screenImage.animate) screenImage.animate([{opacity:.4},{opacity:1}], {duration:300,easing:'ease-out'});
-      }
-      if (screenCaption && tab.dataset.screenCaption) {
-        screenCaption.textContent = tab.dataset.screenCaption;
-      }
-    });
-  }
-
   const theme = document.querySelector('.theme-toggle');
   if (theme) theme.addEventListener('click', () => {
     const dark = document.documentElement.dataset.theme !== 'dark';

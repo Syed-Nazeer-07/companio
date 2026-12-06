@@ -32,26 +32,25 @@ test('landing page stays a clearly labeled demonstration, uses Studio design sys
   assert.match(html, /Companio_Captures/);
 });
 
-test('all internal navigation targets exist, command & screenshot switchers work cleanly, and reduced motion is supported', () => {
+test('all internal navigation targets exist, command switcher works cleanly, and reduced motion is supported', () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length);
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), 'Missing anchor ' + id);
   for (const [, asset] of html.matchAll(/src="(assets\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '../website', asset)), asset);
   assert.equal([...html.matchAll(/class="example-option"/g)].length, 4);
   assert.equal([...html.matchAll(/class="mode-option"/g)].length, 2);
-  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 2);
+  assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 0);
   assert.equal([...html.matchAll(/class="profile-number"/g)].length, 0);
-  for (const screen of ['setup-bootstrapper.png', 'ai-hub.png']) {
-    assert.ok(fs.existsSync(path.join(__dirname, '../website', 'assets/screens', screen)), screen);
-    assert.ok(html.includes('assets/screens/' + screen), screen);
-  }
+
   assert.match(html, /aria-controls="mobile-nav"/);
   assert.match(css, /prefers-reduced-motion/);
   assert.doesNotMatch(js, /innerHTML|fetch\(/);
   assert.match(js, /(?:activeExample|option)\.dataset\.command/);
-  assert.match(js, /dataset\.screenSrc/);
+  assert.doesNotMatch(js, /dataset\.screenSrc/);
 });
 
-test('Studio editorial site preserves real release assets and locally bundled typography',()=>{assert.match(html,/class="hero-visual"/);assert.doesNotMatch(html,/class="hero-device"|After Hours|Pixelify/);assert.match(html,/id="screen-image" src="assets\/screens\/ai-hub.png"/);assert.match(html,/class="theme-toggle"/);assert.match(css,/object-fit:contain/);for(const font of ['Manrope','Inter']){for(const name of [font+'.ttf',font+'-OFL.txt'])assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/fonts',name)),name);}assert.match(js,/prefers-reduced-motion/);assert.match(js,/requestAnimationFrame/);});
+test('Editorial site preserves release links and locally bundled typography',()=>{assert.match(html,/class="hero-visual"/);assert.doesNotMatch(html,/class="hero-device"|After Hours|Pixelify/);assert.match(html,/id="shortcut-title"/);assert.match(html,/class="theme-toggle"/);assert.match(css,/shortcutPress/);for(const font of ['Manrope','Inter']){for(const name of [font+'.ttf',font+'-OFL.txt'])assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/fonts',name)),name);}assert.match(js,/prefers-reduced-motion/);assert.match(js,/requestAnimationFrame/);});
 
 test('landing page does not display character artwork or character gallery',()=>{assert.doesNotMatch(html,/assets\/companions\/|assets\/screens\/(?:overlay-live-ai|character-studio)\.png|id="companions"|class="profile-option"/);assert.match(html,/class="editorial-type"/);assert.doesNotMatch(js,/profileButtons|opticButtons/);});
+
+test('shortcut section replaces screenshot gallery and matches the default application shortcut',()=>{assert.doesNotMatch(html,/See what is actually inside|class="capture-frame"|data-screen-src/);assert.match(html,/Always a<br><em>shortcut away\./);assert.match(html,/aria-label="Control plus Shift plus Space"/);assert.match(html,/Customizable in Settings/);const settings=fs.readFileSync(path.join(__dirname,'../src/services/defaultSettings.ts'),'utf8');assert.match(settings,/activationShortcut: 'Ctrl\+Shift\+Space'/);});
