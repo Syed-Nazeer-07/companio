@@ -71,21 +71,49 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mobileNav.hidden) { mobileNav.hidden = true; menuBtn.setAttribute('aria-expanded','false'); menuBtn.focus(); } });
     window.addEventListener('resize', () => { if(window.innerWidth > 760){ mobileNav.hidden=true; menuBtn.setAttribute('aria-expanded','false'); } });
   }
+  // Scrollspy: evaluate every section at a stable viewport reading line.
+  // Observer entry order is not a reliable indication of the currently read section.
+  const navLinks = Array.from(document.querySelectorAll('.nav-links a, .mobile-nav a'));
+  const navTargets = Array.from(new Set(navLinks.map(link => link.getAttribute('href'))))
+    .filter(hash => hash && hash.startsWith('#'))
+    .map(hash => ({ hash, section: document.getElementById(hash.slice(1)) }))
+    .filter(item => item.section);
+  const header = document.querySelector('.site-header');
+  const navBar = document.querySelector('.nav');
+  function updateActiveNavigation() {
+    const viewport = window.innerHeight;
+    const navBottom = navBar ? navBar.getBoundingClientRect().bottom : 0;
+    const readingLine = Math.min(viewport - 1, Math.max(navBottom + 16, viewport * .25));
+    let active = null;
+    for (const item of navTargets) {
+      const bounds = item.section.getBoundingClientRect();
+      if (bounds.top <= readingLine && bounds.bottom > readingLine) {
+        active = item.hash;
+        break;
+      }
+    }
+    // Clear stale highlights in unlinked sections, and make the mobile links agree.
+    for (const link of navLinks) {
+      if (link.getAttribute('href') === active) {
+        if (link.getAttribute('aria-current') !== 'location') link.setAttribute('aria-current', 'location');
+      } else if (link.hasAttribute('aria-current')) {
+        link.removeAttribute('aria-current');
+      }
+    }
+  }
   const progress = document.querySelector('.scroll-line');
   let queued = false;
-  const draw = () => { queued=false; const max=document.documentElement.scrollHeight-window.innerHeight; if(progress) progress.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,window.scrollY/max)):0)+')'; };
+  const draw = () => { queued=false; const max=document.documentElement.scrollHeight-window.innerHeight; if(progress) progress.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,window.scrollY/max)):0)+')'; updateActiveNavigation(); };
   const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(draw);}};
-  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);draw();
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('hashchange',schedule);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+  if ('ResizeObserver' in window) { const layoutObserver = new ResizeObserver(schedule); const main = document.getElementById('main'); if(main) layoutObserver.observe(main); if(header) layoutObserver.observe(header); }
+  draw();
   const hero = document.querySelector('.hero-visual');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if(hero && window.matchMedia('(hover:hover) and (pointer:fine)').matches){
     hero.addEventListener('pointermove',e=>{if(motion.matches)return;const b=hero.getBoundingClientRect();hero.style.setProperty('--mx',((e.clientX-b.left)/b.width-.5)*12+'px');hero.style.setProperty('--my',((e.clientY-b.top)/b.height-.5)*8+'px');});
     hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--mx','0px');hero.style.setProperty('--my','0px');});
-  }
-  if('IntersectionObserver' in window){
-    const links=[...document.querySelectorAll('.nav-links a')];
-    const navObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){for(const link of links){if(link.getAttribute('href')==='#'+entry.target.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');}}},{rootMargin:'-20% 0px -55% 0px'});
-    for(const link of links){const target=document.querySelector(link.getAttribute('href'));if(target)navObserver.observe(target);}
   }
 
   // IntersectionObserver scroll reveal (falls back gracefully when unsupported)

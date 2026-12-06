@@ -56,3 +56,22 @@ test('landing page does not display character artwork or character gallery',()=>
 test('shortcut section replaces screenshot gallery and matches the default application shortcut',()=>{assert.doesNotMatch(html,/See what is actually inside|class="capture-frame"|data-screen-src/);assert.match(html,/Always a<br><em>shortcut away\./);assert.match(html,/aria-label="Control plus Shift plus Space"/);assert.match(html,/Customizable in Settings/);const settings=fs.readFileSync(path.join(__dirname,'../src/services/defaultSettings.ts'),'utf8');assert.match(settings,/activationShortcut: 'Ctrl\+Shift\+Space'/);});
 
 test('workflow examples have no simulated voice/text toggle or forced dark preview box',()=>{assert.doesNotMatch(html,/data-input-mode|data-voice-command|example-mode-label|class="mode-switch"/);assert.doesNotMatch(js,/currentInputMode|modeButtons|dataset\.voiceCommand/);assert.match(css,/\.demo-section \.workflow-stage\{background:transparent;color:var\(--ink\)/);assert.match(html,/Choose an example/);});
+
+test('scrollspy follows actual section bounds on desktop and mobile, in both scroll directions',()=>{
+  const vm=require('node:vm');
+  const ids=['desktop-views','demo','intelligence','preview-guide','download'];
+  const sections=Object.fromEntries(ids.map((id,i)=>[id,{top:500+i*800,bottom:1300+i*800}]));
+  let offset=0;
+  const makeLink=id=>{const attrs=new Map([['href','#'+id]]);return {getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),hasAttribute:k=>attrs.has(k)};};
+  const desktop=ids.slice(0,4).map(makeLink),mobile=ids.map(makeLink),links=[...desktop,...mobile];
+  const events={};
+  const window={innerHeight:800,innerWidth:1400,get scrollY(){return offset},matchMedia:()=>({matches:false}),addEventListener:(name,fn)=>{(events[name]??=[]).push(fn)}};
+  const document={documentElement:{scrollHeight:5000},getElementById:id=>sections[id]?{getBoundingClientRect:()=>({top:sections[id].top-offset,bottom:sections[id].bottom-offset})}:null,querySelector:sel=>sel==='.nav'?{getBoundingClientRect:()=>({bottom:76})}:null,querySelectorAll:sel=>sel==='.nav-links a, .mobile-nav a'?links:[]};
+  vm.runInNewContext(js,{window,document,requestAnimationFrame:fn=>fn()});
+  const active=group=>group.filter(l=>l.getAttribute('aria-current')==='location').map(l=>l.getAttribute('href'));
+  const scroll=(y,expected)=>{offset=y;for(const fn of events.scroll)fn();assert.deepEqual(active(desktop),expected&&expected!=='download'?['#'+expected]:[]);assert.deepEqual(active(mobile),expected?['#'+expected]:[]);};
+  scroll(0,null);scroll(650,'desktop-views');scroll(1450,'demo');scroll(2250,'intelligence');scroll(3050,'preview-guide');scroll(3850,'download');scroll(2250,'intelligence');scroll(1450,'demo');scroll(0,null);
+  // The section begins below the header, but above the reading line.
+  scroll(1910,'intelligence');
+  assert.match(css,/\.nav-links a\[aria-current="location"\]::after/);
+});
