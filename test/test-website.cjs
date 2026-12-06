@@ -38,7 +38,7 @@ test('all internal navigation targets exist, command switcher works cleanly, and
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), 'Missing anchor ' + id);
   for (const [, asset] of html.matchAll(/src="(assets\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '../website', asset)), asset);
   assert.equal([...html.matchAll(/class="example-option"/g)].length, 4);
-  assert.equal([...html.matchAll(/class="mode-option"/g)].length, 2);
+  assert.equal([...html.matchAll(/class="mode-option"/g)].length, 0);
   assert.equal([...html.matchAll(/class="screen-tab"/g)].length, 0);
   assert.equal([...html.matchAll(/class="profile-number"/g)].length, 0);
 
@@ -54,3 +54,5 @@ test('Editorial site preserves release links and locally bundled typography',()=
 test('landing page does not display character artwork or character gallery',()=>{assert.doesNotMatch(html,/assets\/companions\/|assets\/screens\/(?:overlay-live-ai|character-studio)\.png|id="companions"|class="profile-option"/);assert.match(html,/class="editorial-type"/);assert.doesNotMatch(js,/profileButtons|opticButtons/);});
 
 test('shortcut section replaces screenshot gallery and matches the default application shortcut',()=>{assert.doesNotMatch(html,/See what is actually inside|class="capture-frame"|data-screen-src/);assert.match(html,/Always a<br><em>shortcut away\./);assert.match(html,/aria-label="Control plus Shift plus Space"/);assert.match(html,/Customizable in Settings/);const settings=fs.readFileSync(path.join(__dirname,'../src/services/defaultSettings.ts'),'utf8');assert.match(settings,/activationShortcut: 'Ctrl\+Shift\+Space'/);});
+
+test('workflow examples have no simulated voice/text toggle or forced dark preview box',()=>{assert.doesNotMatch(html,/data-input-mode|data-voice-command|example-mode-label|class="mode-switch"/);assert.doesNotMatch(js,/currentInputMode|modeButtons|dataset\.voiceCommand/);assert.match(css,/\.demo-section \.workflow-stage\{background:transparent;color:var\(--ink\)/);assert.match(html,/Choose an example/);});

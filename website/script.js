@@ -28,13 +28,10 @@
     }
   }
 
-  // Interactive Command & Voice Mode Switcher
-  let currentInputMode = 'type';
+  // Interactive command examples (no microphone access or simulated input modes)
   let activeExample = document.querySelector('.example-option[aria-pressed="true"]') || document.querySelector('.example-option');
 
-  const modeButtons = Array.from(document.querySelectorAll('.mode-option'));
   const exampleButtons = Array.from(document.querySelectorAll('.example-option'));
-  const modeLabelEl = document.getElementById('example-mode-label');
   const safetyTagEl = document.getElementById('example-safety-tag');
   const commandEl = document.getElementById('example-command');
   const resultEl = document.getElementById('example-result');
@@ -42,12 +39,7 @@
 
   function renderWorkflowExample() {
     if (!activeExample) return;
-    const isVoice = currentInputMode === 'speak';
-    const commandText = isVoice
-      ? (activeExample.dataset.voiceCommand || activeExample.dataset.command || '')
-      : (activeExample.dataset.command || '');
-
-    if (modeLabelEl) modeLabelEl.textContent = isVoice ? 'PUSH-TO-TALK SPEECH' : 'TYPED REQUEST';
+    const commandText = activeExample.dataset.command || '';
     if (safetyTagEl) safetyTagEl.textContent = activeExample.dataset.safety || 'Verified plan';
     if (commandEl) commandEl.textContent = commandText;
     if (resultEl) resultEl.textContent = activeExample.dataset.result || '';
@@ -55,16 +47,6 @@
 
     const stage = document.querySelector('.workflow-stage');
     if (stage) { stage.classList.remove('changed'); void stage.offsetWidth; stage.classList.add('changed'); }
-  }
-
-  for (const btn of modeButtons) {
-    btn.addEventListener('click', () => {
-      currentInputMode = btn.dataset.inputMode || 'type';
-      for (const other of modeButtons) {
-        other.setAttribute('aria-pressed', String(other === btn));
-      }
-      renderWorkflowExample();
-    });
   }
 
   for (const option of exampleButtons) {

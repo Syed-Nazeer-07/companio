@@ -27,9 +27,9 @@
 @keyframes editorialEnter{from{opacity:.15;translate:0 30px}to{opacity:1;translate:0 0}}
 
 .manifesto{padding-block:110px}.manifesto h2{font-family:var(--editorial);font-weight:400;letter-spacing:-.055em;line-height:1.03}.manifesto h2 em{font-style:italic;color:var(--accent)}
-.demo-section{background:var(--bg);color:var(--ink);--ink:inherit;--muted:inherit}.demo-section{--ink:#181817;--muted:#625f59;--line:#d5d0c6;--surface:#fffdf8;--accent:#ad3627}.demo-section h2{font-weight:650}.demo-section .workflow-stage{border-left:0;padding:35px;background:#222220;color:#f7f5ef;--ink:#f7f5ef;--muted:#c0bcb3;--line:#41403c;--accent:#ff826e;min-height:355px}.demo-section .example-option[aria-pressed=true]{padding-left:14px}.demo-section .mode-option[aria-pressed=true]{background:#181817;color:#f7f5ef;border-color:#181817}
+.demo-section{background:var(--bg);color:var(--ink);--ink:inherit;--muted:inherit}.demo-section{--ink:#181817;--muted:#625f59;--line:#d5d0c6;--surface:#fffdf8;--accent:#ad3627}.demo-section h2{font-weight:650}.demo-section .example-option[aria-pressed=true]{padding-left:14px}
 :root[data-theme=dark] .demo-section{--ink:#f7f5ef;--muted:#b9b5ab;--line:#41403c;--surface:#222220;--accent:#ff826e}.intelligence-section{border-top:1px solid var(--line)}.download-band{background:#181817;--accent:#ff826e}.download-card{background:#f7f5ef;color:#181817;border-radius:2px}.download-card:hover{background:#f1c8bf;color:#181817}.download-card small{color:#625f59}.download-note a{color:#f7f5ef}.download-copy h2{font-family:var(--editorial);font-weight:400;letter-spacing:-.055em}
-@media(max-width:760px){.hero{padding-top:48px}.hero h1{font-size:clamp(55px,13vw,100px);letter-spacing:-.075em}.hero-visual{grid-template-columns:1fr;gap:18px;padding:23px 19px 38px;min-height:0}.hero-art-copy strong{font-size:36px}.hero-art-copy strong br{display:none}.editorial-type{font-size:clamp(62px,15vw,105px);padding-bottom:10px}.hero-art-footer{left:19px;right:19px;bottom:11px;font-size:9px}.manifesto{padding-block:65px}.demo-section .workflow-stage{padding:24px 19px;min-height:0}}
+@media(max-width:760px){.hero{padding-top:48px}.hero h1{font-size:clamp(55px,13vw,100px);letter-spacing:-.075em}.hero-visual{grid-template-columns:1fr;gap:18px;padding:23px 19px 38px;min-height:0}.hero-art-copy strong{font-size:36px}.hero-art-copy strong br{display:none}.editorial-type{font-size:clamp(62px,15vw,105px);padding-bottom:10px}.hero-art-footer{left:19px;right:19px;bottom:11px;font-size:9px}.manifesto{padding-block:65px}}
 @media(prefers-reduced-motion:reduce){.editorial-type{transform:none!important}.editorial-type span{animation:none!important}}
 
 /* A product moment rather than a screenshot gallery. The keys illustrate the real default shortcut. */
@@ -62,3 +62,16 @@
 @keyframes shortcutPress{0%{opacity:.35;transform:translateY(-7px)}55%{opacity:1;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){.shortcut-layout{grid-template-columns:1fr;gap:25px}.shortcut-intro h2{font-size:clamp(48px,10vw,72px);margin:12px 0 17px}.shortcut-figure{padding:12px 0 8px}.shortcut-keys kbd{min-height:clamp(65px,18vw,110px);font-size:clamp(18px,5.8vw,30px)}.shortcut-details{grid-template-columns:1fr;gap:19px;padding-top:20px}.shortcut-details h3{font-size:24px}.shortcut-details p{max-width:none}}
 @media(prefers-reduced-motion:reduce){.shortcut-section *{animation:none!important;transition:none!important}}
+
+/* Open editorial examples. Inherit the active theme rather than forcing a dark panel. */
+.demo-section .workflow-layout{align-items:start;gap:clamp(30px,5vw,78px)}
+.demo-section .workflow-controls{padding-top:0;border-top:0}
+.example-picker-label{font-size:12px;color:var(--muted);padding-bottom:15px;border-bottom:1px solid var(--line)}
+.demo-section .workflow-stage{background:transparent;color:var(--ink);border:0;border-top:1px solid var(--line);padding:20px 0 0;min-height:0;gap:17px;justify-content:flex-start}
+.demo-section .step-command{font:400 clamp(31px,4.2vw,57px)/1.08 var(--editorial);letter-spacing:-.045em;color:var(--ink)}
+.demo-section .demo-path{padding:0;color:var(--accent)}
+.demo-section .demo-result{padding-top:18px;border-color:var(--line)}
+.demo-section .demo-result strong{font-size:clamp(21px,2.3vw,30px)}
+.demo-section .workflow-disclaimer{font-size:11px;margin-top:5px;color:var(--muted)}
+.demo-section .example-option{padding-block:18px}
+@media(max-width:760px){.demo-section .workflow-layout{gap:28px}.demo-section .workflow-stage{padding-top:19px}.demo-section .step-command{font-size:34px}}
