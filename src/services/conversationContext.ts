@@ -4,7 +4,7 @@ import { dbService } from './dbService';
 import { evaluateArithmetic } from './arithmetic';
 import { isCommandRequest } from './intentSafety';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
-import { generateBuiltInCharacterReply } from './hybridRouter';
+import { getCharacterSystemPersona, generateBuiltInCharacterReply } from './hybridRouter';
 
 // Only recent plain conversation is eligible; never feed action logs or notes into planning.
 export function recentConversation(messages: ChatMessage[], currentQuery: string) {
@@ -13,7 +13,7 @@ export function recentConversation(messages: ChatMessage[], currentQuery: string
   const turns = messages.slice(-24);
   if (turns.at(-1)?.sender === 'user' && turns.at(-1)?.content === currentQuery) turns.pop();
   const history: { role: 'user' | 'assistant'; content: string }[] = [];
-  let budget = 2400;
+  let budget = 1800;
   for (let index = turns.length - 1; index >= 1 && history.length < 8; index--) {
     const answer = turns[index];
     const question = turns[index - 1];
@@ -114,9 +114,16 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
       : dbService.getCachedMemories();
     const relevantMemories = selectRelevantMemories(cachedMemories, query);
     const memoryBlock = formatMemoryContext(relevantMemories);
+    if (relevantMemories.length > 0 && typeof desktopBridge.touchMemories === 'function') {
+      void desktopBridge.touchMemories(relevantMemories.map((m) => m.item.id)).catch(() => {});
+    }
+    const basePersona = aiConfig?.systemPrompt?.trim() || getCharacterSystemPersona(aiConfig?.personality);
     const systemWithMemory = memoryBlock
-      ? [aiConfig?.systemPrompt || 'You are Companio, a helpful Windows desktop companion.', memoryBlock].join('\n\n').slice(0, 2400)
-      : aiConfig?.systemPrompt;
+      ? [basePersona, memoryBlock].join('\n\n').slice(0, 2400)
+      : basePersona;
+    const convHistory = aiConfig?.useConversationContext === false
+      ? undefined
+      : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);
 
     // Local mode must use the selected model or report a real error.
     // Never silently fall back to a canned reply when the server is offline.
@@ -125,7 +132,7 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
         endpoint: aiConfig.localEndpoint,
         model: aiConfig.model || 'llama3.2:1b',
         prompt: query,
-        history: aiConfig.useConversationContext === true ? recentConversation(dbService.getMessages(), query) : undefined,
+        history: aiConfig.useConversationContext === true ? convHistory : undefined,
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
       });
@@ -141,7 +148,7 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
         model: aiConfig.model,
         customEndpoint: aiConfig.cloudCustomEndpoint,
         prompt: query,
-        history: aiConfig.useConversationContext === true ? recentConversation(dbService.getMessages(), query) : undefined,
+        history: aiConfig.useConversationContext === true ? convHistory : undefined,
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
       });
@@ -158,13 +165,18 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
       if (managedStatus?.ready && typeof desktopBridge.chatManagedAi === 'function') {
         const res = await desktopBridge.chatManagedAi({
           prompt: query,
-          history: recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query),
+          history: convHistory,
           systemPrompt: systemWithMemory,
           temperature: aiConfig.temperature
         }).catch(() => null);
         if (res?.success && res.reply) {
           return res.reply;
         }
+        if (aiConfig?.provider === 'managed_local') {
+          throw new Error(res?.error || 'Managed Local AI did not return a reply. Check AI Intelligence health status or switch to Smart Hybrid Auto.');
+        }
+      } else if (aiConfig?.provider === 'managed_local') {
+        throw new Error('Managed Local AI is not installed or ready yet. Install a model in AI Intelligence Settings or switch to Smart Hybrid Auto.');
       }
     }
 
@@ -181,7 +193,8 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
     // Built-in Level 1 character conversation & truthful fallback (zero Ollama/LM Studio errors).
     const builtIn = generateBuiltInCharacterReply(query, {
       characterId: aiConfig?.personality,
-      managedAiAvailable: false
+      managedAiAvailable: false,
+      variantSeed: typeof dbService?.getMessages === 'function' ? dbService.getMessages().length : 0
     });
     return builtIn.reply;
   }

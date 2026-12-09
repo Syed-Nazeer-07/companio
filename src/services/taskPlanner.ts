@@ -2,7 +2,7 @@ import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
 import { parseWebCommand } from './webCommandParser';
-import { generateConversationalResponse, recentConversation } from './conversationContext';
+import { generateConversationalResponse, recentConversation, trySolveMathExpression } from './conversationContext';
 import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
@@ -10,14 +10,16 @@ import {
   detectClarificationRequest,
   detectUnsupportedRequest,
   generateBuiltInCharacterReply,
+  getCharacterSystemPersona,
   hasExplicitDesktopActionCue,
-  interpretBuiltInNaturalCommand
+  interpretBuiltInNaturalCommand,
+  tryOfflineContextualReply
 } from './hybridRouter';
 
 export class TaskPlanner {
   protected generateConversationalResponse = generateConversationalResponse;
   // Interpret natural user request and generate structured task plan
-  async planTask(query: string, aiConfig?: AiConfig): Promise<TaskPlan> {
+  async planTask(query: string, aiConfig?: AiConfig, planOptions?: { requestId?: string; stream?: boolean }): Promise<TaskPlan> {
     const command = query.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
     const q = command.toLowerCase();
     const planId = 'plan_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -80,6 +82,36 @@ export class TaskPlanner {
     // unless natural paraphrased/Hinglish/follow-up intent matches cleanly, or
     // Managed Local AI is ready in 'auto'/'managed_local' mode.
     if (!isCommandRequest(query)) {
+      const mathInstant = trySolveMathExpression(query);
+      if (mathInstant) {
+        return {
+          id: planId,
+          query,
+          intent: 'conversation',
+          steps: [],
+          currentStepIndex: 0,
+          status: 'completed',
+          reactionId: 'happy',
+          source: 'builtin',
+          createdAt: Date.now(),
+          finalMessage: mathInstant
+        };
+      }
+      const recapHit = tryOfflineContextualReply(query, recentMsgs);
+      if (recapHit) {
+        return {
+          id: planId,
+          query,
+          intent: recapHit.requestType,
+          steps: [],
+          currentStepIndex: 0,
+          status: 'completed',
+          reactionId: recapHit.reactionId,
+          source: 'builtin',
+          createdAt: Date.now(),
+          finalMessage: recapHit.reply
+        };
+      }
       const naturalHit = interpretBuiltInNaturalCommand(query, recentMsgs);
       if (naturalHit && naturalHit.steps.length > 0) {
         if (naturalHit.requiresConfirmation || naturalHit.steps.length > 1) {
@@ -103,13 +135,14 @@ export class TaskPlanner {
           createdAt: Date.now()
         };
       }
-      const managedResult = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs);
+      const managedResult = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs, planOptions);
       if (managedResult.plan) return managedResult.plan;
 
-      const builtInMeta = generateBuiltInCharacterReply(query, { characterId: aiConfig?.personality });
-      const replyText = managedResult.attempted
-        ? builtInMeta.reply
-        : await this.generateConversationalResponse(query, aiConfig);
+      const builtInMeta = generateBuiltInCharacterReply(query, {
+        characterId: aiConfig?.personality,
+        variantSeed: recentMsgs.length
+      });
+      const replyText = await this.generateConversationalResponse(query, aiConfig);
       return {
         id: planId,
         query,
@@ -125,17 +158,26 @@ export class TaskPlanner {
     }
 
     // Explicit long-term memory management before note/keyword rules.
-    const memAdd = command.match(/^(?:save(?:\s+to)?\s+memory|remember\s+my\s+(preference|fact|project|workflow))(?:\s*:\s*|\s+)([\s\S]*)$/i);
+    const memAdd = command.match(/^(?:save(?:\s+to)?\s+memory|remember\s+my\s+(preference|fact|project|workflow)|remember\s+that\s+(?:i\s+(?:prefer|like|love|use|work\s+on)|my\s+(?:name|favorite|favourite|preferred|role|project|timezone)))(?:\s*:\s*|\s+)?([\s\S]*)$/i);
     if (memAdd) {
-      const content = (memAdd[2] || '').trim();
-      if (!content) {
+      if (aiConfig?.useLongTermMemory === false) {
+        return {
+          id: planId, query, intent: 'conversation', steps: [], currentStepIndex: 0,
+          status: 'completed', reactionId: 'concerned', source: 'builtin', createdAt: Date.now(),
+          finalMessage: 'Persistent memory is currently disabled in History & Logs settings. Enable it there if you want me to remember facts long-term.'
+        };
+      }
+      const category = (memAdd[1] ? memAdd[1].toLowerCase() : 'fact') as 'preference' | 'fact' | 'project' | 'workflow';
+      const content = memAdd[1]
+        ? (memAdd[2] || '').trim()
+        : command.replace(/^remember\s+that\s+/i, '').replace(/^save(?:\s+to)?\s+memory(?:\s*:\s*|\s+)?/i, '').trim();
+      if (!content || content.length < 3) {
         return {
           id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0,
           status: 'completed', createdAt: Date.now(), clarificationNeeded: true,
           finalMessage: 'What preference, project detail, or workflow should I save to memory?'
         };
       }
-      const category = (memAdd[1] ? memAdd[1].toLowerCase() : 'fact') as 'preference' | 'fact' | 'project' | 'workflow';
       return {
         id: planId, query, intent: 'utility.memory.add',
         steps: [{ id: 'step_1', tool: 'utility.memory.add', params: { content, category }, description: 'Save item to long-term memory', status: 'pending' }],
@@ -143,13 +185,20 @@ export class TaskPlanner {
       };
     }
     if (/^(?:(?:show|list|read)\s+(?:my\s+|all\s+)?memor(?:y|ies)|my\s+memor(?:y|ies))[.!?]?$/i.test(command)) {
+      if (aiConfig?.useLongTermMemory === false) {
+        return {
+          id: planId, query, intent: 'conversation', steps: [], currentStepIndex: 0,
+          status: 'completed', reactionId: 'concerned', source: 'builtin', createdAt: Date.now(),
+          finalMessage: 'Persistent memory retrieval is paused in History & Logs settings. Re-enable it there to view or use saved memories.'
+        };
+      }
       return {
         id: planId, query, intent: 'utility.memory.list',
         steps: [{ id: 'step_1', tool: 'utility.memory.list', params: {}, description: 'List saved long-term memories', status: 'pending' }],
         currentStepIndex: 0, status: 'planning', createdAt: Date.now()
       };
     }
-    const memForget = command.match(/^forget\s+(?:my\s+)?memor(?:y|ies)(?:\s+about)?(?:\s*:\s*|\s+)([\s\S]*)$/i);
+    const memForget = command.match(/^forget\s+(?:(?:my\s+)?memor(?:y|ies)(?:\s+about)?|what\s+i\s+said\s+about)(?:\s*:\s*|\s*)([\s\S]*)$/i);
     if (memForget) {
       const topic = (memForget[1] || '').trim();
       if (!topic) {
@@ -1166,9 +1215,10 @@ export class TaskPlanner {
     query: string,
     aiConfig: AiConfig | undefined,
     planId: string,
-    recentMsgs: any[]
+    recentMsgs: any[],
+    planOptions?: { requestId?: string; stream?: boolean }
   ): Promise<TaskPlan | null> {
-    const result = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs);
+    const result = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs, planOptions);
     return result.plan;
   }
 
@@ -1176,7 +1226,8 @@ export class TaskPlanner {
     query: string,
     aiConfig: AiConfig | undefined,
     planId: string,
-    recentMsgs: any[]
+    recentMsgs: any[],
+    planOptions?: { requestId?: string; stream?: boolean }
   ): Promise<{ plan: TaskPlan | null; attempted: boolean }> {
     const provider = aiConfig?.provider || 'auto';
     if (provider !== 'auto' && provider !== 'managed_local') {
@@ -1194,20 +1245,24 @@ export class TaskPlanner {
         : dbService.getCachedMemories();
       const relevant = selectRelevantMemories(cachedMemories, query);
       const memoryBlock = formatMemoryContext(relevant);
-      const history = recentConversation(Array.isArray(recentMsgs) ? recentMsgs : [], query);
+      if (relevant.length > 0 && typeof desktopBridge.touchMemories === 'function') {
+        void desktopBridge.touchMemories(relevant.map((m) => m.item.id)).catch(() => {});
+      }
+      const history = aiConfig?.useConversationContext === false
+        ? []
+        : recentConversation(Array.isArray(recentMsgs) ? recentMsgs : [], query);
 
       const characterDisplay = aiConfig?.personality
         ? (aiConfig.personality.charAt(0).toUpperCase() + aiConfig.personality.slice(1))
         : 'Sparky';
+      const characterPersona = getCharacterSystemPersona(aiConfig?.personality);
       const allowActions = isCommandRequest(query) || hasExplicitDesktopActionCue(query);
 
       // Fast direct chat path for pure conversational queries avoids sending the ~380-token GBNF tool schema.
       if (!allowActions && typeof desktopBridge.chatManagedAi === 'function') {
-        const personalityHint = aiConfig?.personality === 'boba'
-          ? 'calm, warm, witty desktop companion'
-          : 'helpful, concise, expressive desktop companion';
+        const customPrompt = aiConfig?.systemPrompt?.trim();
         const systemPrompt = [
-          `You are ${characterDisplay}, a ${personalityHint}. Reply naturally in 1-2 short sentences without markdown clutter or tool calls.`,
+          customPrompt || `You are ${characterPersona} Reply naturally in 1-2 short sentences without markdown clutter or tool calls.`,
           memoryBlock ? `Relevant user context:\n${memoryBlock}` : ''
         ].filter(Boolean).join('\n\n');
 
@@ -1216,15 +1271,36 @@ export class TaskPlanner {
           history,
           systemPrompt,
           temperature: aiConfig?.temperature ?? 0.6,
-          maxTokens: 120,
-          stream: false
+          maxTokens: 140,
+          stream: Boolean(planOptions?.stream),
+          requestId: planOptions?.requestId
         });
+        if (chatRes?.cancelled) {
+          return {
+            attempted: true,
+            plan: {
+              id: planId,
+              query,
+              intent: 'conversation',
+              steps: [],
+              currentStepIndex: 0,
+              status: 'cancelled',
+              reactionId: 'idle',
+              source: 'managed_local',
+              createdAt: Date.now(),
+              finalMessage: 'Response stopped.'
+            }
+          };
+        }
         const rawReply = chatRes?.success ? String(chatRes.reply || '') : '';
         const cleanedReply = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
         if (!cleanedReply) {
           return { plan: null, attempted: true };
         }
-        const builtInMeta = generateBuiltInCharacterReply(query, { characterId: aiConfig?.personality });
+        const builtInMeta = generateBuiltInCharacterReply(query, {
+          characterId: aiConfig?.personality,
+          variantSeed: recentMsgs.length
+        });
         return {
           attempted: true,
           plan: {
@@ -1250,6 +1326,7 @@ export class TaskPlanner {
         history,
         characterId: aiConfig?.personality,
         characterName: characterDisplay,
+        characterPersonality: characterPersona,
         memoryBlock
       });
       if (!proposal?.success) return { plan: null, attempted: true };

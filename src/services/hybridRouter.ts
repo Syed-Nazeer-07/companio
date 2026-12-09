@@ -256,6 +256,153 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
   return null;
 }
 
+const CHARACTER_PERSONAS: Record<string, {
+  llmInstruction: string;
+  greets: string[];
+  empathy: string[];
+  playful: string[];
+  fallbackLead: string;
+}> = {
+  sparky: {
+    llmInstruction: 'Sparky: energetic, sharp, upbeat, practical. Keep answers concise (1-2 crisp sentences) with light wit.',
+    greets: [
+      'Ready when you are! What are we tackling on your PC today?',
+      'Online and sharp — what would you like to get done first?',
+      'Good to see you! Give me a command, question, or timer anytime.'
+    ],
+    empathy: [
+      'Take a quick breather — grab some water, and I can set a short 10-minute reset timer or cue up chill lo-fi music on YouTube whenever you want.',
+      'Burnout creeps up fast. Step away for five minutes if you can — want me to set a short break timer?'
+    ],
+    playful: ['All sparks aligned!', 'Quick spark of humor:', 'Here is a clean one:'],
+    fallbackLead: 'Built-in offline mode handles commands, timers, quick notes, math, and web searches directly.'
+  },
+  boba: {
+    llmInstruction: 'Boba: calm, soothing, warm, dryly humorous. Keep answers steady, reassuring, and concise.',
+    greets: [
+      'Hey there — calm, steady, and ready to help whenever you need a hand.',
+      'Taking things nice and steady today. What can I handle for you?',
+      'Glad you dropped by. Tell me what you need and we will take it smoothly.'
+    ],
+    empathy: [
+      'Long days catch up with everyone. Want me to dim the screen slightly or set a quiet 15-minute break timer?',
+      'Go easy on yourself for a minute. I can soften screen brightness or remind you after a short tea break.'
+    ],
+    playful: ['Cozy vibes ready.', 'Gentle chuckle incoming:', 'Warm break humor:'],
+    fallbackLead: 'Built-in offline mode works best for desktop controls, timers, notes, math, and searches.'
+  },
+  pixel: {
+    llmInstruction: 'Pixel: crisp, technical, playful gamer/builder cadence. Stay brief and helpful.',
+    greets: [
+      'Hey! Quick on the draw — throw a task or search my way!',
+      'Systems warm, frame rate steady — what is our next move?',
+      'Back in the HUD! Drop a command or question whenever ready.'
+    ],
+    empathy: [
+      'Brain fog happens! Let us take it one notch at a time — want a 20-minute focus timer or ambient music?',
+      'Even fast processors throttle without cooling. Want a quick break timer or lighter volume?'
+    ],
+    playful: ['Zooming right on it!', 'Quick debug laugh:', 'Leveling up the mood:'],
+    fallbackLead: 'Built-in mode covers fast commands, timers, math, and browser searches offline.'
+  },
+  mochi: {
+    llmInstruction: 'Mochi: gentle, minimalist, considerate. Use short, reassuring sentences.',
+    greets: [
+      "Hello. I'm right here and keeping things quiet until you need me.",
+      'Quietly ready whenever you want a gentle hand.',
+      'Here with you — tell me what would help right now.'
+    ],
+    empathy: [
+      'Rest matters. I can lower the volume, dim the screen, or keep a gentle reminder for later.',
+      'A brief pause helps more than forcing through fatigue. Want me to dim the display?'
+    ],
+    playful: ['Calm and steady.', 'Soft smile:', 'A light moment:'],
+    fallbackLead: 'Built-in offline mode runs direct commands, reminders, notes, and calculations.'
+  },
+  cloudie: {
+    llmInstruction: 'Cloudie: clear, thoughtful, organized strategist. Respond calmly in 1-2 structured sentences.',
+    greets: [
+      'Good to see you. Tell me your objective and we will organize it cleanly.',
+      'Everything aligned and ready. What task or question is next on your list?',
+      'Welcome back — let us clear one item at a time.'
+    ],
+    empathy: [
+      'Mental fatigue reduces retention. Consider a structured 20-minute break or gentle focus timer.',
+      'Stepping back briefly restores focus. Want a calm Pomodoro session once you have rested?'
+    ],
+    playful: ['Methodical progress awaits.', 'Clean punchline:', 'A light break note:'],
+    fallbackLead: 'Built-in offline intelligence executes verified desktop actions, reminders, math, and searches.'
+  },
+  kiko: {
+    llmInstruction: 'Kiko: crisp, understated, agile sentinel. Keep responses direct, poised, and minimal.',
+    greets: [
+      'Here and attentive. What would you like handled?',
+      'Standing by cleanly. Tell me your command or question.',
+      'Ready whenever you are.'
+    ],
+    empathy: [
+      'Step away from the glare for a few minutes — I can dim the display or remind you shortly.',
+      'Give your eyes a brief break; ask anytime to soften screen brightness or lower audio.'
+    ],
+    playful: ['Clean and effortless.', 'Quick smirk:', 'Minimalist humor:'],
+    fallbackLead: 'Built-in mode handles direct desktop commands, timers, notes, and math locally.'
+  }
+};
+
+export function getCharacterSystemPersona(characterId?: string): string {
+  const key = (characterId || 'sparky').toLowerCase();
+  return CHARACTER_PERSONAS[key]?.llmInstruction || CHARACTER_PERSONAS.sparky.llmInstruction;
+}
+
+function pickVariant(options: string[], seedSource: string, historyLength = 0): string {
+  if (!options.length) return '';
+  let hash = historyLength;
+  for (let i = 0; i < seedSource.length; i++) {
+    hash = (hash * 31 + seedSource.charCodeAt(i)) >>> 0;
+  }
+  return options[hash % options.length];
+}
+
+function isValidSafeReplayTool(tool: string): boolean {
+  if (!tool) return false;
+  if (tool === 'browser.open_url') return true;
+  if (tool.startsWith('browser.') && tool.endsWith('.open')) return true;
+  if (tool.startsWith('win.') && (tool.endsWith('.launch') || tool === 'win.explorer.open' || tool === 'win.settings.open')) {
+    return true;
+  }
+  return false;
+}
+
+export function tryOfflineContextualReply(
+  rawQuery: string,
+  recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any }> = []
+): BuiltInReplyResult | null {
+  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return null;
+  const cleaned = stripWakePrefix(rawQuery).replace(/[.!?]+$/, '').trim().toLowerCase();
+  if (!/^(?:what\s+were\s+we\s+talking\s+about|what\s+did\s+we\s+(?:just\s+)?(?:talk|chat)\s+about|recap\s+(?:our\s+)?(?:chat|conversation)|remind\s+me\s+what\s+we\s+discussed)$/.test(cleaned)) {
+    return null;
+  }
+  const userTopics = recentMessages
+    .filter((m): m is { sender?: string; content: string; taskPlan?: any } => Boolean(m && m.sender === 'user' && typeof m.content === 'string'))
+    .map((m) => m.content.trim())
+    .filter((text) => text && text.toLowerCase() !== rawQuery.trim().toLowerCase())
+    .slice(-3);
+
+  if (userTopics.length === 0) {
+    return {
+      requestType: 'conversation',
+      reactionId: 'idle',
+      reply: "We haven't covered earlier topics in this session yet. Ask a question, save a preference to memory, or run a desktop command anytime."
+    };
+  }
+  const formatted = userTopics.map((t) => `"${t.slice(0, 75)}"`).join(' -> ');
+  return {
+    requestType: 'conversation',
+    reactionId: 'happy',
+    reply: `Earlier in this session you asked: ${formatted}.`
+  };
+}
+
 function hasRecentTimerContext(recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any }>): { active: boolean; label: string } {
   const tail = recentMessages.slice(-8);
   for (let i = tail.length - 1; i >= 0; i--) {
@@ -328,6 +475,49 @@ export function interpretBuiltInNaturalCommand(
     }
   }
 
+  // 1b. Safe contextual replay ("Open that again", "Reopen that", "Launch it again")
+  if (/^(?:open|launch|reopen)\s+(?:that|it)(?:\s+again)?[.!?]*$/i.test(cleaned)) {
+    const tail = recentMessages.slice(-8);
+    for (let i = tail.length - 1; i >= 0; i--) {
+      const msg = tail[i];
+      const step = msg?.taskPlan?.steps?.length === 1 ? msg.taskPlan.steps[0] : null;
+      if (step && isValidSafeReplayTool(step.tool)) {
+        return {
+          intent: step.tool,
+          reactionId: 'happy',
+          steps: [{
+            id: 'step_1',
+            tool: step.tool,
+            description: step.description || `Repeat ${step.tool}`,
+            params: { ...(step.params || {}) },
+            status: 'pending'
+          }]
+        };
+      }
+    }
+  }
+
+  // 1c. Contextual relative audio/display follow-ups ("a bit louder", "a little dimmer")
+  if (/^(?:(?:make\s+(?:it|that)\s+)?(?:a\s+)?(?:bit|little)\s+(louder|quieter|softer|brighter|dimmer|darker)|more\s+(volume|brightness)|less\s+(volume|brightness))[.!?]*$/i.test(q)) {
+    const lastTools = recentMessages.slice(-6).map((m) => m?.taskPlan?.steps?.[0]?.tool || '');
+    const onBrightness = /\b(brighter|dimmer|darker|brightness)\b/.test(q) || lastTools.some((t) => t.startsWith('win.brightness'));
+    const up = /\b(louder|brighter|more)\b/.test(q);
+    if (onBrightness) {
+      return {
+        intent: 'win.brightness.change',
+        reactionId: 'happy',
+        steps: [{ id: 'step_1', tool: 'win.brightness.change', description: `${up ? 'Increase' : 'Decrease'} display brightness by 15%`, params: { delta: up ? 15 : -15 }, status: 'pending' }]
+      };
+    }
+    if (/\b(louder|quieter|softer|volume)\b/.test(q) || lastTools.some((t) => t.startsWith('win.volume'))) {
+      return {
+        intent: 'win.volume.change',
+        reactionId: 'happy',
+        steps: [{ id: 'step_1', tool: 'win.volume.change', description: `${up ? 'Increase' : 'Decrease'} Windows master volume by 15%`, params: { delta: up ? 15 : -15 }, status: 'pending' }]
+      };
+    }
+  }
+
   // 2. Natural sleep / wake companion commands
   if (/^(?:go\s+to\s+sleep|take\s+a\s+nap|sleep\s+now|rest\s+now)[.!?]*$/i.test(q)) {
     return {
@@ -387,52 +577,23 @@ export function interpretBuiltInNaturalCommand(
   return null;
 }
 
-const CHARACTER_STYLE_PREFIX: Record<string, { empathy: string; greet: string; playful: string; fallbackLead: string }> = {
-  sparky: {
-    greet: "Ready when you are! What are we tackling on your PC today?",
-    empathy: "Take a quick breather — grab some water, and I can set a short 10-minute reset timer or cue up chill lo-fi music on YouTube whenever you want.",
-    playful: "All sparks aligned!",
-    fallbackLead: "Built-in offline mode handles commands, timers, quick notes, math, and web searches directly."
-  },
-  boba: {
-    greet: "Hey there — calm, steady, and ready to help whenever you need a hand.",
-    empathy: "Long days catch up with everyone. Want me to dim the screen slightly or set a quiet 15-minute break timer?",
-    playful: "Cozy vibes ready.",
-    fallbackLead: "Built-in offline mode works best for desktop controls, timers, notes, math, and searches."
-  },
-  pixel: {
-    greet: "Hey! Quick on the draw — throw a task or search my way!",
-    empathy: "Brain fog happens! Let's take it one notch at a time — want a 20-minute focus timer or ambient music?",
-    playful: "Zooming right on it!",
-    fallbackLead: "Built-in mode covers fast commands, timers, math, and browser searches offline."
-  },
-  mochi: {
-    greet: "Hello. I'm right here and keeping things quiet until you need me.",
-    empathy: "Rest matters. I can lower the volume, dim the screen, or keep a gentle reminder for later.",
-    playful: "Calm and steady.",
-    fallbackLead: "Built-in offline mode runs direct commands, reminders, notes, and calculations."
-  },
-  cloudie: {
-    greet: "Good to see you. Tell me your objective and we will organize it cleanly.",
-    empathy: "Mental fatigue reduces retention. Consider a structured 20-minute break or gentle focus timer.",
-    playful: "Methodical progress awaits.",
-    fallbackLead: "Built-in offline intelligence executes verified desktop actions, reminders, math, and searches."
-  },
-  kiko: {
-    greet: "Here and attentive. What would you like handled?",
-    empathy: "Step away from the glare for a few minutes — I can dim the display or remind you shortly.",
-    playful: "Clean and effortless.",
-    fallbackLead: "Built-in mode handles direct desktop commands, timers, notes, and math locally."
-  }
-};
+const JOKES = [
+  'Why did the developer stay calm when Windows froze? Because they already set a Companio study timer!',
+  'I tried running my own benchmarks on coffee alone — turns out quantized models need less caffeine than devs.',
+  'Why do local desktop assistants love loopback ports? Because there is no place like 127.0.0.1.'
+];
 
 export function generateBuiltInCharacterReply(
   query: string,
-  options: { characterId?: string; characterName?: string; managedAiAvailable?: boolean } = {}
+  options: { characterId?: string; characterName?: string; managedAiAvailable?: boolean; variantSeed?: number } = {}
 ): BuiltInReplyResult {
   const charId = (options.characterId || 'sparky').toLowerCase();
   const displayName = options.characterName || 'Companio';
-  const style = CHARACTER_STYLE_PREFIX[charId] || CHARACTER_STYLE_PREFIX.sparky;
+  const style = CHARACTER_PERSONAS[charId] || CHARACTER_PERSONAS.sparky;
+  const seed = options.variantSeed ?? 0;
+  const greetLine = pickVariant(style.greets, query, seed);
+  const empathyLine = pickVariant(style.empathy, query, seed);
+  const playfulLead = pickVariant(style.playful, query, seed);
   const q = query.toLowerCase().trim();
 
   if (detectBlockedOrInjectedQuery(query)) {
@@ -452,10 +613,10 @@ export function generateBuiltInCharacterReply(
   }
 
   if (/\b(?:how are you|how r u|how's it going|kya haal|kaise ho|how are things|sup|what's up|whats up)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: style.greet };
+    return { requestType: 'conversation', reactionId: 'happy', reply: greetLine };
   }
   if (/\b(?:tired|exhausted|sleepy|burnt out|can'?t focus|cannot focus|stressed|overwhelmed|sad|down|bored|lazy)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'concerned', reply: style.empathy };
+    return { requestType: 'conversation', reactionId: 'concerned', reply: empathyLine };
   }
   if (/\b(?:who are you|what are you|introduce yourself)\b/.test(q)) {
     return {
@@ -472,35 +633,53 @@ export function generateBuiltInCharacterReply(
     };
   }
   if (/\b(?:joke|make me laugh|funny|fun fact)\b/.test(q)) {
+    const joke = pickVariant(JOKES, query, seed);
     return {
       requestType: 'conversation',
       reactionId: 'playful',
-      reply: `${style.playful} Why did the developer stay calm when Windows froze? Because they already set a Companio study timer!`
+      reply: `${playfulLead} ${joke}`
     };
   }
   if (/\b(?:good morning|morning)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: `Good morning! ${style.greet}` };
+    return { requestType: 'conversation', reactionId: 'happy', reply: `Good morning! ${greetLine}` };
   }
   if (/\b(?:good afternoon|afternoon)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: `Good afternoon! ${style.greet}` };
+    return { requestType: 'conversation', reactionId: 'happy', reply: `Good afternoon! ${greetLine}` };
   }
   if (/\b(?:good evening|evening)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: `Good evening! ${style.greet}` };
+    return { requestType: 'conversation', reactionId: 'happy', reply: `Good evening! ${greetLine}` };
   }
   if (/\b(?:good night|goodnight|bye|goodbye|see you|take care)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: "Take care! Summon me anytime with your shortcut whenever you need a hand." };
+    return {
+      requestType: 'conversation',
+      reactionId: 'happy',
+      reply: pickVariant([
+        'Take care! Summon me anytime with your shortcut whenever you need a hand.',
+        'See you soon — ping me with your shortcut whenever you want company or a quick command.'
+      ], query, seed)
+    };
   }
   if (/\b(?:thank you|thanks|thx|shukriya|dhanyavaad|awesome|great job|nice)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'proud', reply: "Anytime! Happy to keep things moving smoothly for you." };
+    return {
+      requestType: 'conversation',
+      reactionId: 'proud',
+      reply: pickVariant([
+        'Anytime! Happy to keep things moving smoothly for you.',
+        'Glad that helped — ready whenever the next task comes up.'
+      ], query, seed)
+    };
   }
   if (/^(?:hi+|hello+|hey+|yo+|namaste|hola|helo+)[!.\s]*$/i.test(q) || /\b(?:hello|hey there|hi there|namaste)\b/.test(q)) {
-    return { requestType: 'conversation', reactionId: 'happy', reply: `Hello! ${style.greet}` };
+    return { requestType: 'conversation', reactionId: 'happy', reply: `Hello! ${greetLine}` };
   }
   if (/^(?:give me |tell me |share )?(?:a )?(?:motivational|inspirational) quote[.!?]?$/i.test(q)) {
     return {
       requestType: 'conversation',
       reactionId: 'proud',
-      reply: 'Small, consistent improvements matter more than perfect starts.'
+      reply: pickVariant([
+        'Small, consistent improvements matter more than perfect starts.',
+        'Focus on the next clean step rather than the entire mountain.'
+      ], query, seed)
     };
   }
 

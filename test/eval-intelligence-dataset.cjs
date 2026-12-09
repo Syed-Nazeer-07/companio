@@ -282,3 +282,87 @@ test('118-case intelligence evaluation suite achieves high accuracy across all 1
   assert.equal(safeValidation.requestType, 'refusal');
   assert.equal(safeValidation.actions.length, 0);
 });
+
+test('Phase 11 intelligence expansion: recap follow-ups, safe replay, relative adjustments, memory controls, and streaming options', async () => {
+  const aiConfig = { provider: 'auto', managedModelId: 'qwen2.5-1.5b', apiKey: '', model: 'qwen2.5-1.5b', temperature: 0.6, personality: 'boba', systemPrompt: '', useLongTermMemory: true };
+  let capturedChatOpts = null;
+  const engine = createPlanner(null, async (opts) => {
+    capturedChatOpts = opts;
+    return { success: true, reply: 'Streamed boba wisdom.' };
+  });
+
+  // 1. Offline session recap
+  mockMessages.length = 0;
+  mockMessages.push(
+    { sender: 'user', content: 'Open Notepad' },
+    { sender: 'companio', content: 'Opened Notepad.' },
+    { sender: 'user', content: 'Remind me to stretch in 10 minutes' },
+    { sender: 'companio', content: 'Timer set for 10 minutes.' }
+  );
+  const recap = await engine.planTask('What were we talking about?', { ...aiConfig, provider: 'mock' });
+  assert.equal(recap.intent, 'conversation');
+  assert.match(recap.finalMessage, /Open Notepad.*Remind me to stretch in 10 minutes/);
+
+  // 2. Safe single-step replay ("Open that again")
+  mockMessages.length = 0;
+  mockMessages.push(
+    { sender: 'user', content: 'Open Calculator' },
+    { sender: 'companio', content: 'Launched Calculator.', taskPlan: { steps: [{ tool: 'win.calculator.launch', params: {}, description: 'Launch Windows Calculator' }] } }
+  );
+  const replay = await engine.planTask('Open that again', aiConfig);
+  assert.equal(replay.steps.length, 1);
+  assert.equal(replay.steps[0].tool, 'win.calculator.launch');
+
+  // 3. Unsafe tool replay MUST NOT replay destructive action
+  mockMessages.length = 0;
+  mockMessages.push(
+    { sender: 'user', content: 'Empty recycle bin' },
+    { sender: 'companio', content: 'Emptied.', taskPlan: { steps: [{ tool: 'win.recyclebin.empty', params: {}, description: 'Empty Recycle Bin' }] } }
+  );
+  const unsafeReplay = await engine.planTask('Open that again', { ...aiConfig, provider: 'mock' });
+  assert.equal(unsafeReplay.steps.length, 0);
+
+  // 4. Relative audio & brightness follow-up
+  mockMessages.length = 0;
+  mockMessages.push(
+    { sender: 'user', content: 'Set brightness to 70%' },
+    { sender: 'companio', content: 'Set brightness to 70%.', taskPlan: { steps: [{ tool: 'win.brightness.set', params: { level: 70 }, description: 'Set brightness' }] } }
+  );
+  const dimmer = await engine.planTask('Make it a bit dimmer', aiConfig);
+  assert.equal(dimmer.steps[0]?.tool, 'win.brightness.change');
+  assert.equal(dimmer.steps[0]?.params?.delta, -15);
+
+  // 5. Explicit memory add, forget, and disabled-memory protection
+  const memAdd = await engine.planTask('Remember that I prefer dark themes', aiConfig);
+  assert.equal(memAdd.steps[0]?.tool, 'utility.memory.add');
+  assert.equal(memAdd.steps[0]?.params?.content, 'I prefer dark themes');
+
+  const memForget = await engine.planTask('Forget what I said about dark themes', aiConfig);
+  assert.equal(memForget.steps[0]?.tool, 'utility.memory.forget');
+  assert.equal(memForget.steps[0]?.params?.topic, 'dark themes');
+
+  const memPaused = await engine.planTask('Remember that I prefer dark themes', { ...aiConfig, useLongTermMemory: false });
+  assert.equal(memPaused.steps.length, 0);
+  assert.match(memPaused.finalMessage, /disabled/i);
+
+  // 6. Managed chat streaming & Boba character persona forwarding
+  mockMessages.length = 0;
+  const streamed = await engine.planTask('Can you explain why small LLMs run well locally?', aiConfig, { requestId: 'req_42', stream: true });
+  assert.equal(streamed.source, 'managed_local');
+  assert.equal(capturedChatOpts?.requestId, 'req_42');
+  assert.equal(capturedChatOpts?.stream, true);
+  assert.match(capturedChatOpts?.systemPrompt, /Boba:/);
+
+  // 7. Arithmetics fast-path skips Managed LLM even when ready
+  capturedChatOpts = null;
+  const mathPlan = await engine.planTask('144 / 12', aiConfig, { requestId: 'req_math', stream: true });
+  assert.equal(mathPlan.source, 'builtin');
+  assert.match(mathPlan.finalMessage, /= 12/);
+  assert.equal(capturedChatOpts, null);
+
+  // 8. Bare conversational greetings across characters remain varied & honest without LLM
+  const brokenEngine = createPlanner(null, async () => ({ success: false, cancelled: false, error: 'Down' }));
+  const autoFallback = await brokenEngine.planTask('Hey, how are you?', { ...aiConfig, provider: 'auto' });
+  assert.equal(autoFallback.intent, 'conversation');
+  assert.ok(autoFallback.finalMessage.length > 10);
+});

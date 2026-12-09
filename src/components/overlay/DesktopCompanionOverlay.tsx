@@ -147,7 +147,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
     if (ro) ro.observe(root);
     const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null;
-    if (mo) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-companio-interactive', 'style', 'class'] });
+    if (mo) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-companio-interactive'] });
     window.addEventListener('resize', schedule);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
@@ -198,6 +198,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     }
     requestIdRef.current++;
     agentEngine.cancelActiveTask();
+    void desktopBridge.cancelManagedAiChat();
     clearTimeout(resetTimerRef.current);
     if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
     if (petTimerRef.current) clearTimeout(petTimerRef.current);
@@ -260,7 +261,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     cancelPendingHide();
     clearTimeout(resetTimerRef.current);
     const wasSleeping = isSleeping;
-    if (wasSleeping) setIsSleeping(false);
+    if (wasSleeping) {
+      setIsSleeping(false);
+      void desktopBridge.setOverlaySleeping(false);
+    }
     setCharacterState(wasSleeping ? 'waking' : 'idle');
     if (wasSleeping) {
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
@@ -463,6 +467,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       return;
     }
     const requestId = ++requestIdRef.current;
+    const streamReqId = 'overlay_' + requestId + '_' + Date.now();
     setActivePlan(null);
     setCharacterState('thinking');
     setBubbleText('Working on your request…');
@@ -476,8 +481,18 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     });
     refreshSuggestions();
 
+    const unbindStream = typeof desktopBridge.onManagedAiToken === 'function'
+      ? desktopBridge.onManagedAiToken((chunk) => {
+          if (requestId !== requestIdRef.current) return;
+          if (chunk?.requestId === streamReqId && chunk.full) {
+            setCharacterState((prev) => prev === 'sleeping' ? prev : 'talking');
+            setBubbleText(chunk.full);
+          }
+        })
+      : () => {};
+
     try {
-      const plan = await agentEngine.planTask(query, settings.ai);
+      const plan = await agentEngine.planTask(query, settings.ai, { requestId: streamReqId, stream: true });
       if (requestId !== requestIdRef.current) return;
       setActivePlan(plan);
       if (plan.reactionId) setReactionId(plan.reactionId);
@@ -563,10 +578,12 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         const wakeStep = finalPlan.steps.find(step => step.result?.companionState === 'idle');
         if (sleepStep) {
           setIsSleeping(true);
+          void desktopBridge.setOverlaySleeping(true);
           setCharacterState('sleeping');
           setReactionId('idle');
         } else if (wakeStep) {
           setIsSleeping(false);
+          void desktopBridge.setOverlaySleeping(false);
           setCharacterState('waking');
           setReactionId('happy');
         } else {
@@ -655,6 +672,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setActivePlan(null);
         setBubbleText('');
       }, 10000);
+    } finally {
+      unbindStream();
     }
   };
 
@@ -688,6 +707,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     }
     requestIdRef.current++;
     agentEngine.cancelActiveTask();
+    void desktopBridge.cancelManagedAiChat();
     speechService.stopSpeaking();
     setActivePlan(previous => previous
       ? {
@@ -723,6 +743,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setVoiceAlternatives([]);
     setIsInputOpen(false);
     setIsSleeping(true);
+    void desktopBridge.setOverlaySleeping(true);
     setCharacterState('sleeping');
     setReactionId('idle');
     setBubbleText('Resting. Tap me or press the shortcut to wake.');
@@ -850,6 +871,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             reactionId={reactionId}
             scale={overlayScale}
             audioLevel={audioLevel}
+            paused={isHiddenDoc || isSleeping}
           />
         </div>
 
