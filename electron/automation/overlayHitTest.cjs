@@ -78,8 +78,41 @@ function shouldIgnoreOverlayMouse({ cursor, bounds, rects, dragging = false }) {
   return !isPointInsideInteractiveRects(cursor, bounds, rects);
 }
 
+/**
+ * Adaptive hit-testing cadence: keep 24ms responsiveness when dragging or when
+ * the pointer approaches the overlay window, and back off to 120ms when far away.
+ */
+function computeOverlayPollDelayMs({
+  cursor,
+  bounds,
+  dragging = false,
+  activeHover = false,
+  minMs = 24,
+  idleMs = 120,
+  proximityPx = 120
+} = {}) {
+  if (dragging === true || activeHover === true) return minMs;
+  if (
+    !cursor ||
+    !bounds ||
+    !Number.isFinite(cursor.x) ||
+    !Number.isFinite(cursor.y) ||
+    !Number.isFinite(bounds.x) ||
+    !Number.isFinite(bounds.y) ||
+    !Number.isFinite(bounds.width) ||
+    !Number.isFinite(bounds.height)
+  ) {
+    return idleMs;
+  }
+
+  const nearX = cursor.x >= bounds.x - proximityPx && cursor.x <= bounds.x + bounds.width + proximityPx;
+  const nearY = cursor.y >= bounds.y - proximityPx && cursor.y <= bounds.y + bounds.height + proximityPx;
+  return nearX && nearY ? minMs : idleMs;
+}
+
 module.exports = {
   sanitizeInteractiveRects,
   isPointInsideInteractiveRects,
-  shouldIgnoreOverlayMouse
+  shouldIgnoreOverlayMouse,
+  computeOverlayPollDelayMs
 };

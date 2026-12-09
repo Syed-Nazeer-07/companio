@@ -187,7 +187,7 @@ export const App: React.FC = () => {
   // Setup Bootstrapper window (?view=setup)
   if (viewMode === 'setup') {
     return (
-      <Suspense fallback={<div className="w-screen h-screen bg-[#0e1013] flex items-center justify-center text-xs text-zinc-400">Preparing setup...</div>}>
+      <Suspense fallback={<div className="w-screen h-screen bg-[var(--studio-bg)] flex items-center justify-center text-xs text-[var(--studio-muted)]">Preparing setup...</div>}>
         <SetupBootstrapperView
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
@@ -198,7 +198,7 @@ export const App: React.FC = () => {
 
   // Main Dashboard / Control Center (roomy 1140x760 centered window)
   return (
-    <Suspense fallback={<div className="w-screen h-screen bg-[#0e1013] flex items-center justify-center text-xs text-zinc-400">Loading Control Center...</div>}>
+    <Suspense fallback={<div className="w-screen h-screen bg-[var(--studio-bg)] flex items-center justify-center text-xs text-[var(--studio-muted)]">Loading Control Center...</div>}>
       <DashboardLayout
         currentTab={currentTab}
         onSelectTab={setCurrentTab}

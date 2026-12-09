@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const { WhisperSpeechController, validateWave, safeSelection } = require('../electron/automation/whisperSpeech.cjs');
+const { WhisperSpeechController, validateWave, safeSelection, computeWhisperThreads } = require('../electron/automation/whisperSpeech.cjs');
 
 function wav(seconds = 1) {
   const n=seconds*16000*2;
@@ -167,4 +167,11 @@ test('verifyRuntime runs whisper-cli.exe --help safely without shell and reports
  } finally {
   fs.rmSync(dir, { recursive: true, force: true });
  }
+});
+
+test('computeWhisperThreads adapts safely between 4 and 8 threads across dual-core to ARM64 CPUs', () => {
+ assert.equal(computeWhisperThreads(4), 4);
+ assert.equal(computeWhisperThreads(8), 5);
+ assert.equal(computeWhisperThreads(12), 7);
+ assert.equal(computeWhisperThreads(16), 8);
 });

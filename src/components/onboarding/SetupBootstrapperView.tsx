@@ -231,34 +231,34 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
   return (
     <div
       data-companio-setup-bootstrapper="true"
-      className="min-h-screen bg-[#0e1013] text-zinc-100 flex flex-col justify-between p-6 md:p-8 select-none"
+      className="setup-bootstrapper min-h-screen flex flex-col justify-between p-6 md:p-8 select-none"
     >
       <div className="max-w-4xl w-full mx-auto space-y-6">
         {/* Header & Hardware Summary */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--studio-line)] pb-5">
           <div className="flex items-center gap-3.5">
-            <img src="./companio-icon.svg" alt="Companio mark" className="w-11 h-11 rounded-xl border border-zinc-800 bg-zinc-950 p-1" />
+            <img src="./companio-icon.svg" alt="Companio mark" className="w-11 h-11 rounded-lg border border-[var(--studio-line)] bg-[#181817] p-1" />
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-zinc-50">Companio Intelligence Setup</h1>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <h1 className="text-xl font-bold tracking-tight">Companio Intelligence Setup</h1>
+              <p className="text-xs setup-muted mt-0.5">
                 Choose how Companio runs language reasoning. Desktop commands, math, timers, and notes work offline in all modes.
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2.5 text-[11px] text-zinc-300 space-y-0.5 shrink-0">
-            <div className="flex items-center gap-1.5 font-semibold text-zinc-100">
-              <Cpu className="w-3.5 h-3.5 text-zinc-400" />
+          <div className="setup-surface rounded-lg border px-3.5 py-2.5 text-[11px] space-y-0.5 shrink-0">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <Cpu className="w-3.5 h-3.5 text-[var(--studio-accent)]" />
               <span>
                 {hw.arch ? `${String(hw.arch).toUpperCase()} · ${hw.totalRamGB || '?'} GB RAM` : 'Hardware detection'}
                 {typeof hw.diskFreeGB === 'number' ? ` · ${hw.diskFreeGB} GB free` : ''}
               </span>
             </div>
-            <div className="text-zinc-400">
+            <div className="setup-muted">
               Runtime: {hw.defaultRuntimeVariantId || 'cpu'} · Recommended: {hw.recommendedModelId || 'qwen2.5-1.5b'}
             </div>
             {externalLocalDetected.length > 0 && (
-              <div className="text-zinc-300">
+              <div className="font-medium">
                 External runtime detected ({externalLocalDetected.length} local model{externalLocalDetected.length === 1 ? '' : 's'})
               </div>
             )}
@@ -306,22 +306,22 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setMode(option.id)}
-                className={`p-4 rounded-2xl border text-left transition-all ${
+                className={`p-4 rounded-lg border text-left transition-all ${
                   selected
-                    ? 'border-zinc-100 bg-zinc-800/90 ring-1 ring-zinc-200/40'
-                    : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700'
+                    ? 'setup-card-selected ring-1 ring-[var(--studio-accent)]/30'
+                    : 'setup-surface hover:border-[var(--studio-accent)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <Icon className={`w-4 h-4 ${selected ? 'text-zinc-50' : 'text-zinc-400'}`} />
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                    selected ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-800 text-zinc-300'
+                  <Icon className={`w-4 h-4 ${selected ? 'text-[var(--studio-accent)]' : 'setup-muted'}`} />
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
+                    selected ? 'bg-[var(--studio-accent)] text-white' : 'border border-[var(--studio-line)] setup-muted'
                   }`}>
                     {option.badge}
                   </span>
                 </div>
-                <div className="text-xs font-bold text-zinc-100">{option.title}</div>
-                <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">{option.desc}</p>
+                <div className="text-xs font-bold">{option.title}</div>
+                <p className="text-[11px] setup-muted mt-1 leading-relaxed">{option.desc}</p>
               </button>
             );
           })}
@@ -329,14 +329,14 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
 
         {/* Mode Details */}
         {mode === 'local_now' && (
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-4">
+          <section className="setup-surface rounded-lg border p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-zinc-300" />
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--studio-accent)]" />
                   <span>Select On-Device GGUF Model &amp; Runtime</span>
                 </h2>
-                <p className="text-xs text-zinc-400 mt-1">
+                <p className="text-xs setup-muted mt-1">
                   Downloads official binaries and weights with SHA-256 verification and live resume support.
                 </p>
               </div>
@@ -345,7 +345,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                   type="button"
                   disabled={busy || !isNativeDesktop()}
                   onClick={() => void handleInstallSelectedLocalAi()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 hover:bg-white px-4 py-2 text-xs font-bold text-zinc-950 disabled:opacity-50"
+                  className="setup-primary-btn inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{managedStatus?.ready && managedStatus?.activeModelId === selectedModelId ? 'Verify / Reinstall' : 'Download & Verify Local AI'}</span>
@@ -363,32 +363,32 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setSelectedModelId(model.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 ${
+                    className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between gap-2 ${
                       selected
-                        ? 'border-zinc-100 bg-zinc-800/90'
-                        : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                        ? 'setup-card-selected ring-1 ring-[var(--studio-accent)]/30'
+                        : 'bg-[var(--studio-bg)] border-[var(--studio-line)] hover:border-[var(--studio-accent)]'
                     }`}
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-zinc-100">{model.name}</span>
+                        <span className="text-xs font-bold">{model.name}</span>
                         {model.recommended && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-950">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--studio-accent)] text-white">
                             Recommended
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug">
+                      <p className="text-[11px] setup-muted leading-snug">
                         {model.speedQualitySummary || model.description}
                       </p>
                     </div>
-                    <div className="pt-2 border-t border-zinc-800 text-[10px] text-zinc-400 space-y-0.5">
+                    <div className="pt-2 border-t border-[var(--studio-line)] text-[10px] setup-muted space-y-0.5">
                       <div>
-                        Model: <strong className="text-zinc-200">{model.sizeDisplay}</strong> · Runtime: <strong className="text-zinc-200">{model.runtimeSizeDisplay || '13 MB'}</strong>
+                        Model: <strong className="text-[var(--studio-ink)]">{model.sizeDisplay}</strong> · Runtime: <strong className="text-[var(--studio-ink)]">{model.runtimeSizeDisplay || '13 MB'}</strong>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span>Total: {model.totalRequiredDisplay || model.sizeDisplay}</span>
-                        <span className={model.compatible === false ? 'text-amber-400 font-semibold' : 'text-zinc-300'}>
+                        <span className={model.compatible === false ? 'text-amber-600 font-semibold' : 'text-[var(--studio-ink)]'}>
                           Min {model.minRamGB || 4} GB RAM {model.installed ? '· Installed' : ''}
                         </span>
                       </div>
@@ -400,18 +400,18 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
 
             {/* Live Progress Bar */}
             {(isDownloading || progress) && (
-              <div className="p-3.5 rounded-xl border border-zinc-700 bg-zinc-950/80 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-zinc-200">
+              <div className="p-3.5 rounded-lg border border-[var(--studio-line)] bg-[var(--studio-bg)] space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold">
                   <span>{progress?.message || `Preparing ${progress?.phase || 'download'}...`}</span>
                   <span>{progress?.percent != null ? `${progress.percent}%` : ''}</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[var(--studio-line)] overflow-hidden">
                   <div
-                    className="h-full bg-zinc-100 transition-all duration-200"
+                    className="h-full bg-[var(--studio-accent)] transition-all duration-200"
                     style={{ width: `${Math.max(4, Math.min(100, Number(progress?.percent || 0)))}%` }}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] setup-muted">
                   <span>
                     {progress?.receivedBytes != null
                       ? `${Math.round(progress.receivedBytes / 1048576)} / ${Math.round((progress.totalBytes || 0) / 1048576)} MB`
@@ -424,7 +424,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                       <button
                         type="button"
                         onClick={() => void desktopBridge.resumeManagedAiDownload()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-950 font-semibold"
+                        className="setup-primary-btn inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold"
                       >
                         <Play className="w-3 h-3" /> Resume
                       </button>
@@ -432,7 +432,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                       <button
                         type="button"
                         onClick={() => void desktopBridge.pauseManagedAiDownload()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold"
+                        className="setup-surface inline-flex items-center gap-1 px-2.5 py-1 rounded border font-semibold"
                       >
                         <Pause className="w-3 h-3" /> Pause
                       </button>
@@ -440,7 +440,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                     <button
                       type="button"
                       onClick={() => void desktopBridge.cancelManagedAiDownload({ discardPartial: false })}
-                      className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-rose-300 font-semibold"
+                      className="setup-surface px-2.5 py-1 rounded border text-[var(--studio-accent)] font-semibold"
                     >
                       Cancel
                     </button>
@@ -450,24 +450,22 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             )}
 
             {feedback && (
-              <div role="status" className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
-                feedback.kind === 'success'
-                  ? 'border-zinc-600 bg-zinc-800/80 text-zinc-100'
-                  : feedback.kind === 'error'
-                    ? 'border-rose-900 bg-rose-950/60 text-rose-200'
-                    : 'border-zinc-700 bg-zinc-900 text-zinc-300'
+              <div role="status" className={`p-3 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                feedback.kind === 'error'
+                  ? 'border-rose-400/50 bg-rose-500/10 text-rose-700'
+                  : 'border-[var(--studio-line)] bg-[var(--studio-bg)]'
               }`}>
                 <div className="flex items-center gap-2">
                   {feedback.kind === 'success'
-                    ? <CheckCircle2 className="w-4 h-4 shrink-0 text-zinc-100" />
-                    : <AlertCircle className="w-4 h-4 shrink-0 text-zinc-400" />}
+                    ? <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--studio-accent)]" />
+                    : <AlertCircle className="w-4 h-4 shrink-0 text-[var(--studio-accent)]" />}
                   <span>{feedback.text}</span>
                 </div>
                 {feedback.kind === 'error' && (
                   <button
                     type="button"
                     onClick={() => void handleInstallSelectedLocalAi()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-950 font-semibold shrink-0"
+                    className="setup-primary-btn inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold shrink-0"
                   >
                     <RefreshCw className="w-3 h-3" /> Retry
                   </button>
@@ -478,29 +476,29 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
         )}
 
         {mode === 'later' && (
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-2 text-xs text-zinc-300">
-            <h2 className="text-sm font-bold text-zinc-100">Compact Install — Download Local AI Later</h2>
-            <p className="text-zinc-400 leading-relaxed">
+          <section className="setup-surface rounded-lg border p-5 space-y-2 text-xs">
+            <h2 className="text-sm font-bold">Compact Install — Download Local AI Later</h2>
+            <p className="setup-muted leading-relaxed">
               Companio will start immediately without downloading multi-hundred-megabyte GGUF model files.
-              Open <strong>Control Center → AI Intelligence</strong> anytime to download a local model with SHA-256 verification.
+              Open <strong className="text-[var(--studio-ink)]">Control Center → AI Intelligence</strong> anytime to download a local model with SHA-256 verification.
             </p>
           </section>
         )}
 
         {mode === 'cloud' && (
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-4">
+          <section className="setup-surface rounded-lg border p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-zinc-300" />
+              <h2 className="text-sm font-bold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[var(--studio-accent)]" />
                 <span>Connect Optional Cloud AI (Windows DPAPI Vault)</span>
               </h2>
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-[11px] setup-muted">
                 {cloudStatus?.encryptionAvailable ? 'OS DPAPI encryption active' : 'Keys encrypted per Windows user'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="text-[11px] font-semibold text-zinc-300 space-y-1.5">
+              <label className="text-[11px] font-semibold setup-muted space-y-1.5">
                 <span className="block">Provider</span>
                 <select
                   aria-label="Bootstrap cloud provider"
@@ -511,7 +509,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                     setCloudModel(CLOUD_DEFAULT_MODELS[next]);
                     setCloudFeedback(null);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--studio-bg)] border border-[var(--studio-line)] text-[var(--studio-ink)] text-xs font-semibold"
                 >
                   <option value="openai">OpenAI (api.openai.com)</option>
                   <option value="gemini">Google Gemini (generativelanguage.googleapis.com)</option>
@@ -522,33 +520,33 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                 </select>
               </label>
 
-              <label className="text-[11px] font-semibold text-zinc-300 space-y-1.5">
+              <label className="text-[11px] font-semibold setup-muted space-y-1.5">
                 <span className="block">Model ID</span>
                 <input
                   type="text"
                   aria-label="Bootstrap cloud model ID"
                   value={cloudModel}
                   onChange={(e) => setCloudModel(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--studio-bg)] border border-[var(--studio-line)] text-[var(--studio-ink)] text-xs font-mono"
                 />
               </label>
             </div>
 
             {cloudProvider === 'custom_openai' && (
-              <label className="block text-[11px] font-semibold text-zinc-300 space-y-1.5">
+              <label className="block text-[11px] font-semibold setup-muted space-y-1.5">
                 <span className="block">Custom HTTPS Base URL</span>
                 <input
                   type="url"
                   value={cloudCustomUrl}
                   onChange={(e) => setCloudCustomUrl(e.target.value)}
                   placeholder="https://api.together.xyz/v1"
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--studio-bg)] border border-[var(--studio-line)] text-[var(--studio-ink)] text-xs font-mono"
                 />
               </label>
             )}
 
             <div className="space-y-2">
-              <div className="text-xs text-zinc-400">
+              <div className="text-xs setup-muted">
                 {cloudStatus?.providers?.[cloudProvider]?.configured
                   ? `Encrypted ${cloudProvider} key already stored (${cloudStatus.providers[cloudProvider].hint || '••••'}).`
                   : `Keys are encrypted with Windows DPAPI and never written to setup logs or manifests.`}
@@ -561,13 +559,13 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                   value={cloudApiKey}
                   onChange={(e) => setCloudApiKey(e.target.value)}
                   placeholder={`Paste ${cloudProvider} API key...`}
-                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-mono"
+                  className="flex-1 min-w-[220px] px-3 py-2 rounded-lg bg-[var(--studio-bg)] border border-[var(--studio-line)] text-[var(--studio-ink)] text-xs font-mono"
                 />
                 <button
                   type="button"
                   disabled={busy || !cloudApiKey.trim()}
                   onClick={() => void handleSaveAndTestCloud(false)}
-                  className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 text-xs font-semibold disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--studio-line)] bg-[var(--studio-bg)] hover:border-[var(--studio-accent)] text-xs font-semibold disabled:opacity-50"
                 >
                   Encrypt &amp; Save
                 </button>
@@ -575,13 +573,13 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                   type="button"
                   disabled={busy}
                   onClick={() => void handleSaveAndTestCloud(true)}
-                  className="px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-bold disabled:opacity-50"
+                  className="setup-primary-btn px-3.5 py-2 rounded-lg text-xs font-bold disabled:opacity-50 transition-colors"
                 >
                   Save &amp; Test Connection
                 </button>
               </div>
               {cloudFeedback && (
-                <p role="status" className={`text-xs font-medium ${cloudFeedback.kind === 'error' ? 'text-rose-300' : 'text-zinc-200'}`}>
+                <p role="status" className={`text-xs font-medium ${cloudFeedback.kind === 'error' ? 'text-[var(--studio-accent)]' : ''}`}>
                   {cloudFeedback.text}
                 </p>
               )}
@@ -590,9 +588,9 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
         )}
 
         {mode === 'builtin' && (
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 space-y-2 text-xs text-zinc-300">
-            <h2 className="text-sm font-bold text-zinc-100">Built-in Instant Mode</h2>
-            <p className="text-zinc-400 leading-relaxed">
+          <section className="setup-surface rounded-lg border p-5 space-y-2 text-xs">
+            <h2 className="text-sm font-bold">Built-in Instant Mode</h2>
+            <p className="setup-muted leading-relaxed">
               Uses Companio&apos;s deterministic command planner for app launches, volume/screenshot actions, timers, arithmetic, and local notes with zero model downloads and zero network usage.
             </p>
           </section>
@@ -600,13 +598,13 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
       </div>
 
       {/* Footer Controls */}
-      <footer className="max-w-4xl w-full mx-auto border-t border-zinc-800 pt-5 mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+      <footer className="max-w-4xl w-full mx-auto border-t border-[var(--studio-line)] pt-5 mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <label className="inline-flex items-center gap-2 text-xs setup-muted cursor-pointer">
           <input
             type="checkbox"
             checked={launchDashboardAfter}
             onChange={(e) => setLaunchDashboardAfter(e.target.checked)}
-            className="h-4 w-4 rounded accent-zinc-100"
+            className="h-4 w-4 rounded accent-[var(--studio-accent)]"
           />
           <span>Also open Control Center after launch</span>
         </label>
@@ -616,7 +614,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             type="button"
             disabled={busy}
             onClick={() => void handleFinish(true)}
-            className="px-4 py-2 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-200 disabled:opacity-50"
+            className="setup-surface px-4 py-2 rounded-lg border hover:border-[var(--studio-accent)] text-xs font-semibold disabled:opacity-50"
           >
             Skip for Now
           </button>
@@ -624,7 +622,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             type="button"
             disabled={busy}
             onClick={() => void handleFinish(false)}
-            className="px-5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-xs font-bold text-zinc-950 disabled:opacity-50"
+            className="setup-primary-btn px-5 py-2 rounded-lg text-xs font-bold disabled:opacity-50 transition-colors"
           >
             Launch Companio
           </button>

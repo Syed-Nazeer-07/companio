@@ -123,19 +123,20 @@ export class SpeechService {
     if (playActivationChime) this.playChime('activate');
     onInterim('Listening…');
 
+    let cachedWhisperStatus: Awaited<ReturnType<typeof desktopBridge.getWhisperStatus>> | null = null;
     let useOfflineWhisper = engine === 'whisper';
     if (isNativeDesktop() && engine === 'auto') {
       // Missing speech assets must not prevent built-in Windows voice from working.
-      const status = await desktopBridge.getWhisperStatus().catch(() => null);
+      cachedWhisperStatus = await desktopBridge.getWhisperStatus().catch(() => null);
       if (!active()) return;
-      useOfflineWhisper = status?.configured === true && status?.supported === true;
+      useOfflineWhisper = cachedWhisperStatus?.configured === true && cachedWhisperStatus?.supported === true;
     }
 
     if (isNativeDesktop() && useOfflineWhisper) {
       let captureForCleanup: LocalWhisperRecorder | null = null;
       try {
         // Fail fast before requesting microphone permission or recording audio.
-        const readiness = await desktopBridge.getWhisperStatus();
+        const readiness = cachedWhisperStatus || await desktopBridge.getWhisperStatus();
         if (!active()) return;
         if (!readiness.configured || !readiness.supported) {
           complete('error', readiness.message || 'Set up local Whisper in Voice Settings before recording.');

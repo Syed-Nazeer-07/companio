@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const {
   sanitizeInteractiveRects,
   isPointInsideInteractiveRects,
-  shouldIgnoreOverlayMouse
+  shouldIgnoreOverlayMouse,
+  computeOverlayPollDelayMs
 } = require('../electron/automation/overlayHitTest.cjs');
 
 test('empty interactive rects make entire overlay click-through', () => {
@@ -114,4 +115,14 @@ test('sanitizeInteractiveRects filters malformed entries, floors/ceils DIP boxes
   assert.deepEqual(capped[0], { x: 12, y: 19, width: 101, height: 41 });
   assert.deepEqual(capped[1], { x: 50, y: 60, width: 20, height: 20 });
   assert.deepEqual(sanitizeInteractiveRects('not-an-array'), []);
+});
+
+test('computeOverlayPollDelayMs keeps 24ms near overlay or dragging and backs off to 120ms when cursor is far away', () => {
+  const bounds = { x: 1100, y: 500, width: 360, height: 440 };
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds }), 120);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 1020, y: 600 }, bounds }), 24);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 1250, y: 720 }, bounds }), 24);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, dragging: true }), 24);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, activeHover: true }), 24);
+  assert.equal(computeOverlayPollDelayMs({ cursor: null, bounds: null }), 120);
 });

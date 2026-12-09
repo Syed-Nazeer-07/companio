@@ -37,7 +37,7 @@ const { registerSingleInstance } = require('./automation/singleInstance.cjs');
 const { createDebouncedWork } = require('./automation/debouncedWork.cjs');
 const { createActivationGate } = require('./automation/activationGate.cjs');
 const { captureScreenshotWithFallback } = require('./automation/screenshotFallback.cjs');
-const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse } = require('./automation/overlayHitTest.cjs');
+const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse, computeOverlayPollDelayMs } = require('./automation/overlayHitTest.cjs');
 
 let overlayWindow = null;
 let dashboardWindow = null;
@@ -162,7 +162,7 @@ function protectWindow(win) {
 }
 
 function syncOverlayMousePassthrough(force = false) {
-  if (!overlayWindow || overlayWindow.isDestroyed() || !overlayWindow.isVisible()) return;
+  if (!overlayWindow || overlayWindow.isDestroyed() || !overlayWindow.isVisible()) return 120;
   let cursor = null;
   let bounds = null;
   if (!overlayDragging) {
@@ -170,10 +170,17 @@ function syncOverlayMousePassthrough(force = false) {
       cursor = screen.getCursorScreenPoint();
       bounds = overlayWindow.getBounds();
     } catch {
-      return;
+      return 120;
     }
     const cursorKey = `${cursor.x},${cursor.y},${bounds.x},${bounds.y}`;
-    if (!force && cursorKey === lastOverlayCursorKey) return;
+    if (!force && cursorKey === lastOverlayCursorKey) {
+      return computeOverlayPollDelayMs({
+        cursor,
+        bounds,
+        dragging: overlayDragging,
+        activeHover: !overlayMouseIgnored
+      });
+    }
     lastOverlayCursorKey = cursorKey;
   }
 
@@ -187,17 +194,36 @@ function syncOverlayMousePassthrough(force = false) {
     overlayMouseIgnored = ignore;
     try { overlayWindow.setIgnoreMouseEvents(ignore); } catch {}
   }
+  return computeOverlayPollDelayMs({
+    cursor,
+    bounds,
+    dragging: overlayDragging,
+    activeHover: !ignore
+  });
+}
+
+function scheduleNextOverlayHitPoll(delayMs = 120) {
+  if (SMOKE_TEST || !overlayWindow || overlayWindow.isDestroyed() || !overlayWindow.isVisible()) return;
+  if (overlayHitTimer) {
+    clearTimeout(overlayHitTimer);
+    overlayHitTimer = null;
+  }
+  overlayHitTimer = setTimeout(() => {
+    overlayHitTimer = null;
+    const nextDelay = syncOverlayMousePassthrough(false);
+    scheduleNextOverlayHitPoll(typeof nextDelay === 'number' ? nextDelay : 120);
+  }, delayMs);
+  if (typeof overlayHitTimer.unref === 'function') overlayHitTimer.unref();
 }
 
 function startOverlayHitPolling() {
   if (SMOKE_TEST || overlayHitTimer) return;
-  overlayHitTimer = setInterval(() => syncOverlayMousePassthrough(false), 32);
-  if (typeof overlayHitTimer.unref === 'function') overlayHitTimer.unref();
+  scheduleNextOverlayHitPoll(24);
 }
 
 function stopOverlayHitPolling() {
   if (overlayHitTimer) {
-    clearInterval(overlayHitTimer);
+    clearTimeout(overlayHitTimer);
     overlayHitTimer = null;
   }
   lastOverlayCursorKey = '';
@@ -375,7 +401,7 @@ function createDashboardWindow() {
     minHeight: 640,
     title: 'Companio — Control Center',
     icon: path.join(__dirname, '../build/icon.ico'),
-    backgroundColor: '#0e1013',
+    backgroundColor: '#151515',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -407,7 +433,7 @@ function createSetupBootstrapperWindow() {
     minHeight: 560,
     title: 'Companio — Setup Bootstrapper',
     icon: path.join(__dirname, '../build/icon.ico'),
-    backgroundColor: '#0e1013',
+    backgroundColor: '#151515',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

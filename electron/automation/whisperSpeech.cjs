@@ -12,6 +12,13 @@ const MAX_TRANSCRIPT = 1600;
 const MAX_INFERENCE_MS = 90000;
 const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai';
 
+function computeWhisperThreads(cpuCount) {
+  const detected = Number.isFinite(cpuCount) && cpuCount > 0
+    ? cpuCount
+    : (Array.isArray(os.cpus()) ? os.cpus().length : 4);
+  return Math.max(4, Math.min(8, Math.floor((detected || 4) * 0.65)));
+}
+
 function validateWave(input) {
   if (!(input instanceof Uint8Array) || input.byteLength < 46 ||
       input.byteLength > MAX_WAV_BYTES) throw Error('Invalid or oversized microphone recording.');
@@ -186,7 +193,7 @@ class WhisperSpeechController {
         };
         try {
           child=this.spawnProcess(config.binary,[
-            '-m',config.model,'-f',audio,'-l',language,'-ng','-nt','-otxt','-of',output,'-t','4','--prompt',WHISPER_INDIAN_ENGLISH_PROMPT
+            '-m',config.model,'-f',audio,'-l',language,'-ng','-nt','-otxt','-of',output,'-t',String(computeWhisperThreads()),'--prompt',WHISPER_INDIAN_ENGLISH_PROMPT
           ],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false,cwd:path.dirname(config.binary)});
         } catch(error){finish({success:false,error:'Could not start whisper.cpp: '+error.message});return;}
         this.active={child,cancel:()=>{
@@ -228,4 +235,4 @@ class WhisperSpeechController {
     return {success:true,cancelled:true};
   }
 }
-module.exports={WhisperSpeechController,validateWave,safeSelection,MAX_WAV_BYTES};
+module.exports={WhisperSpeechController,validateWave,safeSelection,computeWhisperThreads,MAX_WAV_BYTES};

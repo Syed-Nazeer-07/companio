@@ -15,7 +15,7 @@ test('Setup bootstrapper architecture covers all 4 setup modes, 5 models with si
   assert.match(mainSrc, /createSetupBootstrapperWindow/);
   assert.match(mainSrc, /secureHandle\('open-setup-bootstrapper'/);
   assert.match(mainSrc, /secureHandle\('complete-setup-bootstrapper'/);
-  assert.match(mainSrc, /backgroundColor:\s*'#0e1013'/);
+  assert.match(mainSrc, /backgroundColor:\s*'#151515'/);
 
   const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.cjs'), 'utf8');
   assert.match(preloadSrc, /openSetupBootstrapper:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('open-setup-bootstrapper'\)/);

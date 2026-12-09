@@ -253,8 +253,8 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
           <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Appearance &amp; Theme</h3>
           <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Application theme">
             {([
-              { id: 'light', label: 'Studio Light', desc: 'Ivory and soft iris' },
-              { id: 'dark', label: 'Studio Dark', desc: 'Ink and soft iris' },
+              { id: 'light', label: 'Studio Light', desc: 'Warm ivory, charcoal & vermilion' },
+              { id: 'dark', label: 'Studio Dark', desc: 'Deep charcoal, ivory & coral' },
               { id: 'system', label: 'Match Windows', desc: 'Follow OS preference' }
             ] as const).map((option) => {
               const selected = settings.theme === option.id;
