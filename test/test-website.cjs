@@ -7,16 +7,16 @@ const html = fs.readFileSync(path.join(__dirname, '../website/index.html'), 'utf
 const js = fs.readFileSync(path.join(__dirname, '../website/script.js'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, '../website/styles.css'), 'utf8');
 
-test('website provides discoverable live v1.1.0-rc.30 ARM64/x64 installers and unsigned guidance', () => {
+test('website provides discoverable live v1.1.0-rc.31 ARM64/x64 installers and unsigned guidance', () => {
   assert.match(html, /Download ARM64/);
   assert.match(html, /Download x64/);
   assert.match(html, /Snapdragon\/Windows on ARM laptops/);
   assert.match(html, /Intel\/AMD PCs/);
   assert.match(html, /Other versions/);
   assert.match(html, /no ZIP or GitHub sign-in needed/i);
-  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.30/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.30\/Companio-Setup-1\.1\.0-rc\.30-arm64\.exe/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.30\/Companio-Setup-1\.1\.0-rc\.30-x64\.exe/);
+  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.31/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.31\/Companio-Setup-1\.1\.0-rc\.31-arm64\.exe/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.31\/Companio-Setup-1\.1\.0-rc\.31-x64\.exe/);
 });
 
 test('landing page stays a clearly labeled demonstration, uses Studio design system, and avoids user data collection', () => {
