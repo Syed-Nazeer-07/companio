@@ -80,15 +80,20 @@ function shouldIgnoreOverlayMouse({ cursor, bounds, rects, dragging = false }) {
 
 /**
  * Adaptive hit-testing cadence: keep 24ms responsiveness when dragging or when
- * the pointer approaches the overlay window, and back off to 120ms when far away.
+ * the pointer approaches the overlay window, back off to 120ms/250ms when idle
+ * outside the halo, and relax further to 400ms when the companion is sleeping.
  */
 function computeOverlayPollDelayMs({
   cursor,
   bounds,
   dragging = false,
   activeHover = false,
+  sleeping = false,
+  stationaryTicks = 0,
   minMs = 24,
   idleMs = 120,
+  stationaryMs = 250,
+  sleepMs = 400,
   proximityPx = 120
 } = {}) {
   if (dragging === true || activeHover === true) return minMs;
@@ -102,12 +107,15 @@ function computeOverlayPollDelayMs({
     !Number.isFinite(bounds.width) ||
     !Number.isFinite(bounds.height)
   ) {
-    return idleMs;
+    return sleeping ? sleepMs : idleMs;
   }
 
   const nearX = cursor.x >= bounds.x - proximityPx && cursor.x <= bounds.x + bounds.width + proximityPx;
   const nearY = cursor.y >= bounds.y - proximityPx && cursor.y <= bounds.y + bounds.height + proximityPx;
-  return nearX && nearY ? minMs : idleMs;
+  if (nearX && nearY) return minMs;
+  if (sleeping === true) return sleepMs;
+  if (Number.isFinite(stationaryTicks) && stationaryTicks >= 15) return stationaryMs;
+  return idleMs;
 }
 
 module.exports = {

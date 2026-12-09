@@ -47,11 +47,13 @@ let currentShortcut = 'CommandOrControl+Shift+Space';
 const INSTALLER_SETUP_MODE = process.argv.includes('--installer-setup');
 let overlayPreferences = { alwaysOnTop: true, snapToEdge: true };
 let overlayMouseIgnored = true;
+let overlaySleeping = false;
 let overlayDragging = false;
 let overlayDragOrigin = null;
 let overlayInteractiveRects = [];
 let overlayHitTimer = null;
 let lastOverlayCursorKey = '';
+let overlayStationaryTicks = 0;
 const overlayActivation = createActivationGate(() => {
   const win = overlayWindow;
   if (win && !win.isDestroyed()) win.webContents.send('shortcut-activated');
@@ -170,17 +172,21 @@ function syncOverlayMousePassthrough(force = false) {
       cursor = screen.getCursorScreenPoint();
       bounds = overlayWindow.getBounds();
     } catch {
-      return 120;
+      return overlaySleeping ? 400 : 120;
     }
     const cursorKey = `${cursor.x},${cursor.y},${bounds.x},${bounds.y}`;
     if (!force && cursorKey === lastOverlayCursorKey) {
+      overlayStationaryTicks += 1;
       return computeOverlayPollDelayMs({
         cursor,
         bounds,
         dragging: overlayDragging,
-        activeHover: !overlayMouseIgnored
+        activeHover: !overlayMouseIgnored,
+        sleeping: overlaySleeping,
+        stationaryTicks: overlayStationaryTicks
       });
     }
+    overlayStationaryTicks = 0;
     lastOverlayCursorKey = cursorKey;
   }
 
@@ -198,7 +204,9 @@ function syncOverlayMousePassthrough(force = false) {
     cursor,
     bounds,
     dragging: overlayDragging,
-    activeHover: !ignore
+    activeHover: !ignore,
+    sleeping: overlaySleeping,
+    stationaryTicks: overlayStationaryTicks
   });
 }
 
@@ -835,9 +843,17 @@ secureHandle('managed-ai-health', async () => {
   });
   return health;
 });
-secureHandle('managed-ai-set-performance-mode', (_event, mode) => {
+secureHandle('managed-ai-set-performance-mode', (_event, modeOrOptions) => {
+  const mode = typeof modeOrOptions === 'string' ? modeOrOptions : modeOrOptions?.mode;
+  const hasUnloadOpt = Boolean(modeOrOptions && typeof modeOrOptions === 'object' && 'inactivityUnloadMinutes' in modeOrOptions);
   if (['battery_saver', 'balanced', 'performance'].includes(mode)) {
     userPerformanceMode = mode;
+    saveConfig({ performanceMode: mode });
+  }
+  if (hasUnloadOpt) {
+    const mins = modeOrOptions.inactivityUnloadMinutes;
+    managedLlmRuntime.setInactivityUnloadMinutes(mins);
+    saveConfig({ inactivityUnloadMinutes: mins === undefined ? null : mins });
   }
   applyEffectivePerformanceMode();
   return { success: true, onBatteryPower, userPerformanceMode, status: managedLlmRuntime.getStatus() };
@@ -929,10 +945,27 @@ secureHandle('desktop-diagnostics', async () => {
 });
 secureHandle('history-store-mutate', async (_, operation) => nativeHistoryStore.mutate(operation));
 secureHandle('memory-list', async () => memoryStore.load());
-secureHandle('memory-add', async (_, input) => memoryStore.add(input));
-secureHandle('memory-update', async (_, payload) => memoryStore.update(payload?.id, payload?.patch));
-secureHandle('memory-delete', async (_, id) => memoryStore.remove(id));
-secureHandle('memory-clear', async () => memoryStore.clear());
+secureHandle('memory-add', async (_, input) => {
+  const res = memoryStore.add(input);
+  if (res.success && Array.isArray(res.items)) broadcastManagedAiEvent('memory-updated', res.items);
+  return res;
+});
+secureHandle('memory-update', async (_, payload) => {
+  const res = memoryStore.update(payload?.id, payload?.patch);
+  if (res.success && Array.isArray(res.items)) broadcastManagedAiEvent('memory-updated', res.items);
+  return res;
+});
+secureHandle('memory-delete', async (_, id) => {
+  const res = memoryStore.remove(id);
+  if (res.success && Array.isArray(res.items)) broadcastManagedAiEvent('memory-updated', res.items);
+  return res;
+});
+secureHandle('memory-clear', async () => {
+  const res = memoryStore.clear();
+  if (res.success && Array.isArray(res.items)) broadcastManagedAiEvent('memory-updated', res.items);
+  return res;
+});
+secureHandle('memory-touch', async (_, ids) => memoryStore.touch(ids));
 
 // Model Downloader IPC handlers
 secureHandle('get-models-status', async () => {
@@ -1042,6 +1075,14 @@ secureHandle('set-overlay-interactive-rects', (event, rects) => {
   if (event.sender !== overlayWindow?.webContents || !overlayWindow || overlayWindow.isDestroyed()) return false;
   if (!Array.isArray(rects) || rects.length > 24) return false;
   overlayInteractiveRects = sanitizeInteractiveRects(rects, 24);
+  syncOverlayMousePassthrough(true);
+  return true;
+});
+
+secureHandle('set-overlay-sleeping', (event, sleeping) => {
+  if (event.sender !== overlayWindow?.webContents || typeof sleeping !== 'boolean') return false;
+  overlaySleeping = sleeping;
+  overlayStationaryTicks = 0;
   syncOverlayMousePassthrough(true);
   return true;
 });
@@ -1245,6 +1286,26 @@ app.whenReady().then(async () => {
       onBatteryPower = false;
       applyEffectivePerformanceMode();
     });
+    powerMonitor?.on?.('suspend', () => {
+      stopOverlayHitPolling();
+      if (managedLlmRuntime.getStatus().running) void managedLlmRuntime.stop('inactivity');
+    });
+    powerMonitor?.on?.('lock-screen', () => {
+      stopOverlayHitPolling();
+      if (managedLlmRuntime.getStatus().running) void managedLlmRuntime.stop('inactivity');
+    });
+    powerMonitor?.on?.('resume', () => {
+      if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+        startOverlayHitPolling();
+        syncOverlayMousePassthrough(true);
+      }
+    });
+    powerMonitor?.on?.('unlock-screen', () => {
+      if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+        startOverlayHitPolling();
+        syncOverlayMousePassthrough(true);
+      }
+    });
   } catch {}
   // Never grant camera, accessibility, Bluetooth or USB permissions automatically.
   if (session && session.defaultSession) {
@@ -1263,6 +1324,13 @@ app.whenReady().then(async () => {
   }
 
   const saved = loadSavedPosition() || {};
+  if (['battery_saver', 'balanced', 'performance'].includes(saved.performanceMode)) {
+    userPerformanceMode = saved.performanceMode;
+    applyEffectivePerformanceMode();
+  }
+  if ('inactivityUnloadMinutes' in saved) {
+    managedLlmRuntime.setInactivityUnloadMinutes(saved.inactivityUnloadMinutes);
+  }
   const shortcut = validateShortcut(saved.activationShortcut);
   if (shortcut.success) currentShortcut = shortcut.shortcut;
   if (typeof saved.alwaysOnTop === 'boolean') overlayPreferences.alwaysOnTop = saved.alwaysOnTop;

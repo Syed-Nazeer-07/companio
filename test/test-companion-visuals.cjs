@@ -36,6 +36,8 @@ test('all six selectable character assets are used by a stateful renderer',()=>{
  const css=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
  assert.match(css,/\.companio-blink\s*\{/);
  assert.match(css,/\.companio-paused\s+\.studio-character/);
+ assert.doesNotMatch(css,/\.animate-companio-idle[^}]*infinite/,'.animate-companio-idle must not loop infinitely at idle');
+ assert.doesNotMatch(css,/\.companio-blink[^}]*infinite/,'.companio-blink must be intermittent/one-shot rather than infinite');
 
  const mainSrc=fs.readFileSync(path.join(root,'electron/main.cjs'),'utf8');
  assert.match(mainSrc,/dashboardWindow\.close\(\)/);

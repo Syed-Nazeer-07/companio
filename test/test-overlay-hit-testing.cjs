@@ -117,12 +117,16 @@ test('sanitizeInteractiveRects filters malformed entries, floors/ceils DIP boxes
   assert.deepEqual(sanitizeInteractiveRects('not-an-array'), []);
 });
 
-test('computeOverlayPollDelayMs keeps 24ms near overlay or dragging and backs off to 120ms when cursor is far away', () => {
+test('computeOverlayPollDelayMs keeps 24ms near overlay/dragging and backs off across idle, stationary, and sleep states', () => {
   const bounds = { x: 1100, y: 500, width: 360, height: 440 };
   assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds }), 120);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, stationaryTicks: 15 }), 250);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, sleeping: true }), 400);
   assert.equal(computeOverlayPollDelayMs({ cursor: { x: 1020, y: 600 }, bounds }), 24);
+  assert.equal(computeOverlayPollDelayMs({ cursor: { x: 1020, y: 600 }, bounds, sleeping: true }), 24);
   assert.equal(computeOverlayPollDelayMs({ cursor: { x: 1250, y: 720 }, bounds }), 24);
   assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, dragging: true }), 24);
   assert.equal(computeOverlayPollDelayMs({ cursor: { x: 100, y: 100 }, bounds, activeHover: true }), 24);
   assert.equal(computeOverlayPollDelayMs({ cursor: null, bounds: null }), 120);
+  assert.equal(computeOverlayPollDelayMs({ cursor: null, bounds: null, sleeping: true }), 400);
 });

@@ -302,7 +302,20 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
   const handlePerformanceMode = async (mode: 'battery_saver' | 'balanced' | 'performance') => {
     onUpdateSettings({ ai: { ...settings.ai, performanceMode: mode } });
-    await desktopBridge.setManagedAiPerformanceMode(mode);
+    await desktopBridge.setManagedAiPerformanceMode({
+      mode,
+      inactivityUnloadMinutes: settings.ai.inactivityUnloadMinutes ?? null
+    });
+    await refreshManagedStatus();
+  };
+
+  const handleInactivityUnloadChange = async (value: string) => {
+    const minutes = value === 'auto' ? null : Number(value);
+    onUpdateSettings({ ai: { ...settings.ai, inactivityUnloadMinutes: minutes } });
+    await desktopBridge.setManagedAiPerformanceMode({
+      mode: settings.ai.performanceMode || 'balanced',
+      inactivityUnloadMinutes: minutes
+    });
     await refreshManagedStatus();
   };
 
@@ -751,7 +764,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 <span className="text-[11px] text-slate-500">Controls CPU thread budget and idle worker unload timer.</span>
               </div>
             </div>
-            <div className="flex items-center gap-1.5" role="group" aria-label="Local AI performance mode">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Local AI performance mode">
               {([
                 { id: 'battery_saver', label: 'Battery Saver' },
                 { id: 'balanced', label: 'Balanced' },
@@ -774,6 +787,19 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                   </button>
                 );
               })}
+              <select
+                aria-label="Inactivity model unload timeout"
+                value={settings.ai.inactivityUnloadMinutes == null ? 'auto' : String(settings.ai.inactivityUnloadMinutes)}
+                onChange={(e) => void handleInactivityUnloadChange(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border bg-slate-50 text-slate-700 border-slate-200"
+              >
+                <option value="auto">Unload: Auto ({managedStatus?.effectivePerformanceMode === 'battery_saver' ? '5m' : managedStatus?.effectivePerformanceMode === 'performance' ? '20m' : '10m'})</option>
+                <option value="2">Unload: 2 min</option>
+                <option value="5">Unload: 5 min</option>
+                <option value="10">Unload: 10 min</option>
+                <option value="20">Unload: 20 min</option>
+                <option value="0">Unload: Manual</option>
+              </select>
             </div>
           </div>
 

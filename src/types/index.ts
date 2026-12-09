@@ -50,6 +50,7 @@ export interface AiConfig {
   model: string;
   managedModelId?: string;
   performanceMode?: 'battery_saver' | 'balanced' | 'performance';
+  inactivityUnloadMinutes?: number | null;
   cloudCustomEndpoint?: string;
   temperature: number;
   personality: string;

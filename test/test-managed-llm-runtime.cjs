@@ -346,3 +346,25 @@ test('request timeout stops hung slot and transparently recycles server on next 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('setInactivityUnloadMinutes overrides mode default cleanly and supports manual (0) mode', () => {
+  const runtime = new ManagedLlmRuntime({ performanceMode: 'balanced' });
+  assert.equal(runtime.getStatus().inactivityUnloadMinutes, 10);
+
+  runtime.setInactivityUnloadMinutes(2);
+  assert.equal(runtime.getStatus().inactivityUnloadMs, 120000);
+  assert.equal(runtime.getStatus().inactivityUnloadMinutes, 2);
+  assert.equal(runtime.getStatus().customInactivityUnload, true);
+
+  // Switching performance mode preserves explicit custom inactivity policy
+  runtime.setPerformanceMode('battery_saver');
+  assert.equal(runtime.getStatus().inactivityUnloadMs, 120000);
+
+  runtime.setInactivityUnloadMinutes(0);
+  assert.equal(runtime.getStatus().inactivityUnloadMs, 0);
+  assert.equal(runtime.getStatus().inactivityUnloadMinutes, 0);
+
+  runtime.setInactivityUnloadMinutes(null);
+  assert.equal(runtime.getStatus().customInactivityUnload, false);
+  assert.equal(runtime.getStatus().inactivityUnloadMs, 300000);
+});

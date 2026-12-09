@@ -20,6 +20,7 @@ const desktopAPI = {
   showOverlay: () => ipcRenderer.invoke('show-overlay'),
   notifyOverlayReady: () => ipcRenderer.invoke('overlay-ready'),
   setIgnoreMouseEvents: (ignore) => ipcRenderer.invoke('set-ignore-mouse-events', ignore),
+  setOverlaySleeping: (sleeping) => ipcRenderer.invoke('set-overlay-sleeping', sleeping),
   setOverlayInteractiveRects: (rects) => ipcRenderer.invoke('set-overlay-interactive-rects', rects),
   getOverlayBounds: () => ipcRenderer.invoke('get-overlay-bounds'),
   startOverlayDrag: () => ipcRenderer.invoke('overlay-drag-start'),
@@ -136,6 +137,12 @@ const desktopAPI = {
   updateMemory: (id, patch) => ipcRenderer.invoke('memory-update', { id, patch }),
   deleteMemory: (id) => ipcRenderer.invoke('memory-delete', id),
   clearMemories: () => ipcRenderer.invoke('memory-clear'),
+  touchMemories: (ids) => ipcRenderer.invoke('memory-touch', ids),
+  onMemoryUpdated: (callback) => {
+    const handler = (_event, items) => callback(items);
+    ipcRenderer.on('memory-updated', handler);
+    return () => ipcRenderer.removeListener('memory-updated', handler);
+  },
 
   // Model Downloader
   getModelsStatus: () => ipcRenderer.invoke('get-models-status'),

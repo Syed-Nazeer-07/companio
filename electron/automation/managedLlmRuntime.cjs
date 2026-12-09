@@ -125,6 +125,8 @@ class ManagedLlmRuntime {
     this.startupTimeoutMs = options.startupTimeoutMs || 45000;
     this.requestTimeoutMs = options.requestTimeoutMs || 60000;
     this.performanceMode = options.performanceMode || 'balanced';
+    this.customInactivityUnloadMs =
+      typeof options.inactivityUnloadMs === 'number' ? options.inactivityUnloadMs : null;
     this.inactivityUnloadMs =
       typeof options.inactivityUnloadMs === 'number'
         ? options.inactivityUnloadMs
@@ -156,14 +158,33 @@ class ManagedLlmRuntime {
       backend: this.activeConfig?.backend || null,
       performanceMode: this.performanceMode,
       lastUsedAt: this.lastUsedAt,
-      inactivityUnloadMs: this.inactivityUnloadMs
+      inactivityUnloadMs: this.inactivityUnloadMs,
+      inactivityUnloadMinutes: this.inactivityUnloadMs > 0 ? Math.round(this.inactivityUnloadMs / 60000) : 0,
+      customInactivityUnload: this.customInactivityUnloadMs !== null
     };
   }
 
   setPerformanceMode(mode) {
     if (!['battery_saver', 'balanced', 'performance'].includes(mode)) return;
     this.performanceMode = mode;
-    this.inactivityUnloadMs = defaultInactivityMs(mode);
+    if (this.customInactivityUnloadMs === null) {
+      this.inactivityUnloadMs = defaultInactivityMs(mode);
+    }
+    this.#resetInactivityTimer();
+  }
+
+  setInactivityUnloadMinutes(minutes) {
+    if (minutes === null || minutes === undefined || minutes === '') {
+      this.customInactivityUnloadMs = null;
+      this.inactivityUnloadMs = defaultInactivityMs(this.performanceMode);
+      this.#resetInactivityTimer();
+      return;
+    }
+    const parsed = Number(minutes);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 120) return;
+    const ms = parsed === 0 ? 0 : Math.round(parsed * 60 * 1000);
+    this.customInactivityUnloadMs = ms;
+    this.inactivityUnloadMs = ms;
     this.#resetInactivityTimer();
   }
 

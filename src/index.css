@@ -166,7 +166,7 @@ body {
   35% { opacity: 0.85; }
   100% { opacity: 0; transform: translate(6px, -12px) scale(1.08); }
 }
-.animate-companio-idle { animation: companioIdle 4.4s ease-in-out infinite; }
+.animate-companio-idle { animation: companioIdle 1.6s ease-in-out 1; }
 .animate-companio-wake { animation: companioWake 0.55s ease-out 1; }
 .animate-companio-listen { animation: companioListen 1.8s ease-in-out infinite; }
 .animate-companio-think { animation: companioThink 2.2s ease-in-out infinite; }
@@ -175,10 +175,10 @@ body {
 .animate-companio-celebrate { animation: companioCelebrate 0.85s ease-out 2; }
 .animate-companio-playful { animation: companioPlayful 1.4s ease-in-out 2; }
 .animate-companio-concerned { animation: companioConcerned 2.6s ease-in-out infinite; }
-.companio-zzz { animation: companioZzz 2.8s ease-in-out infinite; }
-@keyframes companioBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+.companio-zzz { opacity: 0.72; }
+@keyframes companioBlink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.12); } }
 @keyframes companioThinkScan { 0%, 100% { transform: translateX(-12px); opacity: .45; } 50% { transform: translateX(12px); opacity: .95; } }
-.companio-blink { transform-box: fill-box; transform-origin: center; animation: companioBlink 5.8s ease-in-out infinite; }
+.companio-blink { transform-box: fill-box; transform-origin: center; animation: companioBlink 220ms ease-in-out 1; }
 .companio-think-scan { animation: companioThinkScan 1.5s ease-in-out infinite; }
 .companio-paused .studio-character, .companio-paused .studio-character *, .companio-paused .companio-blink, .companio-paused .companio-think-scan, .companio-paused .companio-zzz, .studio-character[data-state=sleeping], .studio-character[data-state=sleeping] * {animation-play-state:paused!important;}
 @media(max-width:760px){.control-sidebar{width:178px;padding:15px 9px}.control-header{padding:0 15px}.control-content{padding:17px}.control-key>span{display:none}}

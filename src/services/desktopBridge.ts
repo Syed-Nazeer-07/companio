@@ -10,6 +10,7 @@ interface CompanioDesktopAPI {
   openSetupBootstrapper?: () => Promise<boolean>;
   completeSetupBootstrapper?: (options?: { launchDashboard?: boolean; launchOverlay?: boolean }) => Promise<boolean>;
   setIgnoreMouseEvents: (ignore: boolean) => Promise<boolean> | void;
+  setOverlaySleeping?: (sleeping: boolean) => Promise<boolean>;
   setOverlayInteractiveRects?: (rects: Array<{ x: number; y: number; width: number; height: number }>) => Promise<boolean>;
   getOverlayBounds?: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
   startOverlayDrag?: () => Promise<{ success: boolean; bounds?: { x: number; y: number; width: number; height: number } }>;
@@ -61,7 +62,7 @@ interface CompanioDesktopAPI {
   startManagedAi?: () => Promise<any>;
   stopManagedAi?: () => Promise<any>;
   verifyManagedAiHealth?: () => Promise<any>;
-  setManagedAiPerformanceMode?: (mode: 'battery_saver' | 'balanced' | 'performance') => Promise<any>;
+  setManagedAiPerformanceMode?: (modeOrOptions: 'battery_saver' | 'balanced' | 'performance' | { mode?: 'battery_saver' | 'balanced' | 'performance'; inactivityUnloadMinutes?: number | null }) => Promise<any>;
   consumeInstallerAiSetup?: () => Promise<any>;
   chatManagedAi?: (options: {
     prompt: string;
@@ -135,10 +136,12 @@ interface CompanioDesktopAPI {
     backup?: unknown;
   }) => Promise<{success: boolean; error?: string}>;
   listMemories?: () => Promise<{ success: boolean; exists?: boolean; items: any[]; error?: string }>;
-  addMemory?: (input: { content: string; category?: string; pinned?: boolean; expiresAt?: number | null }) => Promise<{ success: boolean; item?: any; items?: any[]; error?: string }>;
+  addMemory?: (input: { content: string; category?: string; pinned?: boolean; expiresAt?: number | null; replacesId?: string }) => Promise<{ success: boolean; item?: any; items?: any[]; error?: string }>;
   updateMemory?: (id: string, patch: { content?: string; category?: string; pinned?: boolean; enabled?: boolean; expiresAt?: number | null }) => Promise<{ success: boolean; item?: any; items?: any[]; error?: string }>;
   deleteMemory?: (id: string) => Promise<{ success: boolean; removed?: boolean; items?: any[]; error?: string }>;
   clearMemories?: () => Promise<{ success: boolean; items?: any[]; error?: string }>;
+  touchMemories?: (ids: string[]) => Promise<{ success: boolean }>;
+  onMemoryUpdated?: (callback: (items: any[]) => void) => () => void;
   getDesktopDiagnostics?: () => Promise<{
     success: boolean;
     platform?: string;
@@ -323,6 +326,14 @@ export const desktopBridge = {
     const api = getDesktopAPI();
     if (api?.setIgnoreMouseEvents) {
       return await api.setIgnoreMouseEvents(ignore);
+    }
+    return false;
+  },
+
+  async setOverlaySleeping(sleeping: boolean) {
+    const api = getDesktopAPI();
+    if (api?.setOverlaySleeping) {
+      return await api.setOverlaySleeping(sleeping);
     }
     return false;
   },
@@ -557,9 +568,9 @@ export const desktopBridge = {
     return api?.verifyManagedAiHealth ? api.verifyManagedAiHealth() : { ok: false, verified: false, error: 'Requires desktop app.' };
   },
 
-  async setManagedAiPerformanceMode(mode: 'battery_saver' | 'balanced' | 'performance') {
+  async setManagedAiPerformanceMode(modeOrOptions: 'battery_saver' | 'balanced' | 'performance' | { mode?: 'battery_saver' | 'balanced' | 'performance'; inactivityUnloadMinutes?: number | null }) {
     const api = getDesktopAPI();
-    return api?.setManagedAiPerformanceMode ? api.setManagedAiPerformanceMode(mode) : { success: false };
+    return api?.setManagedAiPerformanceMode ? api.setManagedAiPerformanceMode(modeOrOptions) : { success: false };
   },
 
   async consumeInstallerAiSetup() {
@@ -843,6 +854,17 @@ export const desktopBridge = {
     if (api?.clearMemories) return api.clearMemories();
     try { localStorage.setItem('companio_memory_v1', '[]'); } catch {}
     return { success: true, items: [] };
+  },
+
+  async touchMemories(ids: string[]) {
+    const api = getDesktopAPI();
+    if (api?.touchMemories) return api.touchMemories(ids);
+    return { success: true };
+  },
+
+  onMemoryUpdated(callback: (items: any[]) => void): () => void {
+    const api = getDesktopAPI();
+    return api?.onMemoryUpdated ? api.onMemoryUpdated(callback) : () => {};
   },
 
   async getDesktopDiagnostics(): Promise<{

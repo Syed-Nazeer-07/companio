@@ -9,15 +9,17 @@ interface Props {
   scale?: number;
   audioLevel?: number;
   customAssetUrl?: string;
+  paused?: boolean;
 }
 
-export const CharacterRenderer: React.FC<Props> = ({
+export const CharacterRenderer: React.FC<Props> = React.memo(({
   characterId,
   state,
   reactionId = 'idle',
   scale = 1,
   audioLevel = 0,
-  customAssetUrl
+  customAssetUrl,
+  paused = false
 }) => {
   if (characterId === 'custom' && customAssetUrl) {
     return (
@@ -35,12 +37,12 @@ export const CharacterRenderer: React.FC<Props> = ({
             state === 'waking' ? 'animate-companio-wake' :
             state === 'listening' ? 'animate-companio-listen' :
             state === 'thinking' ? 'animate-companio-think' :
-            state === 'sleeping' ? 'opacity-70' : 'animate-companio-idle'
+            state === 'sleeping' ? 'opacity-70' : ''
           }`}
         />
       </div>
     );
   }
 
-  return <StudioCharacter characterId={characterId} state={state} reactionId={reactionId} scale={scale} audioLevel={audioLevel} />;
-};
+  return <StudioCharacter characterId={characterId} state={state} reactionId={reactionId} scale={scale} audioLevel={audioLevel} paused={paused} />;
+});

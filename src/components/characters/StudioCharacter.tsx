@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CharacterId, CharacterReactionId, CharacterState } from '../../types';
 import { characterCollection } from './characterCollection';
 
@@ -219,19 +219,68 @@ function renderCharacterOptics(
   return <g>{renderOptics()}</g>;
 }
 
-export function StudioCharacter({
+export const StudioCharacter = React.memo(function StudioCharacter({
   characterId,
   state,
   reactionId = 'idle',
   scale = 1,
   audioLevel = 0,
+  paused = false,
 }: {
   characterId: CharacterId;
   state: CharacterState;
   reactionId?: CharacterReactionId;
   scale?: number;
   audioLevel?: number;
+  paused?: boolean;
 }) {
+  const [idleBlinking, setIdleBlinking] = useState(false);
+  const [idleBreathing, setIdleBreathing] = useState(false);
+
+  // Event-driven intermittent blink & gentle micro-breathe so idle overlay never runs 60fps CSS loops.
+  useEffect(() => {
+    if (paused || state !== 'idle' || reactionId !== 'idle') {
+      setIdleBlinking(false);
+      setIdleBreathing(false);
+      return;
+    }
+
+    let blinkOffTimer: ReturnType<typeof setTimeout> | null = null;
+    let blinkNextTimer: ReturnType<typeof setTimeout> | null = null;
+    let breatheOffTimer: ReturnType<typeof setTimeout> | null = null;
+    let breatheNextTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleBlink = (delayMs: number) => {
+      blinkNextTimer = setTimeout(() => {
+        setIdleBlinking(true);
+        blinkOffTimer = setTimeout(() => {
+          setIdleBlinking(false);
+          scheduleBlink(9500 + Math.floor(Math.random() * 3500));
+        }, 250);
+      }, delayMs);
+    };
+
+    const scheduleBreathe = (delayMs: number) => {
+      breatheNextTimer = setTimeout(() => {
+        setIdleBreathing(true);
+        breatheOffTimer = setTimeout(() => {
+          setIdleBreathing(false);
+          scheduleBreathe(28000);
+        }, 1650);
+      }, delayMs);
+    };
+
+    scheduleBlink(4200);
+    scheduleBreathe(14000);
+
+    return () => {
+      if (blinkNextTimer) clearTimeout(blinkNextTimer);
+      if (blinkOffTimer) clearTimeout(blinkOffTimer);
+      if (breatheNextTimer) clearTimeout(breatheNextTimer);
+      if (breatheOffTimer) clearTimeout(breatheOffTimer);
+    };
+  }, [paused, state, reactionId]);
+
   const model = characterCollection.find((c) => c.id === characterId) || characterCollection[0];
   const safeScale = Number.isFinite(scale) ? Math.max(0.4, Math.min(1.5, scale)) : 1;
   const width = Math.round(160 * safeScale);
@@ -255,8 +304,10 @@ export function StudioCharacter({
                     ? 'animate-companio-concerned'
                     : state === 'sleeping'
                       ? ''
-                      : 'animate-companio-idle';
-  const blinkClass = state === 'idle' ? 'companio-blink' : '';
+                      : idleBreathing
+                        ? 'animate-companio-idle'
+                        : '';
+  const blinkClass = state === 'idle' && idleBlinking ? 'companio-blink' : '';
 
   const characterVariant = (() => {
     switch (model.id) {
@@ -278,4 +329,4 @@ export function StudioCharacter({
       </svg>
     </div>
   );
-}
+});
