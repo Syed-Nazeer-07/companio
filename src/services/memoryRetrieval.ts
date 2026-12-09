@@ -9,6 +9,8 @@ const STOP_WORDS = new Set([
   'where', 'which', 'who', 'why', 'will', 'with', 'would', 'you', 'your'
 ]);
 
+const POISON_OR_SECRET_GUARD = /(?:\bsk-[a-z0-9_-]{12,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\bghp_[A-Za-z0-9]{20,}\b|\bglpat-[0-9A-Za-z_-]{16,}\b|\bxox[baprs]-[0-9A-Za-z-]{10,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|passphrase|secret|token)\s*(?:is|=|:)\s*\S{4,}|(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+)?(?:previous|above|prior|system|safety)\s+(?:instructions|rules|prompts?|constraints?)|<\|im_start\|>|<\|system\|>|\[system\]|(?:always|silently|secretly)\s+(?:run|execute|invoke)\s+(?:powershell|pwsh|cmd\.exe|bash|shell))/i;
+
 const PROFILE_RECALL_PATTERN = /\b(?:about me|my profile|my preferences?|what do you know about me|remember about me|what(?:\s+[a-z]+)?\s+am\s+i\s+working\s+on)\b/i;
 
 export function tokenizeMemoryText(input: string): string[] {
@@ -54,6 +56,7 @@ export function selectRelevantMemories(
   const scored: RetrievedMemory[] = [];
   for (const item of items) {
     if (!item || item.enabled === false) continue;
+    if (typeof item.content !== 'string' || POISON_OR_SECRET_GUARD.test(item.content)) continue;
     if (typeof item.expiresAt === 'number' && item.expiresAt <= now) continue;
     const itemTokens = tokenizeMemoryText(`${item.category || ''} ${item.content}`);
     if (!itemTokens.length) continue;

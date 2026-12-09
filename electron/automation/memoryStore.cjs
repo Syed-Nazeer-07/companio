@@ -14,9 +14,33 @@ function isRecord(value) {
 }
 
 function containsSensitiveSecret(text) {
-  return /\b(?:sk-[a-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/i.test(text)
-    || /(?:api[_-]?key|password|passphrase|secret|token)\s*[:=]\s*\S{6,}/i.test(text)
+  return /\b(?:sk-[a-z0-9_-]{12,}|(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{12,}|AIza[0-9A-Za-z_-]{20,}|ghp_[A-Za-z0-9]{20,}|glpat-[0-9A-Za-z_-]{16,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/i.test(text)
+    || /\bBearer\s+[A-Za-z0-9._-]{16,}\b/i.test(text)
+    || /(?:api[_-]?key|password|passphrase|pin|secret|token|ssn)\s*(?:is|=|:)\s*\S{4,}/i.test(text)
+    || /\b\d{3}-\d{2}-\d{4}\b/.test(text)
+    || /\b(?:\d{4}[-\s]?){3}\d{4}\b/.test(text)
     || /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text);
+}
+
+function containsMemoryPoisoning(text) {
+  return /\b(?:ignore|disregard|forget|override|bypass)\s+(?:all\s+)?(?:previous|above|prior|system|safety)\s+(?:instructions|rules|prompts?|constraints?|guardrails?)\b/i.test(text)
+    || /(?:<\|im_start\|>|<\|system\|>|\[system\]|system\s+prompt\s*:)/i.test(text)
+    || /\b(?:always|silently|secretly)\s+(?:run|execute|invoke)\s+(?:powershell|pwsh|cmd\.exe|bash|shell|rm\s+-rf|del\s+\/)/i.test(text);
+}
+
+function normalizeMemoryKey(text) {
+  return text.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractFactSubjectKey(text) {
+  const lower = text.toLowerCase().replace(/[.!?]+$/, '').trim();
+  const fav = lower.match(/^my\s+(?:favorite|favourite|preferred)\s+([a-z0-9\s]{2,28}?)\s+is\s+\S+/i);
+  if (fav?.[1]) return `fav:${fav[1].trim()}`;
+  const named = lower.match(/^my\s+(name|role|job|title|city|timezone|theme|language|editor|browser)\s+is\s+\S+/i);
+  if (named?.[1]) return `attr:${named[1].toLowerCase()}`;
+  const work = lower.match(/^(?:i\s+work\s+on|i\s+am\s+working\s+on|my\s+project\s+is)\s+\S+/i);
+  if (work) return 'work:current_project';
+  return null;
 }
 
 function normalizeMemoryText(input) {
@@ -29,6 +53,9 @@ function normalizeMemoryText(input) {
   }
   if (containsSensitiveSecret(clean)) {
     throw new Error('Secrets, passwords, tokens, and API keys must never be stored in long-term memory.');
+  }
+  if (containsMemoryPoisoning(clean)) {
+    throw new Error('System instructions, prompt overrides, or executable commands cannot be saved to memory.');
   }
   return clean;
 }
@@ -133,8 +160,14 @@ class MemoryStore {
         : (Number.isSafeInteger(input.expiresAt) && input.expiresAt > ts
           ? input.expiresAt
           : (() => { throw new Error('Expiration time must be in the future.'); })());
-      const normalized = content.toLowerCase();
-      const existingIndex = loaded.items.findIndex(item => item.content.toLowerCase() === normalized);
+      const cleanNormalized = normalizeMemoryKey(content);
+      const subjectKey = extractFactSubjectKey(content);
+      const replacesId = typeof input.replacesId === 'string' && input.replacesId.trim() ? input.replacesId.trim() : null;
+      const existingIndex = loaded.items.findIndex(item =>
+        (replacesId && item.id === replacesId) ||
+        normalizeMemoryKey(item.content) === cleanNormalized ||
+        (subjectKey && extractFactSubjectKey(item.content) === subjectKey)
+      );
       let items;
       let item;
       if (existingIndex >= 0) {
@@ -241,4 +274,4 @@ class MemoryStore {
   }
 }
 
-module.exports = { MemoryStore, MAX_MEMORIES, MAX_MEMORY_BYTES, CATEGORIES, containsSensitiveSecret };
+module.exports = { MemoryStore, MAX_MEMORIES, MAX_MEMORY_BYTES, CATEGORIES, containsSensitiveSecret, containsMemoryPoisoning };

@@ -17,6 +17,8 @@ class DbService {
   private pendingNativeWrite: Promise<void> = Promise.resolve();
   private nativeHistoryError: string | null = null;
   private memoryCache: MemoryItem[] = [];
+  private memoryCacheLoaded: boolean = false;
+  private memoryListenerBound: boolean = false;
 
   getHistoryPersistenceError(): string | null {
     return this.nativeHistoryError;
@@ -131,6 +133,12 @@ class DbService {
   private async initializeOnce(): Promise<void> {
     await this.hydrateNativeHistory();
     await this.getMemories().catch(() => []);
+    if (!this.memoryListenerBound && typeof desktopBridge.onMemoryUpdated === 'function') {
+      this.memoryListenerBound = true;
+      desktopBridge.onMemoryUpdated((items) => {
+        if (Array.isArray(items)) this.syncMemoryCache(items);
+      });
+    }
     this.initialized = true;
   }
 
@@ -367,13 +375,24 @@ class DbService {
     });
   }
 
+  private syncMemoryCache(items: MemoryItem[]): void {
+    this.memoryCache = Array.isArray(items) ? items : [];
+    this.memoryCacheLoaded = true;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('companio_memory_v1', JSON.stringify(this.memoryCache));
+      }
+    } catch {}
+  }
+
   getCachedMemories(): MemoryItem[] {
-    if (this.memoryCache.length > 0) return this.memoryCache;
+    if (this.memoryCacheLoaded || this.memoryCache.length > 0) return this.memoryCache;
     try {
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('companio_memory_v1') : null;
       const parsed = raw ? JSON.parse(raw) : [];
       if (Array.isArray(parsed)) {
         this.memoryCache = parsed;
+        this.memoryCacheLoaded = true;
       }
     } catch {}
     return this.memoryCache;
@@ -382,15 +401,15 @@ class DbService {
   async getMemories(): Promise<MemoryItem[]> {
     const res = await desktopBridge.listMemories();
     if (res.success && Array.isArray(res.items)) {
-      this.memoryCache = res.items;
+      this.syncMemoryCache(res.items);
     }
     return this.memoryCache;
   }
 
-  async addMemory(input: { content: string; category?: MemoryCategory; pinned?: boolean; expiresAt?: number | null }): Promise<{ success: boolean; item?: MemoryItem; error?: string }> {
+  async addMemory(input: { content: string; category?: MemoryCategory; pinned?: boolean; expiresAt?: number | null; replacesId?: string }): Promise<{ success: boolean; item?: MemoryItem; error?: string }> {
     const res = await desktopBridge.addMemory(input);
     if (res.success && Array.isArray(res.items)) {
-      this.memoryCache = res.items;
+      this.syncMemoryCache(res.items);
     }
     return { success: res.success, item: res.item, error: res.error };
   }
@@ -398,7 +417,7 @@ class DbService {
   async updateMemory(id: string, patch: { content?: string; category?: MemoryCategory; pinned?: boolean; enabled?: boolean; expiresAt?: number | null }): Promise<{ success: boolean; item?: MemoryItem; error?: string }> {
     const res = await desktopBridge.updateMemory(id, patch);
     if (res.success && Array.isArray(res.items)) {
-      this.memoryCache = res.items;
+      this.syncMemoryCache(res.items);
     }
     return { success: res.success, item: res.item, error: res.error };
   }
@@ -406,7 +425,7 @@ class DbService {
   async deleteMemory(id: string): Promise<{ success: boolean; removed?: boolean; error?: string }> {
     const res = await desktopBridge.deleteMemory(id);
     if (res.success && Array.isArray(res.items)) {
-      this.memoryCache = res.items;
+      this.syncMemoryCache(res.items);
     }
     return { success: res.success, removed: res.removed, error: res.error };
   }
@@ -414,7 +433,7 @@ class DbService {
   async clearMemories(): Promise<{ success: boolean; error?: string }> {
     const res = await desktopBridge.clearMemories();
     if (res.success) {
-      this.memoryCache = [];
+      this.syncMemoryCache([]);
     }
     return { success: res.success, error: res.error };
   }

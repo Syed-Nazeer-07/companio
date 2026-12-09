@@ -22,11 +22,20 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
   const [memoryExpiryDays, setMemoryExpiryDays] = useState<'never' | '7' | '30'>('never');
   const [memoryPinned, setMemoryPinned] = useState(false);
   const [memoryStatus, setMemoryStatus] = useState('');
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  const [editMemoryDraft, setEditMemoryDraft] = useState('');
+  const [editMemoryCategory, setEditMemoryCategory] = useState<MemoryCategory>('fact');
   const nativeStorageWarning = dbService.getHistoryPersistenceError();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadData();
+    const unbindMemory = desktopBridge.onMemoryUpdated((items) => {
+      if (Array.isArray(items)) setMemories(items);
+    });
+    return () => {
+      unbindMemory();
+    };
   }, []);
 
   const loadData = () => {
@@ -69,12 +78,33 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
 
   const handleDeleteMemory = async (id: string) => {
     setMemoryStatus('');
+    if (editingMemoryId === id) {
+      setEditingMemoryId(null);
+      setEditMemoryDraft('');
+    }
     const res = await dbService.deleteMemory(id);
     if (!res.success) {
       setMemoryStatus(res.error || 'Could not delete memory.');
       return;
     }
     setMemories(await dbService.getMemories());
+    setMemoryStatus('Memory permanently removed.');
+  };
+
+  const handleSaveMemoryEdit = async (id: string) => {
+    setMemoryStatus('');
+    const res = await dbService.updateMemory(id, {
+      content: editMemoryDraft,
+      category: editMemoryCategory
+    });
+    if (!res.success) {
+      setMemoryStatus(res.error || 'Could not update memory.');
+      return;
+    }
+    setEditingMemoryId(null);
+    setEditMemoryDraft('');
+    setMemories(await dbService.getMemories());
+    setMemoryStatus('Memory updated.');
   };
 
   const handleClearMemories = async () => {
@@ -448,35 +478,95 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-slate-900 break-words">{item.content}</p>
+                      {editingMemoryId === item.id ? (
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={editMemoryDraft}
+                            onChange={(e) => setEditMemoryDraft(e.target.value)}
+                            aria-label="Edit saved memory"
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+                          />
+                          <select
+                            value={editMemoryCategory}
+                            onChange={(e) => setEditMemoryCategory(e.target.value as MemoryCategory)}
+                            aria-label="Edit memory category"
+                            className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800"
+                          >
+                            <option value="fact">Fact</option>
+                            <option value="preference">Preference</option>
+                            <option value="project">Project</option>
+                            <option value="workflow">Workflow</option>
+                          </select>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-slate-900 break-words">{item.content}</p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleMemoryFlag(item, { pinned: !item.pinned })}
-                        title={item.pinned ? 'Unpin memory' : 'Pin memory'}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
-                      >
-                        <Pin className="w-3 h-3" />
-                        <span>{item.pinned ? 'Unpin' : 'Pin'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleMemoryFlag(item, { enabled: !item.enabled })}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
-                      >
-                        {item.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                        <span>{item.enabled ? 'Pause' : 'Resume'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteMemory(item.id)}
-                        aria-label="Delete memory"
-                        className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold inline-flex items-center gap-1"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Delete</span>
-                      </button>
+                      {editingMemoryId === item.id ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!editMemoryDraft.trim()}
+                            onClick={() => void handleSaveMemoryEdit(item.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-semibold disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMemoryId(null);
+                              setEditMemoryDraft('');
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMemoryId(item.id);
+                              setEditMemoryDraft(item.content);
+                              setEditMemoryCategory(item.category);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleMemoryFlag(item, { pinned: !item.pinned })}
+                            title={item.pinned ? 'Unpin memory' : 'Pin memory'}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            <Pin className="w-3 h-3" />
+                            <span>{item.pinned ? 'Unpin' : 'Pin'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleMemoryFlag(item, { enabled: !item.enabled })}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            {item.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                            <span>{item.enabled ? 'Pause' : 'Resume'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteMemory(item.id)}
+                            aria-label="Delete memory"
+                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
