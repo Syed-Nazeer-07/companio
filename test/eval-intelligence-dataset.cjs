@@ -365,4 +365,17 @@ test('Phase 11 intelligence expansion: recap follow-ups, safe replay, relative a
   const autoFallback = await brokenEngine.planTask('Hey, how are you?', { ...aiConfig, provider: 'auto' });
   assert.equal(autoFallback.intent, 'conversation');
   assert.ok(autoFallback.finalMessage.length > 10);
+
+  // 9. Multilingual Hinglish & Tanglish commands/conversation + prompt hint forwarding
+  capturedChatOpts = null;
+  const tanglishConv = await engine.planTask('Vanakkam epdi irukinga', aiConfig);
+  assert.equal(tanglishConv.intent, 'conversation');
+  assert.match(capturedChatOpts?.systemPrompt, /Tanglish/i);
+
+  const tamilCmd = await engine.planTask('YouTube open pannu', aiConfig);
+  assert.equal(tamilCmd.steps[0]?.tool, 'browser.youtube.open');
+
+  const hindiVolCmd = await engine.planTask('Awaaz kam karo', aiConfig);
+  assert.equal(hindiVolCmd.steps[0]?.tool, 'win.volume.change');
+  assert.equal(hindiVolCmd.steps[0]?.params?.delta, -15);
 });

@@ -85,7 +85,39 @@ export function detectClarificationRequest(rawQuery: string): string | null {
   return null;
 }
 
-const ACTION_CUE_REGEX = /\b(?:open|launch|start|close|mute|unmute|silence|volume|speakers?|sound|audio|awaaz|brightness|dim|brighter|darker|screen|display|battery|specs?|hardware|ram|cpu|ip|clipboard|screenshot|timer|remind|alarm|pomodoro|note|notes|memory|memories|remember|forget|youtube|google|github|wikipedia|amazon|maps|spotify|notepad|calculator|calc|chrome|edge|vscode|vs\s*code|paint|settings|downloads|documents|desktop|pictures|music|videos|khol|kholo|chalu|lagao|chalao|badha|kam|sleep|wake|play|pause|skip|next|previous|search|find|look\s+up|visit|go\s+to|make\s+(?:it|that)|change\s+(?:it|that)|update\s+(?:it|that))\b|https?:\/\//i;
+const ACTION_CUE_REGEX = /\b(?:open|launch|start|close|mute|unmute|silence|volume|speakers?|sound|audio|awaaz|oli|brightness|dim|brighter|darker|screen|display|velicham|roshni|battery|specs?|hardware|ram|cpu|ip|clipboard|screenshot|timer|remind|alarm|pomodoro|note|notes|memory|memories|remember|forget|youtube|google|github|wikipedia|amazon|maps|spotify|notepad|calculator|calc|chrome|edge|vscode|vs\s*code|paint|settings|downloads|documents|desktop|pictures|music|videos|khol|kholo|chalu|lagao|chalao|badha|kam|pannu|pannunga|podu|podunga|thira|kora|athigam|sleep|wake|play|pause|skip|next|previous|search|find|look\s+up|visit|go\s+to|make\s+(?:it|that)|change\s+(?:it|that)|update\s+(?:it|that))\b|https?:\/\//i;
+
+export type DetectedUserLanguage = 'en' | 'hi' | 'ta' | 'hinglish' | 'tanglish';
+
+export function detectUserLanguage(rawQuery: string): DetectedUserLanguage {
+  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return 'en';
+  if (/[\u0900-\u097F]/.test(rawQuery)) return 'hi';
+  if (/[\u0B80-\u0BFF]/.test(rawQuery)) return 'ta';
+  if (/\b(?:vanakkam|vanakam|epdi|eppadi|iruka|irukinga|irukkeenga|nalla|iruken|nandri|romba|pannu|pannunga|podu|podunga|thira|kora|athigam|velicham|oli|konjam|machan|machi)\b/i.test(rawQuery)) {
+    return 'tanglish';
+  }
+  if (/\b(?:kya|kaise|kaisa|kaisi|hai|hoon|hu|achha|accha|acha|arre|yaar|bhai|theek|thik|shukriya|dhanyavaad|namaste|kholo|khol|chalu|kar\s*de|karo|awaaz|roshni|kitni|batao|dikhao|lagao|ek\s+timer|aadha|kam|badha)\b/i.test(rawQuery)) {
+    return 'hinglish';
+  }
+  return 'en';
+}
+
+export function buildMultilingualPromptHint(rawQuery: string): string {
+  const lang = detectUserLanguage(rawQuery);
+  if (lang === 'hi') {
+    return 'The user is writing in Hindi (Devanagari). Reply warmly in natural concise Hindi (1-2 sentences).';
+  }
+  if (lang === 'hinglish') {
+    return 'The user is writing in Hinglish. Reply naturally in friendly Romanized Hinglish or light Indian English matching their style in 1-2 short sentences.';
+  }
+  if (lang === 'ta') {
+    return 'The user is writing in Tamil script. Reply warmly in natural concise Tamil (1-2 sentences).';
+  }
+  if (lang === 'tanglish') {
+    return 'The user is writing in Tanglish (Tamil-English code-switching). Reply naturally in friendly Tanglish or clear Indian English matching their style in 1-2 short sentences.';
+  }
+  return '';
+}
 
 export function hasExplicitDesktopActionCue(rawQuery: string): boolean {
   if (typeof rawQuery !== 'string' || !rawQuery.trim()) return false;
@@ -109,7 +141,7 @@ function extractDurationMinutes(text: string): number | null {
     const mins = parseInt(hourMatch[1], 10) * 60;
     return mins >= 1 && mins <= 480 ? mins : null;
   }
-  const minMatch = lower.match(/\b(\d{1,3})\s*(?:minutes?|mins?|min)\b/);
+  const minMatch = lower.match(/\b(\d{1,3})\s*(?:minutes?|mins?|min|nimisham|nimish|nimidam)\b/);
   if (minMatch) {
     const mins = parseInt(minMatch[1], 10);
     return mins >= 1 && mins <= 480 ? mins : null;
@@ -170,8 +202,8 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     }
   }
 
-  // Reminders & timers
-  if (/\b(?:remind\s+me|timer|reminder|alarm|pomodoro|ek\s+timer)\b/.test(q)) {
+  // Reminders & timers (English + Hinglish + Tanglish)
+  if (/\b(?:remind\s+me|timer|reminder|alarm|pomodoro|ek\s+timer|oru\s+timer)\b/.test(q)) {
     const mins = extractDurationMinutes(clean);
     if (mins !== null) {
       const label = extractTimerLabel(clean);
@@ -185,9 +217,9 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     }
   }
 
-  // Paraphrased / Hinglish volume
-  if (/\b(?:volume|speakers?|sound|audio|awaaz|music)\b/.test(q) && !/\b(?:spotify|youtube|play|pause|song|track)\b/.test(q)) {
-    if (/\b(?:halfway|half\s+way|half|aadha|middle)\b/.test(q)) {
+  // Paraphrased / Hinglish / Tanglish volume
+  if (/\b(?:volume|speakers?|sound|audio|awaaz|oli|music)\b/.test(q) && !/\b(?:spotify|youtube|play|pause|song|track)\b/.test(q)) {
+    if (/\b(?:halfway|half\s+way|half|aadha|paathi|middle)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.set', description: 'Set system volume to 50%', params: { level: 50 }, status: 'pending' };
     }
     if (/\b(?:full|max|maximum|hundred|100\b)\b/.test(q)) {
@@ -199,10 +231,10 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     if (/\b(?:unmute|restore|wapas|back)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.mute', description: 'Unmute Windows master audio', params: { mute: false }, status: 'pending' };
     }
-    if (/\b(?:crank|bump|too\s+quiet|barely\s+hear|louder|badha|tez|upar|zyada)\b/.test(q)) {
+    if (/\b(?:crank|bump|too\s+quiet|barely\s+hear|louder|badha|tez|upar|zyada|athigam|yethu)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.change', description: 'Increase Windows master volume by 15%', params: { delta: 15 }, status: 'pending' };
     }
-    if (/\b(?:too\s+loud|quieter|softer|lower|kam|halka|dheere|neeche|reduce|drop)\b/.test(q)) {
+    if (/\b(?:too\s+loud|quieter|softer|lower|kam|halka|dheere|neeche|reduce|drop|kora|korai)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.change', description: 'Decrease Windows master volume by 15%', params: { delta: -15 }, status: 'pending' };
     }
   }
@@ -210,8 +242,8 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     return { id: 'step_1', tool: 'win.volume.mute', description: 'Mute Windows master audio', params: { mute: true }, status: 'pending' };
   }
 
-  // Paraphrased / Hinglish brightness
-  if (/\b(?:screen|display|monitor|brightness|roshni)\b/.test(q)) {
+  // Paraphrased / Hinglish / Tanglish brightness
+  if (/\b(?:screen|display|monitor|brightness|roshni|velicham)\b/.test(q)) {
     const numMatch = q.match(/\b(?:brightness|display)\s+(?:at\s+)?(\d{1,3})\s*%?$/);
     if (numMatch) {
       const level = parseInt(numMatch[1], 10);
@@ -219,15 +251,15 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
         return { id: 'step_1', tool: 'win.brightness.set', description: `Set display brightness to ${level}%`, params: { level }, status: 'pending' };
       }
     }
-    if (/\b(?:too\s+bright|hurting\s+my\s+eyes|glare|dim|darker|kam|reduce|lower|drop)\b/.test(q)) {
+    if (/\b(?:too\s+bright|hurting\s+my\s+eyes|glare|dim|darker|kam|reduce|lower|drop|kora|korai)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.brightness.change', description: 'Decrease display brightness by 15%', params: { delta: -15 }, status: 'pending' };
     }
-    if (/\b(?:too\s+dark|can'?t\s+see|hard\s+to\s+see|brighter|badha|increase|up)\b/.test(q)) {
+    if (/\b(?:too\s+dark|can'?t\s+see|hard\s+to\s+see|brighter|badha|increase|up|athigam|yethu)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.brightness.change', description: 'Increase display brightness by 15%', params: { delta: 15 }, status: 'pending' };
     }
   }
 
-  // Hinglish / natural single-app & system checks
+  // Hinglish / Tanglish / natural single-app & system checks
   const appAliases: Array<[RegExp, string, string]> = [
     [/\b(?:calculator|calc)\b/, 'win.calculator.launch', 'Launch Windows Calculator'],
     [/\b(?:notepad)\b/, 'win.notepad.launch', 'Launch Notepad'],
@@ -239,11 +271,14 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     [/\b(?:camera|webcam)\b/, 'win.camera.launch', 'Launch Windows Camera'],
     [/\b(?:settings)\b/, 'win.settings.open', 'Open Windows Settings']
   ];
-  if (/\b(?:khol|kholo|chalu|kar\s*de|open|launch|start)\b/.test(q)) {
+  if (/\b(?:khol|kholo|chalu|kar\s*de|pannu|pannunga|thira|open|launch|start)\b/.test(q)) {
     for (const [re, tool, description] of appAliases) {
       if (re.test(q)) {
         return { id: 'step_1', tool, description, params: tool === 'win.vscode.launch' ? { path: '' } : {}, status: 'pending' };
       }
+    }
+    if (/\byoutube\b/.test(q)) {
+      return { id: 'step_1', tool: 'browser.youtube.open', description: 'Open YouTube in default browser', params: {}, status: 'pending' };
     }
   }
   if (/\bbattery\b/.test(q) && /\b(?:check|kitni|status|level|batao|show|how\s+much)\b/.test(q)) {
@@ -612,8 +647,22 @@ export function generateBuiltInCharacterReply(
     };
   }
 
-  if (/\b(?:how are you|how r u|how's it going|kya haal|kaise ho|how are things|sup|what's up|whats up)\b/.test(q)) {
+  if (/\b(?:how are you|how r u|how's it going|kya haal|kaise ho|epdi iruka|epdi irukinga|eppadi irukinga|nalla irukingala|how are things|sup|what's up|whats up)\b/.test(q) || /कैसे हो|வணக்கம்|எப்படி இருக்க/.test(query)) {
+    const lang = detectUserLanguage(query);
+    if (lang === 'ta' || lang === 'tanglish') {
+      return { requestType: 'conversation', reactionId: 'happy', reply: `Vanakkam! Nalla irukken — ${greetLine}` };
+    }
+    if (lang === 'hi' || lang === 'hinglish') {
+      return { requestType: 'conversation', reactionId: 'happy', reply: `Sab badhiya hai! ${greetLine}` };
+    }
     return { requestType: 'conversation', reactionId: 'happy', reply: greetLine };
+  }
+  if (/\b(?:vanakkam|vanakam|namaste|namaskar)\b/.test(q) || /नमस्ते|வணக்கம்/.test(query)) {
+    const lang = detectUserLanguage(query);
+    if (lang === 'ta' || lang === 'tanglish') {
+      return { requestType: 'conversation', reactionId: 'happy', reply: `Vanakkam! ${greetLine}` };
+    }
+    return { requestType: 'conversation', reactionId: 'happy', reply: `Namaste! ${greetLine}` };
   }
   if (/\b(?:tired|exhausted|sleepy|burnt out|can'?t focus|cannot focus|stressed|overwhelmed|sad|down|bored|lazy)\b/.test(q)) {
     return { requestType: 'conversation', reactionId: 'concerned', reply: empathyLine };
@@ -659,7 +708,22 @@ export function generateBuiltInCharacterReply(
       ], query, seed)
     };
   }
-  if (/\b(?:thank you|thanks|thx|shukriya|dhanyavaad|awesome|great job|nice)\b/.test(q)) {
+  if (/\b(?:thank you|thanks|thx|shukriya|dhanyavaad|nandri|awesome|great job|nice)\b/.test(q)) {
+    const lang = detectUserLanguage(query);
+    if (lang === 'ta' || lang === 'tanglish') {
+      return {
+        requestType: 'conversation',
+        reactionId: 'proud',
+        reply: 'Magizhchi! Anytime — ping me whenever you want a hand next.'
+      };
+    }
+    if (lang === 'hi' || lang === 'hinglish') {
+      return {
+        requestType: 'conversation',
+        reactionId: 'proud',
+        reply: 'Bilkul, anytime! Batana jab bhi koi aur kaam ya sawaal ho.'
+      };
+    }
     return {
       requestType: 'conversation',
       reactionId: 'proud',
@@ -669,7 +733,7 @@ export function generateBuiltInCharacterReply(
       ], query, seed)
     };
   }
-  if (/^(?:hi+|hello+|hey+|yo+|namaste|hola|helo+)[!.\s]*$/i.test(q) || /\b(?:hello|hey there|hi there|namaste)\b/.test(q)) {
+  if (/^(?:hi+|hello+|hey+|yo+|hola|helo+)[!.\s]*$/i.test(q) || /\b(?:hello|hey there|hi there)\b/.test(q)) {
     return { requestType: 'conversation', reactionId: 'happy', reply: `Hello! ${greetLine}` };
   }
   if (/^(?:give me |tell me |share )?(?:a )?(?:motivational|inspirational) quote[.!?]?$/i.test(q)) {

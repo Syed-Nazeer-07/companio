@@ -6,12 +6,39 @@ export interface CharacterVoiceProfile {
   rate: number;
   pitch: number;
   voiceNameKeywords: string[];
+  preferredLangPrefix?: string;
+}
+
+export interface SpeakOptions {
+  voiceName?: string;
+  rate?: number;
+  pitch?: number;
+  volume?: number;
+  characterId?: string;
+  replyLanguage?: string;
+  muted?: boolean;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onAudioLevel?: (level: number) => void;
+}
+
+export interface StartListeningOptions {
+  pauseToleranceMs?: number;
+  deviceId?: string;
+}
+
+export function mapLocaleToWhisperLanguage(locale?: string): 'auto' | 'en' | 'hi' | 'ta' {
+  const lower = String(locale || '').toLowerCase();
+  if (lower === 'auto') return 'auto';
+  if (lower === 'hi' || lower.startsWith('hi-')) return 'hi';
+  if (lower === 'ta' || lower.startsWith('ta-')) return 'ta';
+  return 'en';
 }
 
 export function isLikelyTtsEcho(transcript: string, lastSpokenText: string, elapsedMs: number): boolean {
   if (typeof transcript !== 'string' || typeof lastSpokenText !== 'string') return false;
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > 2500) return false;
-  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > 3000) return false;
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f\u0b80-\u0bff\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const a = normalize(transcript);
   const b = normalize(lastSpokenText);
   if (a.length === 0 || b.length === 0) return false;
@@ -32,13 +59,13 @@ export function getCharacterVoiceProfile(characterId: string): CharacterVoicePro
     case 'pixel':
       return { rate: 1.13, pitch: 1.14, voiceNameKeywords: ['Zira', 'Aria', 'Samantha'] };
     case 'mochi':
-      return { rate: 0.96, pitch: 1.09, voiceNameKeywords: ['Heera', 'Jenny', 'Sonia', 'Zira'] };
+      return { rate: 0.96, pitch: 1.09, voiceNameKeywords: ['Heera', 'Jenny', 'Sonia', 'Zira'], preferredLangPrefix: 'en-in' };
     case 'cloudie':
       return { rate: 0.92, pitch: 0.98, voiceNameKeywords: ['David', 'Sonia', 'Hazel', 'Jenny'] };
     case 'kiko':
       return { rate: 1.08, pitch: 1.1, voiceNameKeywords: ['Zira', 'Aria', 'Heera', 'Jenny'] };
     case 'boba':
-      return { rate: 0.93, pitch: 0.88, voiceNameKeywords: ['Ravi', 'George', 'David', 'Guy'] };
+      return { rate: 0.93, pitch: 0.88, voiceNameKeywords: ['Ravi', 'George', 'David', 'Guy'], preferredLangPrefix: 'en-in' };
     default:
       return { rate: 1.04, pitch: 1.05, voiceNameKeywords: ['Mark', 'Zira', 'David', 'Jenny'] };
   }
@@ -56,6 +83,8 @@ export class SpeechService {
   private activeSpeechFinish: (() => void) | null = null;
   private whisperCapture: LocalWhisperRecorder | null = null;
   private isSpeakingNow = false;
+  private speechGeneration = 0;
+  private speechQueue: { text: string; options: SpeakOptions }[] = [];
   private lastSpokenText = '';
   private lastSpokenEndedAt = 0;
 
@@ -78,13 +107,14 @@ export class SpeechService {
   // continuous offline wake-word detector.
   async startListening(
     onInterim: (text: string) => void,
-    onFinal: (text: string, details?: { language?: string; confidence?: number; alternatives?: string[] }) => void,
+    onFinal: (text: string, details?: { language?: string; confidence?: number; alternatives?: string[]; warning?: string }) => void,
     onError: (err: string) => void,
     onAudioLevel?: (level: number) => void,
     onStop?: () => void,
-    recognitionLanguage: 'en-IN' | 'en-US' | 'en-GB' | 'en-AU' = 'en-IN',
+    recognitionLanguage: 'auto' | 'en-IN' | 'en-US' | 'en-GB' | 'en-AU' | 'hi-IN' | 'ta-IN' = 'en-IN',
     playActivationChime = true,
-    engine: 'auto' | 'windows' | 'whisper' = 'windows'
+    engine: 'auto' | 'windows' | 'whisper' = 'windows',
+    listenOptions: StartListeningOptions = {}
   ): Promise<void> {
     const interruptedSpeech = this.isSpeakingNow;
     if (interruptedSpeech) {
@@ -97,7 +127,7 @@ export class SpeechService {
     const complete = (
       kind: 'result' | 'silence' | 'error',
       detail?: string,
-      metadata?: { language?: string; confidence?: number; alternatives?: string[] }
+      metadata?: { language?: string; confidence?: number; alternatives?: string[]; warning?: string }
     ) => {
       if (!active()) return;
       // The recognizer already completed. Do not send a late IPC cancel that
@@ -147,14 +177,20 @@ export class SpeechService {
         const capture = new LocalWhisperRecorder();
         captureForCleanup = capture;
         this.whisperCapture = capture;
-        const wav = await capture.capture(onAudioLevel);
+        const wav = await capture.capture(onAudioLevel, {
+          pauseToleranceMs: listenOptions.pauseToleranceMs,
+          deviceId: listenOptions.deviceId
+        });
         if (!active()) return;
         if (this.whisperCapture === capture) this.whisperCapture = null;
         onInterim('Transcribing locally with Whisper…');
-        const result = await desktopBridge.transcribeWithWhisper(wav);
+        const whisperLang = mapLocaleToWhisperLanguage(recognitionLanguage);
+        const result = whisperLang === 'en'
+          ? await desktopBridge.transcribeWithWhisper(wav)
+          : await desktopBridge.transcribeWithWhisper(wav, whisperLang);
         if (!active()) return;
         if (result.success && result.text?.trim()) {
-          complete('result', result.text, { language: result.language });
+          complete('result', result.text, { language: result.language, warning: result.warning });
         } else if (result.silence || result.cancelled) {
           complete('silence');
         } else {
@@ -170,7 +206,10 @@ export class SpeechService {
 
     if (isNativeDesktop()) {
       try {
-        const res = await desktopBridge.startNativeSpeech(9, recognitionLanguage);
+        const nativeLang = (recognitionLanguage === 'auto' || recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN')
+          ? 'en-IN'
+          : recognitionLanguage;
+        const res = await desktopBridge.startNativeSpeech(9, nativeLang);
         if (!active()) return; // Discard transcripts from cancelled sessions.
         if (res.success && res.text?.trim()) {
           complete('result', res.text, { language: res.language, confidence: res.confidence, alternatives: res.alternatives });
@@ -187,7 +226,7 @@ export class SpeechService {
       complete('error', 'Voice recognition is unavailable in this browser. You can type your command.');
       return;
     }
-    this.recognition.lang = recognitionLanguage;
+    this.recognition.lang = recognitionLanguage === 'auto' ? 'en-IN' : recognitionLanguage;
 
     // An audio meter is optional. Never allow a late mic permission response
     // to keep recording after the user has stopped the speech session.
@@ -279,59 +318,55 @@ export class SpeechService {
     }
   }
 
-  // Text-To-Speech with Character Profiles
-  speak(
-    text: string,
-    options: {
-      voiceName?: string;
-      rate?: number;
-      pitch?: number;
-      volume?: number;
-      characterId?: string;
-      muted?: boolean;
-      onStart?: () => void;
-      onEnd?: () => void;
-      onAudioLevel?: (level: number) => void;
-    } = {}
-  ) {
-    this.stopSpeaking();
+  private resolveVoice(
+    voices: SpeechSynthesisVoice[],
+    options: SpeakOptions
+  ): SpeechSynthesisVoice | undefined {
+    if (options.voiceName) {
+      const selected = voices.find(v => v.name === options.voiceName);
+      if (selected) return selected;
+    }
+    const replyPrefix = String(options.replyLanguage || '').toLowerCase();
+    if (replyPrefix && !replyPrefix.startsWith('en')) {
+      const exactLocale = voices.find(v => v.lang.toLowerCase().startsWith(replyPrefix.split('-')[0]));
+      if (exactLocale) return exactLocale;
+    }
+    const profile = options.characterId ? getCharacterVoiceProfile(options.characterId) : null;
+    if (profile) {
+      const english = voices.filter(v => v.lang.toLowerCase().startsWith('en'));
+      const pool = english.length > 0 ? english : voices;
+      return profile.voiceNameKeywords
+        .map(keyword => pool.find(v => v.name.toLowerCase().includes(keyword.toLowerCase())))
+        .find((v): v is SpeechSynthesisVoice => Boolean(v)) || pool[0];
+    }
+    return voices.find(v =>
+      v.lang.startsWith('en') &&
+      (v.name.includes('Jenny') || v.name.includes('Aria') || v.name.includes('Zira') || v.name.includes('Samantha'))
+    ) || voices.find(v => v.lang.startsWith('en'));
+  }
+
+  private playUtteranceNow(text: string, options: SpeakOptions, appendEchoMemory: boolean, onDrain?: () => void) {
     if (options.muted || !('speechSynthesis' in window) || !text.trim()) {
       options.onAudioLevel?.(0);
-      options.onEnd?.();
+      if (onDrain) onDrain();
+      else options.onEnd?.();
       return;
     }
 
+    const gen = this.speechGeneration;
     const profile = options.characterId ? getCharacterVoiceProfile(options.characterId) : null;
     // User sliders are relative modifiers. The voice profiles remain effective
     // even when preferences have their ordinary default values.
     const finalRate = Math.min(10, Math.max(0.1, (profile?.rate ?? 1) * (options.rate ?? 1)));
     const finalPitch = Math.min(2, Math.max(0, (profile?.pitch ?? 1) * (options.pitch ?? 1)));
 
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = finalRate;
     utterance.pitch = finalPitch;
     utterance.volume = options.volume ?? 1.0;
 
-    const voices = window.speechSynthesis.getVoices();
-    if (options.voiceName) {
-      const selectedVoice = voices.find(v => v.name === options.voiceName);
-      if (selectedVoice) utterance.voice = selectedVoice;
-    } else if (profile) {
-      // Preference order is character-specific; Windows returns voice lists in
-      // installation order, which previously made several characters sound alike.
-      const english = voices.filter(v => v.lang.toLowerCase().startsWith('en'));
-      const preferred = profile.voiceNameKeywords
-        .map(keyword => english.find(v => v.name.toLowerCase().includes(keyword.toLowerCase())))
-        .find((v): v is SpeechSynthesisVoice => Boolean(v)) || english[0];
-      if (preferred) utterance.voice = preferred;
-    } else {
-      const preferred = voices.find(v =>
-        v.lang.startsWith('en') &&
-        (v.name.includes('Jenny') || v.name.includes('Aria') || v.name.includes('Zira') || v.name.includes('Samantha'))
-      ) || voices.find(v => v.lang.startsWith('en'));
-      if (preferred) utterance.voice = preferred;
-    }
+    const preferredVoice = this.resolveVoice(window.speechSynthesis.getVoices(), options);
+    if (preferredVoice) utterance.voice = preferredVoice;
 
     let finished = false;
     const finish = () => {
@@ -343,15 +378,22 @@ export class SpeechService {
       clearInterval(this.mouthAnimInterval);
       this.mouthAnimInterval = null;
       options.onAudioLevel?.(0);
-      options.onEnd?.();
+      if (onDrain && gen === this.speechGeneration) {
+        onDrain();
+      } else {
+        options.onEnd?.();
+      }
     };
     this.isSpeakingNow = true;
-    this.lastSpokenText = text;
+    this.lastSpokenText = appendEchoMemory && this.lastSpokenText
+      ? (this.lastSpokenText + ' ' + text).slice(-600)
+      : text;
     this.activeSpeechFinish = finish;
 
     utterance.onstart = () => {
+      if (gen !== this.speechGeneration) return;
       this.isSpeakingNow = true;
-      if (options.onStart) options.onStart();
+      options.onStart?.();
       // Simulate audio waveform levels for mouth animation
       if (options.onAudioLevel) {
         clearInterval(this.mouthAnimInterval);
@@ -372,7 +414,52 @@ export class SpeechService {
     }
   }
 
+  // Text-To-Speech with Character Profiles (cancels active queue for single full reply)
+  speak(text: string, options: SpeakOptions = {}) {
+    this.stopSpeaking();
+    if (options.muted || !('speechSynthesis' in window) || !text.trim()) {
+      options.onAudioLevel?.(0);
+      options.onEnd?.();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    this.playUtteranceNow(text, options, false);
+  }
+
+  // Sentence-buffered sequential playback for streamed AI replies.
+  enqueueSpeak(text: string, options: SpeakOptions = {}) {
+    const clean = String(text || '').trim();
+    if (options.muted || !('speechSynthesis' in window) || !clean) {
+      if (!this.isSpeakingNow && this.speechQueue.length === 0) {
+        options.onAudioLevel?.(0);
+        options.onEnd?.();
+      }
+      return;
+    }
+    if (!this.isSpeakingNow && this.speechQueue.length === 0) {
+      const gen = this.speechGeneration;
+      const drainNext = () => {
+        if (gen !== this.speechGeneration) return;
+        const next = this.speechQueue.shift();
+        if (next) {
+          this.playUtteranceNow(next.text, next.options, true, drainNext);
+        } else {
+          options.onEnd?.();
+        }
+      };
+      this.playUtteranceNow(clean, options, true, drainNext);
+    } else {
+      this.speechQueue.push({ text: clean, options });
+    }
+  }
+
+  isSpeaking(): boolean {
+    return this.isSpeakingNow || this.speechQueue.length > 0;
+  }
+
   stopSpeaking() {
+    this.speechGeneration++;
+    this.speechQueue = [];
     if (this.activeSpeechFinish) this.activeSpeechFinish();
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();

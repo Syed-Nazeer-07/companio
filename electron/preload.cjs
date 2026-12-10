@@ -59,11 +59,17 @@ const desktopAPI = {
   cancelNativeSpeech: () => ipcRenderer.invoke('cancel-native-speech'),
   getWhisperStatus: () => ipcRenderer.invoke('whisper-status'),
   chooseWhisperFile: (kind) => ipcRenderer.invoke('whisper-choose-file', kind),
-  transcribeWithWhisper: (wav) => ipcRenderer.invoke('whisper-transcribe', wav),
+  transcribeWithWhisper: (wav, language = 'en') => ipcRenderer.invoke('whisper-transcribe', wav, language),
   cancelWhisper: () => ipcRenderer.invoke('whisper-cancel'),
-  downloadWhisperModel: (options) => options && options.forceReinstall === true
-    ? ipcRenderer.invoke('whisper-download-model', { forceReinstall: true })
-    : ipcRenderer.invoke('whisper-download-model'),
+  downloadWhisperModel: (options) => {
+    const safe = {};
+    if (options && options.forceReinstall === true) safe.forceReinstall = true;
+    if (options && ['base.en-q5_1', 'base-q5_1', 'small-q5_1'].includes(options.modelId)) safe.modelId = options.modelId;
+    return Object.keys(safe).length > 0
+      ? ipcRenderer.invoke('whisper-download-model', safe)
+      : ipcRenderer.invoke('whisper-download-model');
+  },
+  selectWhisperModel: (modelId) => ipcRenderer.invoke('whisper-select-model', modelId),
   cancelWhisperModelDownload: () => ipcRenderer.invoke('whisper-cancel-download'),
   installWhisperBinary: (options) => options && options.forceReinstall === true
     ? ipcRenderer.invoke('whisper-install-binary', { forceReinstall: true })

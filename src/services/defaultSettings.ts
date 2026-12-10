@@ -29,6 +29,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voice: {
     wakePhraseEnabled: false,
     autoSendSafeSpeech: true,
+    continuousConversation: false,
+    naturalPauseToleranceMs: 2200,
+    microphoneDeviceId: 'default',
     wakePhrase: 'Hey Companio',
     pushToTalkKey: 'Space',
     sttEngine: 'browser',

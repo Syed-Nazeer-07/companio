@@ -1199,6 +1199,7 @@ secureHandle('cancel-native-speech', () => {
 // accepted from an untrusted renderer transcription request.
 secureHandle('whisper-status', () => ({
   ...whisperSpeech.status(),
+  models: whisperModelInstaller.catalog(),
   download: whisperModelInstaller.status(),
   binaryDownload: whisperBinaryInstaller.status()
 }));
@@ -1218,13 +1219,26 @@ secureHandle('whisper-install-binary', async (event, options) => {
 secureHandle('whisper-cancel-binary-install', () => whisperBinaryInstaller.cancel());
 secureHandle('whisper-download-model', async (event, options) => {
   const forceReinstall = Boolean(options && typeof options === 'object' && options.forceReinstall === true);
+  const modelId = options && typeof options === 'object' && ['base.en-q5_1', 'base-q5_1', 'small-q5_1'].includes(options.modelId)
+    ? options.modelId
+    : undefined;
   const result = await whisperModelInstaller.install(progress => {
     if (!event.sender.isDestroyed()) event.sender.send('whisper-model-progress', progress);
-  }, { forceReinstall });
+  }, { forceReinstall, ...(modelId ? { modelId } : {}) });
   if (!result.success) return result;
   const configured = whisperSpeech.choose('model', result.filePath);
   if (!configured.success) return {success:false,error:configured.error || 'Could not activate downloaded Whisper model.'};
-  return {success:true,reused:result.reused,...whisperSpeech.status()};
+  return {success:true,reused:result.reused,models:whisperModelInstaller.catalog(),...whisperSpeech.status()};
+});
+secureHandle('whisper-select-model', (_event, modelId) => {
+  if (!['base.en-q5_1', 'base-q5_1', 'small-q5_1'].includes(modelId)) {
+    return { success: false, error: 'Unsupported Whisper speech model.' };
+  }
+  const entry = whisperModelInstaller.catalog().find(m => m.id === modelId);
+  if (!entry || !entry.installed || !entry.filePath) {
+    return { success: false, error: 'Selected Whisper model is not downloaded yet.' };
+  }
+  return whisperSpeech.choose('model', entry.filePath);
 });
 secureHandle('whisper-cancel-download', () => whisperModelInstaller.cancel());
 secureHandle('whisper-verify-runtime', () => whisperSpeech.verifyRuntime());
@@ -1241,7 +1255,10 @@ secureHandle('whisper-choose-file', async (event, kind) => {
   if (result.canceled || !result.filePaths?.length) return { success: false, cancelled: true };
   return whisperSpeech.choose(kind, result.filePaths[0]);
 });
-secureHandle('whisper-transcribe', (_event, wav) => whisperSpeech.transcribe(wav, 'en'));
+secureHandle('whisper-transcribe', (_event, wav, language = 'en') => {
+  const allowedLang = ['en', 'auto', 'hi', 'ta'].includes(language) ? language : 'en';
+  return whisperSpeech.transcribe(wav, allowedLang);
+});
 secureHandle('whisper-cancel', () => whisperSpeech.cancel());
 
 secureHandle('overlay-ready', (event) => {

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {WhisperModelInstaller}=require('../electron/automation/whisperModelInstaller.cjs');
+const {WhisperModelInstaller,MODEL_MANIFESTS}=require('../electron/automation/whisperModelInstaller.cjs');
 const content=Buffer.from('tiny verified model test data');
 const sha256=crypto.createHash('sha256').update(content).digest('hex');
 const fakeManifest={id:'test',file:'ggml-tiny.en-q5_1.bin',url:'https://huggingface.co/test',
@@ -74,4 +74,16 @@ test('corrupted existing model reports corrupted state and recovers cleanly via 
   assert.equal(repaired.reused,false);
   assert.equal(calls,2);
  }finally{fs.rmSync(h.dir,{recursive:true,force:true});}
+});
+
+test('catalog lists English Base, Multilingual Base, and Multilingual Small manifests with pinned hashes',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'companio-whisper-cat-'));
+  try{
+    const installer=new WhisperModelInstaller({userData:dir});
+    const list=installer.catalog();
+    assert.deepEqual(list.map(m=>m.id),['base.en-q5_1','base-q5_1','small-q5_1']);
+    assert.equal(MODEL_MANIFESTS['base-q5_1'].multilingual,true);
+    assert.equal(MODEL_MANIFESTS['base.en-q5_1'].multilingual,false);
+    assert.equal(list.every(m=>/^[a-f0-9]{64}$/.test(m.sha256)),true);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

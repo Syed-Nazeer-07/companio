@@ -6,6 +6,7 @@ import { generateConversationalResponse, recentConversation, trySolveMathExpress
 import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
+  buildMultilingualPromptHint,
   detectBlockedOrInjectedQuery,
   detectClarificationRequest,
   detectUnsupportedRequest,
@@ -1256,6 +1257,7 @@ export class TaskPlanner {
         ? (aiConfig.personality.charAt(0).toUpperCase() + aiConfig.personality.slice(1))
         : 'Sparky';
       const characterPersona = getCharacterSystemPersona(aiConfig?.personality);
+      const langHint = buildMultilingualPromptHint(query);
       const allowActions = isCommandRequest(query) || hasExplicitDesktopActionCue(query);
 
       // Fast direct chat path for pure conversational queries avoids sending the ~380-token GBNF tool schema.
@@ -1263,6 +1265,7 @@ export class TaskPlanner {
         const customPrompt = aiConfig?.systemPrompt?.trim();
         const systemPrompt = [
           customPrompt || `You are ${characterPersona} Reply naturally in 1-2 short sentences without markdown clutter or tool calls.`,
+          langHint,
           memoryBlock ? `Relevant user context:\n${memoryBlock}` : ''
         ].filter(Boolean).join('\n\n');
 

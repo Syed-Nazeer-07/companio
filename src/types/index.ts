@@ -83,11 +83,17 @@ export interface VoiceConfig {
   autoSendSafeSpeech?: boolean;
   pushToTalkKey: string;
   sttEngine: 'browser' | 'cloud' | 'push_only';
-  recognitionLanguage?: 'en-IN' | 'en-US' | 'en-GB' | 'en-AU';
+  recognitionLanguage?: 'auto' | 'en-IN' | 'en-US' | 'en-GB' | 'en-AU' | 'hi-IN' | 'ta-IN';
   /** Installed Windows dictation is the default. Whisper needs user-selected local files. */
   recognitionEngine?: 'auto' | 'windows' | 'whisper';
   /** True when the user deliberately chose a recognition engine after rc.22. */
   recognitionEngineExplicit?: boolean;
+  /** Opt-in continuous conversational turns with automatic follow-up listening after replies. */
+  continuousConversation?: boolean;
+  /** Natural pause tolerance in milliseconds before Whisper VAD finalizes speech. */
+  naturalPauseToleranceMs?: number;
+  /** Optional preferred microphone deviceId. */
+  microphoneDeviceId?: string;
   ttsVoice: string;
   ttsRate: number;
   ttsPitch: number;

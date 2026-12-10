@@ -1,4 +1,8 @@
-import { createSpeechActivityTracker } from './speechActivity';
+import { createSpeechActivityTracker, type SpeechActivityOptions } from './speechActivity';
+
+export interface WhisperCaptureOptions extends SpeechActivityOptions {
+  deviceId?: string;
+}
 
 // One-shot microphone capture for offline whisper.cpp inference.
 // Audio is buffered only in memory, converted to 16kHz PCM and handed to the
@@ -57,15 +61,23 @@ export class LocalWhisperRecorder {
     this.pendingCancellation = null;
   }
 
-  async capture(onLevel?: (value:number)=>void):Promise<Uint8Array>{
+  async capture(onLevel?: (value:number)=>void, options: WhisperCaptureOptions = {}):Promise<Uint8Array>{
     this.cancel();
     this.cancelled = false;
     this.stopping = false;
     const request=++this.request;
     if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
       throw Error('Local Whisper needs a working microphone and MediaRecorder in the desktop app.');
+    const audioConstraint: MediaTrackConstraints = {
+      echoCancellation:true,
+      noiseSuppression:true,
+      autoGainControl:true
+    };
+    if (options.deviceId && options.deviceId !== 'default') {
+      audioConstraint.deviceId = { ideal: options.deviceId };
+    }
     const stream=await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+      audio:audioConstraint
     });
     if(this.cancelled || request!==this.request){
       stream.getTracks().forEach(track=>track.stop());
@@ -87,7 +99,7 @@ export class LocalWhisperRecorder {
       this.recorder=recorder;
       const started=Date.now();
       let heardSpeech=false;
-      const trackActivity = createSpeechActivityTracker();
+      const trackActivity = createSpeechActivityTracker(options);
       return await new Promise<Uint8Array>((resolve,reject)=>{
         let finished=false;
         let stopWatchdog: ReturnType<typeof setTimeout> | null = null;

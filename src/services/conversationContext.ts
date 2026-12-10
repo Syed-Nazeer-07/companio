@@ -4,7 +4,7 @@ import { dbService } from './dbService';
 import { evaluateArithmetic } from './arithmetic';
 import { isCommandRequest } from './intentSafety';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
-import { getCharacterSystemPersona, generateBuiltInCharacterReply } from './hybridRouter';
+import { getCharacterSystemPersona, generateBuiltInCharacterReply, buildMultilingualPromptHint } from './hybridRouter';
 
 // Only recent plain conversation is eligible; never feed action logs or notes into planning.
 export function recentConversation(messages: ChatMessage[], currentQuery: string) {
@@ -118,9 +118,11 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
       void desktopBridge.touchMemories(relevantMemories.map((m) => m.item.id)).catch(() => {});
     }
     const basePersona = aiConfig?.systemPrompt?.trim() || getCharacterSystemPersona(aiConfig?.personality);
-    const systemWithMemory = memoryBlock
-      ? [basePersona, memoryBlock].join('\n\n').slice(0, 2400)
-      : basePersona;
+    const langHint = buildMultilingualPromptHint(query);
+    const systemWithMemory = [basePersona, langHint, memoryBlock]
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 2600);
     const convHistory = aiConfig?.useConversationContext === false
       ? undefined
       : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);

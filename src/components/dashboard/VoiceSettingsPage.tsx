@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { AppSettings } from '../../types';
 import { speechService } from '../../services/speechService';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
-import { Mic, Volume2, Play, VolumeX, Sparkles } from 'lucide-react';
+import {
+  RECOGNITION_LANGUAGE_OPTIONS,
+  describeInstalledTtsCoverage,
+  CHARACTER_VOICE_PREVIEWS,
+  SupportedRecognitionLocale
+} from '../../services/languageSupport';
+import { Mic, Volume2, Play, Sparkles } from 'lucide-react';
 
 interface Props {
   settings: AppSettings;
@@ -11,7 +17,9 @@ interface Props {
 
 export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings }) => {
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [microphones, setMicrophones] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [testingVoice, setTestingVoice] = useState<boolean>(false);
+  const [previewCharId, setPreviewCharId] = useState<string | null>(null);
   const [testingMic, setTestingMic] = useState<boolean>(false);
   const [micLevel, setMicLevel] = useState<number>(0);
   const micIntervalRef = React.useRef<any>(null);
@@ -154,13 +162,13 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
     setWhisperStatus(await desktopBridge.getWhisperStatus().catch(() => null));
   };
 
-  const downloadRecommendedSpeechModel = async () => {
+  const downloadRecommendedSpeechModel = async (modelId?: 'base.en-q5_1' | 'base-q5_1' | 'small-q5_1') => {
     if (downloadingWhisper || installingOfflineWhisper) return;
     setDownloadingWhisper(true);
     setWhisperSetupError('');
     setWhisperDownloadPercent(0);
     try {
-      const result = await desktopBridge.downloadWhisperModel();
+      const result = await desktopBridge.downloadWhisperModel(modelId ? { modelId } : undefined);
       if (!result.success) setWhisperSetupError(result.error || 'Speech model could not be downloaded.');
       setWhisperStatus(await desktopBridge.getWhisperStatus());
     } catch(error) {
@@ -168,6 +176,16 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
     } finally {
       setDownloadingWhisper(false);
     }
+  };
+
+  const selectWhisperSpeechModel = async (modelId: 'base.en-q5_1' | 'base-q5_1' | 'small-q5_1') => {
+    if (downloadingWhisper || installingOfflineWhisper) return;
+    setWhisperSetupError('');
+    const result = await desktopBridge.selectWhisperModel(modelId);
+    if (!result.success) {
+      setWhisperSetupError(result.error || 'Could not switch Whisper model.');
+    }
+    setWhisperStatus(await desktopBridge.getWhisperStatus().catch(() => null));
   };
 
   const cancelRecommendedSpeechModel = async () => {
@@ -206,6 +224,17 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
     loadVoices();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    }
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
+      void navigator.mediaDevices.enumerateDevices().then((devices) => {
+        const audioInputs = devices
+          .filter((d) => d.kind === 'audioinput')
+          .map((d, idx) => ({
+            deviceId: d.deviceId || 'default',
+            label: d.label || `Microphone ${idx + 1}`
+          }));
+        setMicrophones(audioInputs);
+      }).catch(() => {});
     }
 
     return () => {
@@ -361,6 +390,27 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
             />
           </div>
 
+          {/* Continuous conversational mode (explicit opt-in) */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div>
+              <label htmlFor="companio-continuous-voice" className="text-sm font-bold text-slate-800">
+                Continuous voice conversation (hands-free turns)
+              </label>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                After you press the mic to start talking, Companio speaks streamed sentences aloud and automatically listens for your follow-up until you stop or pause cleanly. Never listens silently in the background.
+              </p>
+            </div>
+            <input
+              id="companio-continuous-voice"
+              type="checkbox"
+              checked={settings.voice.continuousConversation === true}
+              onChange={(e) => onUpdateSettings({
+                voice: { ...settings.voice, continuousConversation: e.target.checked }
+              })}
+              className="h-5 w-5 shrink-0 cursor-pointer accent-zinc-900"
+            />
+          </div>
+
           {/* Hands-free is restricted to exact known reversible commands. */}
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <div>
@@ -408,6 +458,11 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                       <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.model ? 'bg-zinc-200/90 text-zinc-900' : 'bg-zinc-100 text-zinc-600'}`}>
                         {whisperStatus?.model ? `Model: ${whisperStatus.model}` : 'Model missing'}
                       </span>
+                      {whisperStatus?.model && (
+                        <span className={`rounded-full px-2 py-0.5 ${whisperStatus.multilingual ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}>
+                          {whisperStatus.multilingual ? 'Multilingual' : 'English-only'}
+                        </span>
+                      )}
                       {whisperRuntimeCheck && (
                         <span className={`rounded-full px-2 py-0.5 ${whisperRuntimeCheck.verified ? 'bg-zinc-900 text-white' : 'bg-rose-100 text-rose-800'}`}>
                           {whisperRuntimeCheck.verified ? 'Runtime verified' : 'Check failed'}
@@ -444,6 +499,37 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
                         Cancel setup
                       </button>
                     )}
+                  </div>
+                  {/* Multilingual Whisper model options (English Base bundled, Multilingual Base 57 MB, Small 181 MB) */}
+                  <div className="pt-1 border-t border-zinc-200/80 space-y-2">
+                    <p className="text-[11px] font-semibold text-slate-700">Speech models (English, Hindi &amp; Tamil):</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(whisperStatus?.models || [
+                        { id: 'base.en-q5_1', label: 'English Base (57 MB)', multilingual: false, file: 'ggml-base.en-q5_1.bin', installed: whisperStatus?.model === 'ggml-base.en-q5_1.bin' },
+                        { id: 'base-q5_1', label: 'Multilingual Base (57 MB)', multilingual: true, file: 'ggml-base-q5_1.bin', installed: whisperStatus?.model === 'ggml-base-q5_1.bin' },
+                        { id: 'small-q5_1', label: 'Multilingual Small (181 MB)', multilingual: true, file: 'ggml-small-q5_1.bin', installed: whisperStatus?.model === 'ggml-small-q5_1.bin' }
+                      ]).map((m) => {
+                        const isActive = whisperStatus?.model === m.file;
+                        const typedId = m.id as 'base.en-q5_1' | 'base-q5_1' | 'small-q5_1';
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            disabled={downloadingWhisper || installingOfflineWhisper || !isNativeDesktop() || isActive}
+                            onClick={() => m.installed ? void selectWhisperSpeechModel(typedId) : void downloadRecommendedSpeechModel(typedId)}
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                              isActive
+                                ? 'border-zinc-900 bg-zinc-900 text-white'
+                                : m.installed
+                                  ? 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'
+                                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                            } disabled:opacity-60`}
+                          >
+                            {isActive ? `${m.label} · Active` : m.installed ? `Use ${m.label}` : `Install ${m.label}`}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   {whisperSetupStage && <p role="status" aria-live="polite" className="text-slate-700">{whisperSetupStage}</p>}
                   {whisperRuntimeCheck && (
@@ -512,32 +598,79 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
             )}
           </div>
 
-          {/* Speech recognition uses installed Windows language packs. */}
-          <div className="space-y-2">
-            <label htmlFor="companio-recognition-language" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Recognition language
-            </label>
-            <select
-              id="companio-recognition-language"
-              value={settings.voice.recognitionLanguage || 'en-IN'}
-              onChange={(event) => onUpdateSettings({
-                voice: {
-                  ...settings.voice,
-                  recognitionLanguage: event.target.value as 'en-IN' | 'en-US' | 'en-GB' | 'en-AU'
-                }
-              })}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"
-            >
-              <option value="en-IN">English (India)</option>
-              <option value="en-US">English (United States)</option>
-              <option value="en-GB">English (United Kingdom)</option>
-              <option value="en-AU">English (Australia)</option>
-            </select>
-            <p className="text-xs leading-relaxed text-slate-500">
-              Windows dictation needs an installed recognition language. Whisper is English-only in this version.
-              If unavailable, Companio uses an installed English recognizer instead and reports the actual locale.
-              Recognition quality still depends on Windows speech support and microphone clarity.
-            </p>
+          {/* Speech recognition language & multilingual model awareness */}
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="companio-recognition-language" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Recognition language
+              </label>
+              <select
+                id="companio-recognition-language"
+                value={settings.voice.recognitionLanguage || 'en-IN'}
+                onChange={(event) => onUpdateSettings({
+                  voice: {
+                    ...settings.voice,
+                    recognitionLanguage: event.target.value as SupportedRecognitionLocale
+                  }
+                })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"
+              >
+                {RECOGNITION_LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>{opt.label}</option>
+                ))}
+              </select>
+              {(() => {
+                const selectedOpt = RECOGNITION_LANGUAGE_OPTIONS.find((o) => o.code === (settings.voice.recognitionLanguage || 'en-IN'));
+                const needsMulti = selectedOpt?.requiresMultilingualWhisper && whisperStatus?.configured && !whisperStatus?.multilingual;
+                return (
+                  <p className={`mt-1.5 text-xs leading-relaxed ${needsMulti ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                    {needsMulti
+                      ? 'Active Whisper model is English-only (ggml-base.en-q5_1.bin). Install Multilingual Base (57 MB) above for Hindi, Tamil, or automatic language detection; otherwise speech falls back to English.'
+                      : selectedOpt?.notes}
+                  </p>
+                );
+              })()}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="companio-vad-pause" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Natural pause tolerance
+                </label>
+                <select
+                  id="companio-vad-pause"
+                  value={String(settings.voice.naturalPauseToleranceMs ?? 2200)}
+                  onChange={(e) => onUpdateSettings({
+                    voice: { ...settings.voice, naturalPauseToleranceMs: Number(e.target.value) }
+                  })}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"
+                >
+                  <option value="1500">Quick (1.5s gap)</option>
+                  <option value="2200">Balanced (2.2s gap)</option>
+                  <option value="3200">Deliberate (3.2s gap)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="companio-mic-device" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Microphone input
+                </label>
+                <select
+                  id="companio-mic-device"
+                  value={settings.voice.microphoneDeviceId || 'default'}
+                  onChange={(e) => onUpdateSettings({
+                    voice: { ...settings.voice, microphoneDeviceId: e.target.value }
+                  })}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"
+                >
+                  <option value="default">Windows Default Microphone</option>
+                  {microphones
+                    .filter((m) => m.deviceId && m.deviceId !== 'default')
+                    .map((m) => (
+                      <option key={m.deviceId} value={m.deviceId}>{m.label}</option>
+                    ))}
+                </select>
+              </div>
+            </div>
           </div>
 
           {/* Push to Talk Info */}
@@ -639,8 +772,8 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
             />
           </div>
 
-          {/* Character Voice Profile Preview */}
-          <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5">
+          {/* Character Voice Profile & Windows Voice Coverage */}
+          <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-zinc-800" />
@@ -651,9 +784,34 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
               </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              Companio adapts the base pitch and speaking pace to {settings.characterName}'s profile.
-              Your voice settings fine-tune that profile.
+              {describeInstalledTtsCoverage(availableVoices).summary}
             </p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {CHARACTER_VOICE_PREVIEWS.map((charPreview) => (
+                <button
+                  key={charPreview.id}
+                  type="button"
+                  onClick={() => {
+                    setPreviewCharId(charPreview.id);
+                    speechService.speak(charPreview.sample, {
+                      rate: settings.voice.ttsRate,
+                      pitch: settings.voice.ttsPitch,
+                      volume: settings.voice.ttsVolume,
+                      muted: false,
+                      characterId: charPreview.id,
+                      onEnd: () => setPreviewCharId((prev) => prev === charPreview.id ? null : prev)
+                    });
+                  }}
+                  className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
+                    previewCharId === charPreview.id
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  Preview {charPreview.name}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Voice Selector */}

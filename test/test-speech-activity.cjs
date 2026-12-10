@@ -51,3 +51,21 @@ test('sparse energetic syllables keep a recognized phrase alive until a real pau
  assert.equal(sample(0.001, 4449).stop, false);
  assert.equal(sample(0.001, 4450).stop, true);
 });
+
+test('custom pauseToleranceMs extends speaking headroom and adaptive noise floor ignores quiet steady hum', () => {
+  const patient = createSpeechActivityTracker({ pauseToleranceMs: 2800 });
+  assert.equal(patient(0.012, 100).detected, false);
+  assert.equal(patient(0.012, 200).detected, true);
+  // 2.0s mid-sentence thinking pause must not cut off under 2800ms tolerance
+  assert.equal(patient(0.001, 2200).stop, false);
+  assert.equal(patient(0.001, 2999).stop, false);
+  assert.equal(patient(0.001, 3000).stop, true);
+
+  const noisy = createSpeechActivityTracker({ adaptiveNoiseFloor: true });
+  for (let t = 50; t <= 400; t += 50) {
+    assert.equal(noisy(0.004, t).detected, false);
+  }
+  const sampleAfterHum = noisy(0.0045, 450);
+  assert.equal(sampleAfterHum.detected, false);
+  assert.ok(sampleAfterHum.threshold >= 0.005);
+});

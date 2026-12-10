@@ -175,3 +175,54 @@ test('computeWhisperThreads adapts safely between 4 and 8 threads across dual-co
  assert.equal(computeWhisperThreads(12), 7);
  assert.equal(computeWhisperThreads(16), 8);
 });
+
+test('multilingual ggml model supports auto, hi, and ta without false fallback while English-only model warns honestly', async () => {
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-whisper-multi-'));
+ const executable = path.join(dir, 'whisper-cli.exe');
+ const multiModel = path.join(dir, 'ggml-base-q5_1.bin');
+ const enModel = path.join(dir, 'ggml-base.en-q5_1.bin');
+ try {
+  fs.writeFileSync(executable, 'stub');
+  fs.writeFileSync(multiModel, Buffer.alloc(10_000_001));
+  fs.writeFileSync(enModel, Buffer.alloc(10_000_001));
+
+  let seenArgs = null;
+  let fake = null;
+  const multiCtrl = new WhisperSpeechController({
+   userData: dir,
+   platform: 'win32',
+   spawnProcess: (_cmd, args) => {
+    seenArgs = args;
+    fake = fakeChild();
+    return fake;
+   }
+  });
+  multiCtrl.choose('binary', executable);
+  multiCtrl.choose('model', multiModel);
+  assert.equal(multiCtrl.status().multilingual, true);
+
+  const pHi = multiCtrl.transcribe(wav(1), 'hi');
+  assert.equal(seenArgs[seenArgs.indexOf('-l') + 1], 'hi');
+  assert.equal(seenArgs.includes('--prompt'), false);
+  fs.writeFileSync(seenArgs[seenArgs.indexOf('-of') + 1] + '.txt', 'नमस्ते दोस्त\n');
+  fake.emit('close', 0);
+  const hiRes = await pHi;
+  assert.equal(hiRes.success, true);
+  assert.equal(hiRes.language, 'hi');
+  assert.equal(hiRes.warning, undefined);
+
+  // Switch to English-only model and ask for auto-detect -> falls back to 'en' with honest warning
+  multiCtrl.choose('model', enModel);
+  assert.equal(multiCtrl.status().multilingual, false);
+  const pAutoFallback = multiCtrl.transcribe(wav(1), 'auto');
+  assert.equal(seenArgs[seenArgs.indexOf('-l') + 1], 'en');
+  fs.writeFileSync(seenArgs[seenArgs.indexOf('-of') + 1] + '.txt', 'Open Notepad\n');
+  fake.emit('close', 0);
+  const fallbackRes = await pAutoFallback;
+  assert.equal(fallbackRes.success, true);
+  assert.equal(fallbackRes.language, 'en');
+  assert.match(fallbackRes.warning, /English-only/);
+ } finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+ }
+});

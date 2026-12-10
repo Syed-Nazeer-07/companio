@@ -34,11 +34,12 @@ interface CompanioDesktopAPI {
   onGlobalShortcutDismiss?: (callback: () => void) => () => void;
   startNativeSpeech?: (timeoutSec?: number, language?: string) => Promise<{ success: boolean; text?: string; confidence?: number; language?: string; alternatives?: string[]; silence?: boolean; cancelled?: boolean; error?: string }>;
   cancelNativeSpeech?: () => Promise<any>;
-  getWhisperStatus?: () => Promise<{supported:boolean; arch?:string; configured:boolean; busy:boolean; executable:string|null; model:string|null; message:string; binaryDownload?:{downloading:boolean;received:number;total:number};download?:{downloading:boolean;received:number;total:number}}>;
+  getWhisperStatus?: () => Promise<{supported:boolean; arch?:string; configured:boolean; multilingual?:boolean; busy:boolean; executable:string|null; model:string|null; message:string; models?:Array<{id:string;label:string;multilingual:boolean;languages:string[];file:string;minBytes:number;maxBytes:number;installed:boolean;bytes:number}>; binaryDownload?:{downloading:boolean;received:number;total:number};download?:{downloading:boolean;received:number;total:number;id?:string}}>;
   chooseWhisperFile?: (kind:'binary'|'model') => Promise<{success:boolean; cancelled?:boolean; configured?:boolean; error?:string}>;
-  transcribeWithWhisper?: (wav:Uint8Array) => Promise<{success:boolean; text?:string; silence?:boolean; cancelled?:boolean; language?:string; error?:string}>;
+  transcribeWithWhisper?: (wav:Uint8Array, language?:string) => Promise<{success:boolean; text?:string; silence?:boolean; cancelled?:boolean; language?:string; warning?:string; error?:string}>;
   cancelWhisper?: () => Promise<{success:boolean;cancelled:boolean}>;
-  downloadWhisperModel?: (options?: {forceReinstall?:boolean}) => Promise<{success:boolean;configured?:boolean;reused?:boolean;corrupted?:boolean;error?:string}>;
+  downloadWhisperModel?: (options?: {forceReinstall?:boolean; modelId?:'base.en-q5_1'|'base-q5_1'|'small-q5_1'}) => Promise<{success:boolean;configured?:boolean;multilingual?:boolean;model?:string|null;models?:Array<{id:string;label:string;multilingual:boolean;languages:string[];file:string;minBytes:number;maxBytes:number;installed:boolean;bytes:number}>;reused?:boolean;corrupted?:boolean;error?:string}>;
+  selectWhisperModel?: (modelId:'base.en-q5_1'|'base-q5_1'|'small-q5_1') => Promise<{success:boolean;configured?:boolean;multilingual?:boolean;model?:string|null;error?:string}>;
   cancelWhisperModelDownload?: () => Promise<{success:boolean;cancelled:boolean}>;
   installWhisperBinary?: (options?: {forceReinstall?:boolean}) => Promise<{success:boolean;reused?:boolean;configured?:boolean;corrupted?:boolean;error?:string}>;
   cancelWhisperBinaryInstall?: () => Promise<{success:boolean;cancelled:boolean}>;
@@ -432,9 +433,9 @@ export const desktopBridge = {
     return api?.chooseWhisperFile ? await api.chooseWhisperFile(kind) :
       {success:false,error:'Local Whisper setup requires the Windows desktop app.'};
   },
-  async transcribeWithWhisper(wav:Uint8Array) {
+  async transcribeWithWhisper(wav:Uint8Array, language?:string) {
     const api = getDesktopAPI();
-    return api?.transcribeWithWhisper ? await api.transcribeWithWhisper(wav) :
+    return api?.transcribeWithWhisper ? await api.transcribeWithWhisper(wav, language) :
       {success:false,error:'Local Whisper requires the Windows desktop app.'};
   },
   async cancelWhisper() {
@@ -455,10 +456,15 @@ export const desktopBridge = {
     const api=getDesktopAPI();
     return api?.onWhisperBinaryProgress ? api.onWhisperBinaryProgress(callback) : () => {};
   },
-  async downloadWhisperModel(options?: {forceReinstall?:boolean}) {
+  async downloadWhisperModel(options?: {forceReinstall?:boolean; modelId?:'base.en-q5_1'|'base-q5_1'|'small-q5_1'}) {
     const api=getDesktopAPI();
-    return api?.downloadWhisperModel ? await (options?.forceReinstall ? api.downloadWhisperModel({forceReinstall:true}) : api.downloadWhisperModel())
+    return api?.downloadWhisperModel ? await (options && (options.forceReinstall || options.modelId) ? api.downloadWhisperModel(options) : api.downloadWhisperModel())
       : {success:false,error:'Model download requires the Windows desktop app.'};
+  },
+  async selectWhisperModel(modelId:'base.en-q5_1'|'base-q5_1'|'small-q5_1') {
+    const api=getDesktopAPI();
+    return api?.selectWhisperModel ? await api.selectWhisperModel(modelId)
+      : {success:false,error:'Model selection requires the Windows desktop app.'};
   },
   async verifyWhisperRuntime() {
     const api=getDesktopAPI();

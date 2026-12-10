@@ -4,31 +4,94 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const MANIFEST = Object.freeze({
-  id:'base.en-q5_1', file:'ggml-base.en-q5_1.bin',
-  url:'https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base.en-q5_1.bin',
-  sha256:'4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f',
-  minBytes:55_000_000,maxBytes:70_000_000
+const PINNED_REV = 'c521a4b02f422512d734391fdf08bb08c0862f68';
+const MODEL_MANIFESTS = Object.freeze({
+  'base.en-q5_1': Object.freeze({
+    id: 'base.en-q5_1',
+    label: 'English Base (57 MB)',
+    multilingual: false,
+    languages: ['en'],
+    file: 'ggml-base.en-q5_1.bin',
+    url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${PINNED_REV}/ggml-base.en-q5_1.bin`,
+    sha256: '4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f',
+    minBytes: 55_000_000,
+    maxBytes: 70_000_000
+  }),
+  'base-q5_1': Object.freeze({
+    id: 'base-q5_1',
+    label: 'Multilingual Base (57 MB)',
+    multilingual: true,
+    languages: ['auto', 'en', 'hi', 'ta'],
+    file: 'ggml-base-q5_1.bin',
+    url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${PINNED_REV}/ggml-base-q5_1.bin`,
+    sha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
+    minBytes: 55_000_000,
+    maxBytes: 70_000_000
+  }),
+  'small-q5_1': Object.freeze({
+    id: 'small-q5_1',
+    label: 'Multilingual Small (181 MB)',
+    multilingual: true,
+    languages: ['auto', 'en', 'hi', 'ta'],
+    file: 'ggml-small-q5_1.bin',
+    url: `https://huggingface.co/ggerganov/whisper.cpp/resolve/${PINNED_REV}/ggml-small-q5_1.bin`,
+    sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
+    minBytes: 180_000_000,
+    maxBytes: 210_000_000
+  })
 });
+const MANIFEST = MODEL_MANIFESTS['base.en-q5_1'];
 class WhisperModelInstaller {
   constructor({userData,fetchImpl=globalThis.fetch,fileSystem=fs,manifest=MANIFEST,timeoutMs=240000}={}){
     if(typeof userData!=='string'||!path.isAbsolute(userData))throw Error('Missing model storage directory.');
     this.userData=userData;this.fetchImpl=fetchImpl;this.fs=fileSystem;this.manifest=manifest;
     this.timeoutMs=timeoutMs;this.current=null;
   }
-  status(){return this.current?{downloading:true,received:this.current.received,total:this.current.total,id:this.manifest.id}:{
+  resolveManifest(modelId){
+    if (typeof modelId === 'string' && Object.prototype.hasOwnProperty.call(MODEL_MANIFESTS, modelId)) {
+      return MODEL_MANIFESTS[modelId];
+    }
+    return this.manifest;
+  }
+  catalog(){
+    const dir=path.join(this.userData,'speech-models');
+    return Object.values(MODEL_MANIFESTS).map(entry=>{
+      const target=path.join(dir,entry.file);
+      let installed=false;
+      let bytes=0;
+      try {
+        const st=this.fs.statSync(target);
+        if (st.isFile() && st.size >= entry.minBytes && st.size <= entry.maxBytes) {
+          installed=true;
+          bytes=st.size;
+        }
+      } catch {}
+      return {
+        id:entry.id,label:entry.label,multilingual:entry.multilingual,
+        languages:entry.languages,file:entry.file,sha256:entry.sha256,
+        minBytes:entry.minBytes,maxBytes:entry.maxBytes,installed,bytes,
+        filePath: installed ? target : null
+      };
+    });
+  }
+  status(){return this.current?{downloading:true,received:this.current.received,total:this.current.total,id:this.current.id || this.manifest.id}:{
     downloading:false,received:0,total:0,id:this.manifest.id
   };}
   cancel(){if(!this.current)return {success:true,cancelled:false};this.current.abort.abort();return {success:true,cancelled:true};}
   async install(onProgress=()=>{}, options={}){
     if(this.current)return {success:false,error:'A Whisper speech model download is already running.'};
     const forceReinstall=Boolean(options && typeof options==='object' && options.forceReinstall===true);
-    const {file,url,sha256,minBytes,maxBytes}=this.manifest;
+    const requestedModelId = options && typeof options==='object' ? options.modelId : undefined;
+    if (requestedModelId !== undefined && !Object.prototype.hasOwnProperty.call(MODEL_MANIFESTS, requestedModelId)) {
+      return {success:false,error:'Unsupported Whisper speech model selection.'};
+    }
+    const chosen=this.resolveManifest(requestedModelId);
+    const {id,file,url,sha256,minBytes,maxBytes}=chosen;
     const dir=path.join(this.userData,'speech-models');
     const target=path.join(dir,file);
     const temporary=target+'.partial';
     const abort=new AbortController();
-    this.current={abort,received:0,total:maxBytes};
+    this.current={id,abort,received:0,total:maxBytes};
     const timer=setTimeout(()=>abort.abort(),this.timeoutMs);
     let handle=null;
     let corrupted=false;
@@ -108,4 +171,4 @@ class WhisperModelInstaller {
     }
   }
 }
-module.exports={WhisperModelInstaller,MANIFEST};
+module.exports={WhisperModelInstaller,MANIFEST,MODEL_MANIFESTS};

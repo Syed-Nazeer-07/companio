@@ -6,15 +6,54 @@
 export interface SpeechActivitySample {
   detected: boolean;
   stop: boolean;
+  threshold: number;
 }
-export function createSpeechActivityTracker() {
+
+export interface SpeechActivityOptions {
+  /** Pause gap after speech ends before stopping capture (default 1800ms). */
+  pauseToleranceMs?: number;
+  /** Maximum wait before any speech is heard (default 6500ms). */
+  initialTimeoutMs?: number;
+  /** Hard cap on a single utterance capture (default 14000ms). */
+  maxDurationMs?: number;
+  /** Adapt threshold slightly upward in steady room noise (default true). */
+  adaptiveNoiseFloor?: boolean;
+}
+
+export function createSpeechActivityTracker(options: SpeechActivityOptions = {}) {
+  const pauseToleranceMs = Number.isFinite(options.pauseToleranceMs)
+    ? Math.max(900, Math.min(4500, Number(options.pauseToleranceMs)))
+    : 1800;
+  const initialTimeoutMs = Number.isFinite(options.initialTimeoutMs)
+    ? Math.max(2500, Math.min(12000, Number(options.initialTimeoutMs)))
+    : 6500;
+  const maxDurationMs = Number.isFinite(options.maxDurationMs)
+    ? Math.max(5000, Math.min(16000, Number(options.maxDurationMs)))
+    : 14000;
+  const adaptive = options.adaptiveNoiseFloor !== false;
+
   let sustainedFrames = 0;
   let detected = false;
   let lastVoiceMs = 0;
+  let noiseFloor = 0.0025;
+  let noiseSamples = 0;
+
   return (rms: number, elapsedMs: number): SpeechActivitySample => {
     const energy = Number.isFinite(rms) ? Math.max(0, rms) : 0;
     const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
-    if (energy >= 0.005) {
+
+    const threshold = adaptive
+      ? Math.max(0.005, Math.min(0.015, noiseFloor * 1.9))
+      : 0.005;
+
+    // Sample ambient noise floor only from sub-threshold quiet frames so soft
+    // first syllables at 0.0055-0.008 never push the threshold above themselves.
+    if (adaptive && !detected && energy < threshold && noiseSamples < 25) {
+      noiseFloor = noiseFloor * 0.8 + energy * 0.2;
+      noiseSamples++;
+    }
+
+    if (energy >= threshold) {
       sustainedFrames++;
       // Require two consecutive energetic samples to *begin* detecting
       // speech, but refresh the pause timer on every energetic sample after
@@ -25,11 +64,9 @@ export function createSpeechActivityTracker() {
     } else {
       sustainedFrames = 0;
     }
-    // Allow up to 6.5s to begin, 1.8s of pause after speaking, 14s maximum.
-    // The old 850ms cutoff routinely truncated natural speech.
-    const stop = elapsed >= 14000
-      || (!detected && elapsed >= 6500)
-      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= 1800);
-    return { detected, stop };
+    const stop = elapsed >= maxDurationMs
+      || (!detected && elapsed >= initialTimeoutMs)
+      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= pauseToleranceMs);
+    return { detected, stop, threshold };
   };
 }

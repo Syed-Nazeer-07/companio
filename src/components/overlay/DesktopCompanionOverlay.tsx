@@ -13,6 +13,7 @@ import { deriveHistorySuggestions } from '../../services/commandSuggestions';
 import { GripHorizontal, MessageSquare, Moon, Sun, X } from 'lucide-react';
 import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
+import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
 
 interface Props {
   settings: AppSettings;
@@ -51,6 +52,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const petTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimerRef = useRef<any>(null);
+  const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const continuousActiveRef = useRef<boolean>(false);
+  const silenceStreakRef = useRef<number>(0);
   const requestIdRef = useRef(0);
 
   // Native hit-test click-through & pointer drag refs
@@ -200,6 +204,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     agentEngine.cancelActiveTask();
     void desktopBridge.cancelManagedAiChat();
     clearTimeout(resetTimerRef.current);
+    if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
+    continuousActiveRef.current = false;
     if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
     if (petTimerRef.current) clearTimeout(petTimerRef.current);
     setIsPetted(false);
@@ -246,6 +252,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearTimeout(resetTimerRef.current);
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
       if (petTimerRef.current) clearTimeout(petTimerRef.current);
       if (approvalResolverRef.current) {
@@ -376,77 +383,158 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     void desktopBridge.moveCompanion(dir);
   };
 
-  const handleVoiceToggle = (allowFromSleeping = false) => {
+  const scheduleContinuousFollowUp = () => {
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
+    if (!continuousActiveRef.current || settings.voice.continuousConversation !== true) return;
+    if (isSleeping || pendingApprovalRef.current) {
+      continuousActiveRef.current = false;
+      return;
+    }
+    followUpTimerRef.current = setTimeout(() => {
+      followUpTimerRef.current = null;
+      if (continuousActiveRef.current && !isSleeping && !pendingApprovalRef.current && !speechService.isSpeaking()) {
+        startVoiceSession(false);
+      }
+    }, 320);
+  };
+
+  const handleStopVoice = () => {
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
+    continuousActiveRef.current = false;
+    silenceStreakRef.current = 0;
+    requestIdRef.current++;
+    agentEngine.cancelActiveTask();
+    void desktopBridge.cancelManagedAiChat();
+    speechService.stopListening();
+    speechService.stopSpeaking();
+    setIsListeningVoice(false);
+    setAudioLevel(0);
+    setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+    setBubbleText('Voice stopped.');
+  };
+
+  const startVoiceSession = (allowFromSleeping = false) => {
     if (isSleeping && !allowFromSleeping) {
       setBubbleText('Wake me first to use the microphone.');
       return;
     }
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
     if (isListeningVoice) {
+      continuousActiveRef.current = false;
       speechService.stopListening();
       setIsListeningVoice(false);
       setCharacterState('idle');
       setAudioLevel(0);
       setBubbleText('Listening paused.');
-    } else {
-      setVoiceTranscript(null);
-      setVoiceAlternatives([]);
-      speechService.stopSpeaking();
-      setIsListeningVoice(true);
-      setCharacterState('listening');
-      setBubbleText('Listening to your voice... Speak now!');
-      speechService.startListening(
-        (interim) => {
-          setBubbleText(interim);
-        },
-        (final, details) => {
-          setIsListeningVoice(false);
-          setAudioLevel(0);
-          setCharacterState('idle');
-          const confirmedBasic = canonicalBasicVoiceCommand(
-            final, details?.confidence, settings.voice.autoSendSafeSpeech === true,
-            details?.alternatives || []
-          );
-          if (confirmedBasic || (
-            !details?.alternatives?.length &&
-            shouldAutoSubmitVoice(final, details?.confidence, settings.voice.autoSendSafeSpeech === true)
-          )) {
-            setVoiceTranscript(null);
-            void handleExecuteQuery(confirmedBasic || final);
-            return;
-          }
-          setVoiceTranscript(final);
-          setVoiceAlternatives(details?.alternatives?.slice(0, 3) || []);
-          setIsInputOpen(true);
-          const source = details?.language ? ' (' + details.language + ')' : '';
-          const uncertain = typeof details?.confidence === 'number' && details.confidence < 0.65
-            ? ' Low recognition confidence; please correct any mistakes.'
-            : '';
-          setBubbleText('Heard' + source + ': "' + final + '". Review or choose another match below, then Send.' + uncertain);
-        },
-        (err) => {
-          setIsListeningVoice(false);
-          setAudioLevel(0);
-          setCharacterState('idle');
-          setIsInputOpen(true);
-          setBubbleText(err);
-        },
-        (lvl) => {
-          setAudioLevel(lvl);
-        },
-        () => {
-          setIsListeningVoice(false);
-          setAudioLevel(0);
-          setCharacterState('idle');
-          setBubbleText('No speech recognized. Test your mic in Control Center → Voice Settings, and try offline Whisper for better accuracy.');
-        },
-        settings.voice.recognitionLanguage || 'en-IN',
-        settings.overlay.soundEffects,
-        settings.voice.recognitionEngine === 'whisper' ? 'whisper' : settings.voice.recognitionEngine === 'windows' ? 'windows' : 'auto'
-      );
+      return;
     }
+    setVoiceTranscript(null);
+    setVoiceAlternatives([]);
+    if (speechService.isSpeaking()) {
+      void desktopBridge.cancelManagedAiChat();
+      speechService.stopSpeaking();
+    }
+    if (settings.voice.continuousConversation === true) {
+      continuousActiveRef.current = true;
+    }
+    setIsListeningVoice(true);
+    setCharacterState('listening');
+    setBubbleText(
+      settings.voice.continuousConversation
+        ? 'Listening (hands-free live mode)… Speak naturally.'
+        : 'Listening to your voice… Speak now!'
+    );
+    const engineChoice = settings.voice.recognitionEngine === 'whisper'
+      ? 'whisper'
+      : settings.voice.recognitionEngine === 'windows'
+        ? 'windows'
+        : 'auto';
+    speechService.startListening(
+      (interim) => {
+        setBubbleText(interim);
+      },
+      (final, details) => {
+        silenceStreakRef.current = 0;
+        setIsListeningVoice(false);
+        setAudioLevel(0);
+        setCharacterState('idle');
+        const autoSendEnabled = settings.voice.autoSendSafeSpeech === true || settings.voice.continuousConversation === true;
+        const confirmedBasic = canonicalBasicVoiceCommand(
+          final, details?.confidence, autoSendEnabled,
+          details?.alternatives || []
+        );
+        if (confirmedBasic || (
+          !details?.alternatives?.length &&
+          shouldAutoSubmitVoice(final, details?.confidence, autoSendEnabled)
+        )) {
+          setVoiceTranscript(null);
+          void handleExecuteQuery(confirmedBasic || final, { fromVoice: true });
+          return;
+        }
+        continuousActiveRef.current = false;
+        setVoiceTranscript(final);
+        setVoiceAlternatives(details?.alternatives?.slice(0, 3) || []);
+        setIsInputOpen(true);
+        const source = details?.language ? ' (' + details.language + ')' : '';
+        const warningNote = details?.warning ? ' ' + details.warning : '';
+        const uncertain = typeof details?.confidence === 'number' && details.confidence < 0.65
+          ? ' Low recognition confidence; please correct any mistakes.'
+          : '';
+        setBubbleText('Heard' + source + ': "' + final + '". Review or choose another match below, then Send.' + warningNote + uncertain);
+      },
+      (err) => {
+        continuousActiveRef.current = false;
+        setIsListeningVoice(false);
+        setAudioLevel(0);
+        setCharacterState('idle');
+        setIsInputOpen(true);
+        setBubbleText(err);
+      },
+      (lvl) => {
+        setAudioLevel(lvl);
+      },
+      () => {
+        setIsListeningVoice(false);
+        setAudioLevel(0);
+        setCharacterState('idle');
+        if (continuousActiveRef.current && silenceStreakRef.current < 1) {
+          silenceStreakRef.current++;
+          setBubbleText('Still listening… speak or click Stop.');
+          scheduleContinuousFollowUp();
+          return;
+        }
+        continuousActiveRef.current = false;
+        silenceStreakRef.current = 0;
+        setBubbleText('No speech recognized. Tap Mic to speak again or check Voice Settings.');
+      },
+      settings.voice.recognitionLanguage || 'en-IN',
+      settings.overlay.soundEffects,
+      engineChoice,
+      {
+        pauseToleranceMs: settings.voice.naturalPauseToleranceMs ?? 2200,
+        deviceId: settings.voice.microphoneDeviceId
+      }
+    );
   };
 
-  const handleExecuteQuery = async (query: string) => {
+  const handleVoiceToggle = (allowFromSleeping = false) => {
+    startVoiceSession(allowFromSleeping);
+  };
+
+  const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean } = {}) => {
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
     agentEngine.cancelActiveTask();
     if (approvalResolverRef.current) resolveApproval(false);
     speechService.stopSpeaking();
@@ -468,6 +556,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     }
     const requestId = ++requestIdRef.current;
     const streamReqId = 'overlay_' + requestId + '_' + Date.now();
+    const speechBuffer = createSentenceSpeechBuffer();
+    const keepVoiceLoop = execOptions.fromVoice === true && settings.voice.continuousConversation === true;
     setActivePlan(null);
     setCharacterState('thinking');
     setBubbleText('Working on your request…');
@@ -481,12 +571,43 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     });
     refreshSuggestions();
 
+    const makeTtsCallbacks = (autoClearBubbleMs?: number, allowFollowUp = false) => ({
+      voiceName: settings.voice.ttsVoice,
+      rate: settings.voice.ttsRate,
+      pitch: settings.voice.ttsPitch,
+      volume: settings.voice.ttsVolume,
+      characterId: settings.characterId,
+      onStart: () => setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'),
+      onEnd: () => {
+        setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+        if (allowFollowUp && !speechService.isSpeaking()) {
+          scheduleContinuousFollowUp();
+        }
+        if (typeof autoClearBubbleMs === 'number' && autoClearBubbleMs > 0 && !continuousActiveRef.current) {
+          clearTimeout(resetTimerRef.current);
+          resetTimerRef.current = setTimeout(() => {
+            setReactionId('idle');
+            setBubbleText('');
+          }, autoClearBubbleMs);
+        }
+      },
+      onAudioLevel: (lvl: number) => setAudioLevel(lvl)
+    });
+
     const unbindStream = typeof desktopBridge.onManagedAiToken === 'function'
       ? desktopBridge.onManagedAiToken((chunk) => {
           if (requestId !== requestIdRef.current) return;
           if (chunk?.requestId === streamReqId && chunk.full) {
-            setCharacterState((prev) => prev === 'sleeping' ? prev : 'talking');
-            setBubbleText(chunk.full);
+            if (!chunk.full.trimStart().startsWith('{')) {
+              setCharacterState((prev) => prev === 'sleeping' ? prev : 'talking');
+              setBubbleText(chunk.full);
+              if (!settings.voice.muted) {
+                const readySentences = speechBuffer.pushFull(chunk.full);
+                for (const sentence of readySentences) {
+                  speechService.enqueueSpeak(sentence, makeTtsCallbacks(8000, keepVoiceLoop));
+                }
+              }
+            }
           }
         })
       : () => {};
@@ -506,19 +627,38 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         }
         const canSpeak = !settings.voice.muted && typeof window !== 'undefined' && 'speechSynthesis' in window;
         if (canSpeak) {
-          setCharacterState('talking');
-          speakReply(reply, 8000);
+          if (speechBuffer.hasSpokenAny()) {
+            const tail = speechBuffer.flushRemaining(reply);
+            if (tail.length > 0) {
+              for (const sentence of tail) {
+                speechService.enqueueSpeak(sentence, makeTtsCallbacks(8000, keepVoiceLoop));
+              }
+            } else if (!speechService.isSpeaking()) {
+              setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+              if (keepVoiceLoop) scheduleContinuousFollowUp();
+            }
+          } else {
+            setCharacterState('talking');
+            speakReply(reply, 8000);
+          }
         } else {
           if (plan.clarificationNeeded) {
             setCharacterState('confused');
           } else {
             setCharacterState('idle');
           }
-          resetTimerRef.current = setTimeout(() => {
-            setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
-            setReactionId('idle');
-            setBubbleText('');
-          }, 10000);
+          if (keepVoiceLoop) {
+            followUpTimerRef.current = setTimeout(() => {
+              followUpTimerRef.current = null;
+              scheduleContinuousFollowUp();
+            }, 900);
+          } else {
+            resetTimerRef.current = setTimeout(() => {
+              setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+              setReactionId('idle');
+              setBubbleText('');
+            }, 10000);
+          }
         }
         dbService.addMessage({
           id: 'msg_' + crypto.randomUUID(),
@@ -688,7 +828,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       onStart: () => setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'),
       onEnd: () => {
         setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
-        if (typeof autoClearBubbleMs === 'number' && autoClearBubbleMs > 0) {
+        if (continuousActiveRef.current) {
+          scheduleContinuousFollowUp();
+        }
+        if (typeof autoClearBubbleMs === 'number' && autoClearBubbleMs > 0 && !continuousActiveRef.current) {
           clearTimeout(resetTimerRef.current);
           resetTimerRef.current = setTimeout(() => {
             setReactionId('idle');
@@ -731,6 +874,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       handleWakeAndActivate();
       return;
     }
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
+    continuousActiveRef.current = false;
     speechService.stopListening();
     speechService.stopSpeaking();
     requestIdRef.current++;
@@ -798,6 +946,19 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onSend={handleExecuteQuery}
             onVoiceToggle={() => handleVoiceToggle()}
             isListening={isListeningVoice}
+            isSpeaking={characterState === 'talking'}
+            continuousConversation={settings.voice.continuousConversation === true}
+            onStopVoice={handleStopVoice}
+            onToggleContinuous={() => {
+              const next = settings.voice.continuousConversation !== true;
+              if (!next) {
+                continuousActiveRef.current = false;
+                if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
+                speechService.stopListening();
+                setIsListeningVoice(false);
+              }
+              onUpdateSettings({ voice: { ...settings.voice, continuousConversation: next } });
+            }}
             voiceTranscript={voiceTranscript}
             voiceAlternatives={voiceAlternatives}
             activationShortcut={settings.activationShortcut}

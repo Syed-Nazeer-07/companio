@@ -11,6 +11,14 @@ const MAX_WAV_BYTES = 16 * 1024 * 1024;
 const MAX_TRANSCRIPT = 1600;
 const MAX_INFERENCE_MS = 90000;
 const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai';
+const SUPPORTED_WHISPER_LANGUAGES = new Set(['en', 'auto', 'hi', 'ta']);
+
+function isMultilingualModelFile(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return false;
+  const base = path.basename(filePath).toLowerCase();
+  if (/\.en(?:[.-]|$)/.test(base)) return false;
+  return /^ggml-[a-z0-9_.-]+\.bin$/.test(base);
+}
 
 function computeWhisperThreads(cpuCount) {
   const detected = Number.isFinite(cpuCount) && cpuCount > 0
@@ -99,16 +107,23 @@ class WhisperSpeechController {
   status() {
     const selected=this.selections();
     const configured=!!selected.binary && !!selected.model && this.platform==='win32';
+    const multilingual = selected.model ? isMultilingualModelFile(selected.model) : false;
     return {
       supported: this.platform === 'win32',
       arch: this.arch,
       configured,
+      multilingual,
       busy: !!this.active,
       executable: selected.binary ? path.basename(selected.binary) : null,
       model: selected.model ? path.basename(selected.model) : null,
-      message: configured ? (this.bundledSelections().binary ? 'Offline voice is ready. Audio stays on this computer.' : 'Local whisper.cpp is configured. Audio stays on this computer.')
+      message: configured
+        ? (multilingual
+            ? 'Offline multilingual voice is ready (English, Hindi, Tamil). Audio stays on this computer.'
+            : (this.bundledSelections().binary
+                ? 'Offline voice is ready (English). Audio stays on this computer.'
+                : 'Local whisper.cpp is configured (English). Audio stays on this computer.'))
         : !selected.binary ? 'Select whisper-cli.exe from the official Windows whisper.cpp release.'
-        : 'Choose or download an English GGML speech model to finish setup.'
+        : 'Choose or download a GGML speech model to finish setup.'
     };
   }
 
@@ -174,7 +189,17 @@ class WhisperSpeechController {
     if (this.active) return {success:false,error:'Whisper transcription is already running.'};
     const config=this.readConfig();
     if(!config) return {success:false,error:'Set up the whisper.cpp executable and model in Voice Settings first.'};
-    if(language!=='en') return {success:false,error:'This speech mode currently supports English only.'};
+    const requestedLang = typeof language === 'string' ? language.toLowerCase().trim() : 'en';
+    if (!SUPPORTED_WHISPER_LANGUAGES.has(requestedLang)) {
+      return {success:false,error:'This speech mode supports English, Hindi, Tamil, and auto-detect only.'};
+    }
+    const multilingual = isMultilingualModelFile(config.model);
+    let effectiveLang = requestedLang;
+    let fallbackWarning;
+    if (requestedLang !== 'en' && !multilingual) {
+      effectiveLang = 'en';
+      fallbackWarning = 'Installed Whisper model (' + path.basename(config.model) + ') is English-only; install Multilingual Base in Voice Settings for Hindi, Tamil, or auto-detect.';
+    }
     let data;
     try {data=validateWave(wav);}catch(error){return {success:false,error:error.message};}
     const folder=this.fileSystem.mkdtempSync(path.join(os.tmpdir(),'companio-whisper-'));
@@ -192,9 +217,16 @@ class WhisperSpeechController {
           resolve(answer);
         };
         try {
-          child=this.spawnProcess(config.binary,[
-            '-m',config.model,'-f',audio,'-l',language,'-ng','-nt','-otxt','-of',output,'-t',String(computeWhisperThreads()),'--prompt',WHISPER_INDIAN_ENGLISH_PROMPT
-          ],{windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false,cwd:path.dirname(config.binary)});
+          const cliArgs = [
+            '-m',config.model,'-f',audio,'-l',effectiveLang,'-ng','-otxt','-of',output,'-t',String(computeWhisperThreads())
+          ];
+          if (effectiveLang === 'en' || effectiveLang === 'auto') {
+            cliArgs.push('-nt', '--prompt', WHISPER_INDIAN_ENGLISH_PROMPT);
+          } else {
+            cliArgs.push('-nt');
+          }
+          child=this.spawnProcess(config.binary, cliArgs,
+            {windowsHide:true,stdio:['ignore','pipe','pipe'],shell:false,cwd:path.dirname(config.binary)});
         } catch(error){finish({success:false,error:'Could not start whisper.cpp: '+error.message});return;}
         this.active={child,cancel:()=>{
           try{child.kill();}catch{}
@@ -215,7 +247,17 @@ class WhisperSpeechController {
             if(transcript.length>MAX_TRANSCRIPT) throw Error('Whisper returned an unexpectedly long transcript.');
             // Whisper CPP does not report a comparable calibrated confidence.
             // Never invent one to activate hands-free execution.
-            finish({success:true,text:transcript,language:'en'});
+            const detected = (() => {
+              const langLine = stderr.match(/auto-detected language:\s*([a-z]{2})/i);
+              if (langLine && effectiveLang === 'auto') return langLine[1].toLowerCase();
+              return effectiveLang;
+            })();
+            finish({
+              success:true,
+              text:transcript,
+              language:detected,
+              ...(fallbackWarning ? {warning:fallbackWarning} : {})
+            });
           }catch(error){finish({success:false,error:'Could not verify Whisper transcript: '+error.message});}
         });
         timer=setTimeout(()=>{
@@ -235,4 +277,4 @@ class WhisperSpeechController {
     return {success:true,cancelled:true};
   }
 }
-module.exports={WhisperSpeechController,validateWave,safeSelection,computeWhisperThreads,MAX_WAV_BYTES};
+module.exports={WhisperSpeechController,validateWave,safeSelection,computeWhisperThreads,isMultilingualModelFile,MAX_WAV_BYTES};

@@ -5,6 +5,10 @@ interface Props {
   onSend: (text: string) => void;
   onVoiceToggle: () => void;
   isListening: boolean;
+  isSpeaking?: boolean;
+  continuousConversation?: boolean;
+  onToggleContinuous?: () => void;
+  onStopVoice?: () => void;
   onOpenDashboard: () => void;
   onClose: () => void;
   suggestions?: string[];
@@ -18,6 +22,10 @@ export const CompactInput: React.FC<Props> = ({
   onSend,
   onVoiceToggle,
   isListening,
+  isSpeaking = false,
+  continuousConversation = false,
+  onToggleContinuous,
+  onStopVoice,
   onOpenDashboard,
   onClose,
   suggestions = [],
@@ -68,21 +76,44 @@ export const CompactInput: React.FC<Props> = ({
       className={`companio-input pointer-events-auto w-full max-w-[328px] mx-auto rounded-xl border p-2 box-border ${surfaceClass}`}
     >
       <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-        {/* Push-to-Talk Mic Button */}
+        {/* Push-to-Talk / Barge-in Mic Button */}
         <button
           type="button"
           onClick={onVoiceToggle}
-          title={isListening ? 'Stop listening' : 'Push to talk (Microphone)'}
-          aria-label={isListening ? 'Stop listening' : 'Start voice input'}
+          title={
+            isListening
+              ? 'Pause or stop listening'
+              : isSpeaking
+                ? 'Interrupt and speak'
+                : continuousConversation
+                  ? 'Start hands-free voice conversation'
+                  : 'Push to talk (Microphone)'
+          }
+          aria-label={isListening ? 'Stop listening' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
           aria-pressed={isListening}
           className={`shrink-0 p-2 rounded-lg transition-colors ${
             isListening
               ? 'bg-rose-600 text-white'
-              : subtleBtnClass
+              : continuousConversation
+                ? 'bg-rose-500/15 text-rose-600 border border-rose-500/40'
+                : subtleBtnClass
           }`}
         >
           {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
+
+        {/* Immediate Shutdown / Mute Voice Session when live or speaking */}
+        {(isListening || isSpeaking) && onStopVoice && (
+          <button
+            type="button"
+            onClick={onStopVoice}
+            title="Stop voice & mute immediately"
+            aria-label="Stop voice session"
+            className="shrink-0 px-2 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors"
+          >
+            Stop
+          </button>
+        )}
 
         {/* Text Input */}
         <input
@@ -164,6 +195,29 @@ export const CompactInput: React.FC<Props> = ({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Subtle voice status bar when microphone or continuous voice conversation is active */}
+      {(isListening || continuousConversation || onToggleContinuous) && (isListening || continuousConversation) && (
+        <div className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] px-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+          <span className="flex items-center gap-1.5 truncate">
+            <span className={`inline-block w-2 h-2 rounded-full ${isListening ? 'bg-rose-500 animate-pulse' : 'bg-amber-500'}`} />
+            {isListening ? 'Microphone live' : continuousConversation ? 'Hands-free conversation on' : ''}
+          </span>
+          {onToggleContinuous && (
+            <button
+              type="button"
+              onClick={onToggleContinuous}
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                continuousConversation
+                  ? 'bg-rose-600/15 text-rose-600 hover:bg-rose-600/25'
+                  : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {continuousConversation ? 'End live mode' : 'Go live'}
+            </button>
+          )}
         </div>
       )}
 
