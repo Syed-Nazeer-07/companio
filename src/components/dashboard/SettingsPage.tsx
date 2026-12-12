@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppSettings } from '../../types';
-import { Keyboard, Bell, Monitor, RotateCcw, Activity, RefreshCw, Power } from 'lucide-react';
+import { Keyboard, Bell, Monitor, RotateCcw, Activity, RefreshCw, Power, Eye, Shield } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { DEFAULT_SETTINGS } from '../../services/defaultSettings';
 
@@ -22,6 +22,77 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
   const [diagnostics, setDiagnostics] = useState<
     Awaited<ReturnType<typeof desktopBridge.getDesktopDiagnostics>> | null
   >(null);
+
+  const screenCfg = settings.screenAwareness || DEFAULT_SETTINGS.screenAwareness!;
+  const [excludedDraft, setExcludedDraft] = useState(() => (screenCfg.excludedApps || []).join(', '));
+  const [visibleWindows, setVisibleWindows] = useState<Array<{ hwnd: string; processName: string; windowTitle: string; isForeground: boolean }>>([]);
+  const [selectedWindowHandle, setSelectedWindowHandle] = useState<string>('');
+  const [screenPreview, setScreenPreview] = useState<any>(null);
+  const [screenBusy, setScreenBusy] = useState(false);
+  const [screenFeedback, setScreenFeedback] = useState<string>('');
+
+  useEffect(() => {
+    setExcludedDraft((settings.screenAwareness?.excludedApps || []).join(', '));
+  }, [settings.screenAwareness?.excludedApps]);
+
+  const updateScreenConfig = (patch: Partial<typeof screenCfg>) => {
+    const next = { ...screenCfg, ...patch };
+    onUpdateSettings({ screenAwareness: next });
+    if (!next.enabled) {
+      setScreenPreview(null);
+      setVisibleWindows([]);
+    }
+  };
+
+  const handleSaveExcludedApps = () => {
+    const parsed = excludedDraft
+      .split(',')
+      .map((s) => s.trim().toLowerCase().replace(/\.exe$/i, ''))
+      .filter(Boolean)
+      .slice(0, 30);
+    updateScreenConfig({ excludedApps: [...new Set(parsed)] });
+    setScreenFeedback('Application exclusion list saved.');
+  };
+
+  const handleRefreshWindows = async () => {
+    if (!isNativeDesktop() || !screenCfg.enabled) return;
+    setScreenFeedback('');
+    const res = await desktopBridge.listVisibleWindows();
+    if (res.success) {
+      setVisibleWindows(res.windows);
+      setScreenFeedback(`Found ${res.windows.length} non-sensitive window(s).`);
+    } else {
+      setScreenFeedback(res.error || 'Could not list visible windows.');
+    }
+  };
+
+  const handleCaptureScreenPreview = async (mode: 'active_window' | 'window_by_id' | 'fullscreen') => {
+    if (!isNativeDesktop() || screenBusy) return;
+    setScreenBusy(true);
+    setScreenFeedback('');
+    try {
+      const res = await desktopBridge.captureScreenContext({
+        mode,
+        windowHandle: mode === 'window_by_id' && selectedWindowHandle ? selectedWindowHandle : undefined
+      });
+      if (res.success && res.context) {
+        setScreenPreview(res.context);
+        setScreenFeedback(`Captured locally in ${res.context.captureLatencyMs || 0} ms (${res.context.redactionCount || 0} redaction(s)).`);
+      } else {
+        setScreenFeedback(res.error || 'Screen capture did not return readable context.');
+      }
+    } catch (error) {
+      setScreenFeedback(error instanceof Error ? error.message : 'Screen capture failed.');
+    } finally {
+      setScreenBusy(false);
+    }
+  };
+
+  const handleClearScreenPreview = async () => {
+    await desktopBridge.clearScreenContext();
+    setScreenPreview(null);
+    setScreenFeedback('In-memory screen context cleared.');
+  };
   useEffect(() => setShortcutDraft(settings.activationShortcut), [settings.activationShortcut]);
   useEffect(() => {
     let alive = true;
@@ -279,6 +350,208 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
           </div>
         </div>
       </div>
+
+      {/* Privacy-First On-Demand Screen Awareness */}
+      <section className="acrylic-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Eye className="h-4 w-4 text-zinc-800" />
+              Screen Awareness &amp; Privacy
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              On-demand inspection of your foreground or chosen window using Windows UI Automation and local WinRT OCR. Zero continuous screen recording, and password managers, InPrivate/Incognito tabs, and auth dialogs are automatically excluded.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            aria-label="Enable Screen Awareness"
+            checked={screenCfg.enabled}
+            onChange={(e) => updateScreenConfig({ enabled: e.target.checked })}
+            className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-zinc-900 rounded"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <span>
+              <strong className="block text-slate-800">UI Automation &amp; selected text</strong>
+              <span className="text-[11px] text-slate-500">Reads focused selection and control labels without touching clipboard</span>
+            </span>
+            <input
+              type="checkbox"
+              disabled={!screenCfg.enabled}
+              checked={screenCfg.includeAccessibilityTree}
+              onChange={(e) => updateScreenConfig({ includeAccessibilityTree: e.target.checked })}
+              className="h-4 w-4 accent-zinc-900 disabled:opacity-50"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <span>
+              <strong className="block text-slate-800">Local WinRT OCR (on device)</strong>
+              <span className="text-[11px] text-slate-500">Extracts visible text locally and deletes temporary frame immediately</span>
+            </span>
+            <input
+              type="checkbox"
+              disabled={!screenCfg.enabled}
+              checked={screenCfg.includeOcr}
+              onChange={(e) => updateScreenConfig({ includeOcr: e.target.checked })}
+              className="h-4 w-4 accent-zinc-900 disabled:opacity-50"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <span>
+              <strong className="block text-slate-800">Allow full-screen capture when asked</strong>
+              <span className="text-[11px] text-slate-500">Default stays scoped to a single window or region</span>
+            </span>
+            <input
+              type="checkbox"
+              disabled={!screenCfg.enabled}
+              checked={screenCfg.allowFullScreen}
+              onChange={(e) => updateScreenConfig({ allowFullScreen: e.target.checked })}
+              className="h-4 w-4 accent-zinc-900 disabled:opacity-50"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <span>
+              <strong className="block text-slate-800">Allow sending screen text to Cloud AI</strong>
+              <span className="text-[11px] text-slate-500">Off by default — keeps captured context strictly on this computer</span>
+            </span>
+            <input
+              type="checkbox"
+              disabled={!screenCfg.enabled}
+              checked={screenCfg.allowCloudTransmission}
+              onChange={(e) => updateScreenConfig({ allowCloudTransmission: e.target.checked })}
+              className="h-4 w-4 accent-zinc-900 disabled:opacity-50"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <label htmlFor="companio-excluded-apps" className="block text-xs font-bold text-slate-800">
+            Excluded applications (comma-separated)
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="companio-excluded-apps"
+              type="text"
+              value={excludedDraft}
+              onChange={(e) => setExcludedDraft(e.target.value)}
+              placeholder="e.g. signal, whatsapp, keepass"
+              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+            />
+            <button
+              type="button"
+              onClick={handleSaveExcludedApps}
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100"
+            >
+              Save exclusions
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+            Screen captures are never saved to long-term memory or disk history. Detected secrets/tokens are automatically redacted.
+          </p>
+        </div>
+
+        {screenCfg.enabled && (
+          <div className="space-y-3 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!isNativeDesktop() || screenBusy}
+                onClick={() => void handleCaptureScreenPreview('active_window')}
+                className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {screenBusy ? 'Capturing…' : 'Inspect Active Window'}
+              </button>
+              <button
+                type="button"
+                disabled={!isNativeDesktop() || screenBusy}
+                onClick={() => void (async () => {
+                  setScreenBusy(true);
+                  setScreenFeedback('');
+                  try {
+                    const res = await desktopBridge.pickScreenRegion();
+                    if (res.success && res.context) {
+                      setScreenPreview(res.context);
+                      setScreenFeedback(`Captured selected region in ${res.context.captureLatencyMs || 0} ms.`);
+                    } else if (!res.cancelled) {
+                      setScreenFeedback(res.error || 'Region selection failed.');
+                    }
+                  } finally {
+                    setScreenBusy(false);
+                  }
+                })()}
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+              >
+                Select Region
+              </button>
+              <button
+                type="button"
+                disabled={!isNativeDesktop() || screenBusy}
+                onClick={() => void handleRefreshWindows()}
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+              >
+                List Open Windows
+              </button>
+              {visibleWindows.length > 0 && (
+                <>
+                  <select
+                    aria-label="Select open window"
+                    value={selectedWindowHandle}
+                    onChange={(e) => setSelectedWindowHandle(e.target.value)}
+                    className="max-w-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                  >
+                    <option value="">Choose window…</option>
+                    {visibleWindows.map((w) => (
+                      <option key={w.hwnd} value={w.hwnd}>
+                        {w.processName}: {w.windowTitle.slice(0, 48)}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedWindowHandle && (
+                    <button
+                      type="button"
+                      disabled={screenBusy}
+                      onClick={() => void handleCaptureScreenPreview('window_by_id')}
+                      className="rounded-lg border border-zinc-900 bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-200"
+                    >
+                      Inspect Selected
+                    </button>
+                  )}
+                </>
+              )}
+              {screenPreview && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearScreenPreview()}
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  Clear Context
+                </button>
+              )}
+            </div>
+            {screenFeedback && <p role="status" className="text-xs text-slate-600">{screenFeedback}</p>}
+            {screenPreview && (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-zinc-900">{screenPreview.processName} — {screenPreview.windowTitle}</strong>
+                  <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-800">
+                    {screenPreview.sourceLabel || 'Local'} · {screenPreview.redactionCount || 0} redacted
+                  </span>
+                </div>
+                {screenPreview.ocrWarning && <p className="text-[11px] text-amber-700">{screenPreview.ocrWarning}</p>}
+                {screenPreview.ocrText && (
+                  <p className="max-h-24 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-slate-600">
+                    {screenPreview.ocrText.slice(0, 450)}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Honest, read-only diagnostics for actual Windows installation. */}
       <section className="acrylic-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">

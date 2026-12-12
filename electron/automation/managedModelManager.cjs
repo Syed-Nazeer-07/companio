@@ -121,6 +121,32 @@ const MODEL_CATALOG = Object.freeze({
     jinja: true,
     url: 'https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf',
     sha256: '7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5'
+  }),
+  'smolvlm-500m': Object.freeze({
+    id: 'smolvlm-500m',
+    name: 'SmolVLM 500M Instruct (Optional Vision)',
+    tier: 'vision',
+    badge: 'Optional Vision',
+    multimodal: true,
+    description: 'Compact Apache-2.0 multimodal VLM (~4.6-8.7s ARM64 CPU, ~1.0 GB RAM) for optional screenshot & UI visual comprehension alongside WinRT OCR.',
+    paramsLabel: '500M Q8_0 + mmproj',
+    license: 'Apache-2.0',
+    sourceRepo: 'ggml-org/SmolVLM-500M-Instruct-GGUF',
+    filename: 'SmolVLM-500M-Instruct-Q8_0.gguf',
+    modelSizeBytes: 436806912,
+    sizeBytes: 545590272,
+    sizeDisplay: '520 MB',
+    estimatedRamMB: 1010,
+    minRamGB: 8,
+    recommendedRamGB: 8,
+    disableThinking: true,
+    jinja: true,
+    url: 'https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/SmolVLM-500M-Instruct-Q8_0.gguf',
+    sha256: '9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4',
+    mmprojFilename: 'mmproj-SmolVLM-500M-Instruct-Q8_0.gguf',
+    mmprojSizeBytes: 108783360,
+    mmprojUrl: 'https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-500M-Instruct-Q8_0.gguf',
+    mmprojSha256: 'd1eb8b6b23979205fdf63703ed10f788131a3f812c7b1f72e0119d5d81295150'
   })
 });
 
@@ -397,11 +423,24 @@ class ManagedModelManager {
       try {
         const marker = JSON.parse(fs.readFileSync(filePath + '.verified.json', 'utf8'));
         const stat = fs.statSync(filePath);
-        return (
+        const mainOk = (
           marker.sha256 === catalog.sha256 &&
           marker.fileSize === stat.size &&
           isValidGgufHeader(filePath)
         );
+        if (!mainOk) return false;
+        if (catalog.mmprojFilename) {
+          const mmPath = path.join(this.modelsDir, catalog.mmprojFilename);
+          if (!fs.existsSync(mmPath)) return false;
+          const mmMarker = JSON.parse(fs.readFileSync(mmPath + '.verified.json', 'utf8'));
+          const mmStat = fs.statSync(mmPath);
+          return (
+            mmMarker.sha256 === catalog.mmprojSha256 &&
+            mmMarker.fileSize === mmStat.size &&
+            isValidGgufHeader(mmPath)
+          );
+        }
+        return true;
       } catch {
         return false;
       }
@@ -425,7 +464,8 @@ class ManagedModelManager {
       'qwen2.5-1.5b': 'Recommended balance · Fast ARM64/x64 throughput · Strong reasoning & commands',
       'qwen3-1.7b': 'Higher reasoning depth · Compact 1.03 GB footprint · Thinking-capable Qwen 3',
       'smollm2-1.7b': 'Lightweight instruction tuning · Smooth CPU speed · Everyday conversation',
-      'qwen3-4b': 'Highest accuracy & multi-step planning · Needs 16+ GB RAM · Slower on CPU'
+      'qwen3-4b': 'Highest accuracy & multi-step planning · Needs 16+ GB RAM · Slower on CPU',
+      'smolvlm-500m': 'Optional multimodal vision · Reads screen images & UI layout · Never forced'
     };
     const builtIn = Object.values(this.catalog).map((m) => {
       const filePath = path.join(this.modelsDir, m.filename);
@@ -504,6 +544,7 @@ class ManagedModelManager {
       runtimeExecutable,
       activeModelId: activeModel ? activeModel.id : null,
       activeModel,
+      multimodal: Boolean(activeModel?.multimodal),
       anyModelInstalled,
       models,
       hardware,
@@ -537,6 +578,7 @@ class ManagedModelManager {
     return {
       modelId: active.id,
       modelPath: active.filePath,
+      mmprojPath: active.mmprojFilename ? path.join(this.modelsDir, active.mmprojFilename) : null,
       executablePath,
       backend: variant.backend,
       disableThinking: Boolean(active.disableThinking),
@@ -951,7 +993,7 @@ class ManagedModelManager {
         url: meta.url,
         targetPath,
         expectedSha256: meta.sha256,
-        expectedSizeBytes: meta.sizeBytes,
+        expectedSizeBytes: meta.modelSizeBytes || meta.sizeBytes,
         onProgress
       });
 
@@ -974,8 +1016,40 @@ class ManagedModelManager {
         }, null, 2)
       );
 
+      let mmprojSize = 0;
+      if (meta.mmprojFilename && meta.mmprojUrl) {
+        const mmPath = path.join(this.modelsDir, meta.mmprojFilename);
+        const mmDl = await this.#downloadFileResilient({
+          id: meta.id + ':mmproj',
+          kind: 'model',
+          url: meta.mmprojUrl,
+          targetPath: mmPath,
+          expectedSha256: meta.mmprojSha256,
+          expectedSizeBytes: meta.mmprojSizeBytes,
+          onProgress
+        });
+        if (!isValidGgufHeader(mmPath)) {
+          try { fs.unlinkSync(mmPath); } catch {}
+          return {
+            success: false,
+            corrupted: true,
+            error: 'Downloaded multimodal projector does not have a valid GGUF header.'
+          };
+        }
+        fs.writeFileSync(
+          mmPath + '.verified.json',
+          JSON.stringify({
+            modelId: meta.id + ':mmproj',
+            sha256: meta.mmprojSha256,
+            fileSize: mmDl.fileSize,
+            installedAt: new Date().toISOString()
+          }, null, 2)
+        );
+        mmprojSize = mmDl.fileSize || 0;
+      }
+
       this.setActiveModel(meta.id);
-      return { success: true, reused: false, model: meta, filePath: targetPath, fileSize: dl.fileSize };
+      return { success: true, reused: false, model: meta, filePath: targetPath, fileSize: dl.fileSize + mmprojSize };
     } catch (err) {
       return {
         success: false,
@@ -1052,6 +1126,12 @@ class ManagedModelManager {
       try { fs.unlinkSync(targetPath); } catch {}
       try { fs.unlinkSync(targetPath + '.verified.json'); } catch {}
       try { fs.unlinkSync(targetPath + '.part'); } catch {}
+      if (catalog.mmprojFilename) {
+        const mmPath = path.join(this.modelsDir, catalog.mmprojFilename);
+        try { fs.unlinkSync(mmPath); } catch {}
+        try { fs.unlinkSync(mmPath + '.verified.json'); } catch {}
+        try { fs.unlinkSync(mmPath + '.part'); } catch {}
+      }
       const patch = {};
       if (cfg.activeModelId === modelId) {
         const remaining = this.listModels().find((m) => m.id !== modelId && m.installed);

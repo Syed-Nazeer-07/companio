@@ -697,6 +697,11 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                             Recommended
                           </span>
                         )}
+                        {model.multimodal && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                            Vision
+                          </span>
+                        )}
                         {model.installed && isActive && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 text-white">
                             Active

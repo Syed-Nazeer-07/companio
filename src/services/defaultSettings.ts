@@ -55,5 +55,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
     transparentClickthrough: true,
     companionMode: 'floating',
     showHistorySuggestions: true
+  },
+  screenAwareness: {
+    enabled: false,
+    allowFullScreen: false,
+    allowCloudTransmission: false,
+    excludedApps: [],
+    includeAccessibilityTree: true,
+    includeOcr: true,
+    freshnessSeconds: 90
   }
 };

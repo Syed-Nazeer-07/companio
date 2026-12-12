@@ -115,6 +115,36 @@ export interface OverlayConfig {
   showHistorySuggestions?: boolean;
 }
 
+export interface ScreenAwarenessConfig {
+  enabled: boolean;
+  allowFullScreen: boolean;
+  allowCloudTransmission: boolean;
+  excludedApps: string[];
+  includeAccessibilityTree: boolean;
+  includeOcr: boolean;
+  freshnessSeconds: number;
+}
+
+export interface ScreenContextSnapshot {
+  id: string;
+  mode: 'active_window' | 'window_by_id' | 'region' | 'fullscreen';
+  processName: string;
+  windowTitle: string;
+  bounds?: { x: number; y: number; width: number; height: number } | null;
+  selectedText: string;
+  controlsSummary: string;
+  ocrText: string;
+  ocrLatencyMs?: number;
+  ocrWarning?: string;
+  captureLatencyMs?: number;
+  capturedAt: number;
+  ageMs?: number;
+  stale?: boolean;
+  redactionCount?: number;
+  sourceLabel?: string;
+  imageDataUrl?: string;
+}
+
 export interface AppSettings {
   firstTimeSetupDone: boolean;
   theme: 'dark' | 'light' | 'system';
@@ -125,6 +155,7 @@ export interface AppSettings {
   ai: AiConfig;
   voice: VoiceConfig;
   overlay: OverlayConfig;
+  screenAwareness?: ScreenAwarenessConfig;
 }
 
 export interface TaskStep {

@@ -160,6 +160,16 @@ const desktopAPI = {
     return () => ipcRenderer.removeListener('download-model-progress', handler);
   },
 
+  // Privacy-first on-demand screen context & UI Automation
+  getScreenAwarenessStatus: () => ipcRenderer.invoke('screen-context-get-status'),
+  setScreenAwarenessConfig: (config) => ipcRenderer.invoke('screen-context-set-config', config),
+  listVisibleWindows: () => ipcRenderer.invoke('screen-context-list-windows'),
+  captureScreenContext: (options) => ipcRenderer.invoke('screen-context-capture', options),
+  cancelScreenCapture: () => ipcRenderer.invoke('screen-context-cancel'),
+  clearScreenContext: () => ipcRenderer.invoke('screen-context-clear'),
+  getCurrentScreenContext: (options) => ipcRenderer.invoke('screen-context-get-current', options),
+  pickScreenRegion: () => ipcRenderer.invoke('screen-context-pick-region'),
+
   // State sync between overlay and dashboard
   onStateUpdate: (callback) => {
     const handler = (_, state) => callback(state);

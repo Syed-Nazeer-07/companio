@@ -46,6 +46,14 @@ interface CompanioDesktopAPI {
   verifyWhisperRuntime?: () => Promise<{success:boolean;verified:boolean;arch?:string;executable?:string;model?:string;output?:string;error?:string}>;
   onWhisperBinaryProgress?: (callback:(progress:{stage:string;received:number;total:number;percent:number})=>void) => () => void;
   onWhisperModelProgress?: (callback:(progress:{received:number;total:number;percent:number})=>void) => () => void;
+  getScreenAwarenessStatus?: () => Promise<any>;
+  setScreenAwarenessConfig?: (config: any) => Promise<any>;
+  listVisibleWindows?: () => Promise<{ success: boolean; blocked?: boolean; windows: Array<{ hwnd: string; processName: string; windowTitle: string; isForeground: boolean; bounds?: { x: number; y: number; width: number; height: number } }>; error?: string }>;
+  captureScreenContext?: (options?: { mode?: 'active_window' | 'window_by_id' | 'region' | 'fullscreen'; windowHandle?: string; region?: { x: number; y: number; width: number; height: number }; includeImage?: boolean }) => Promise<{ success: boolean; blocked?: boolean; sensitive?: boolean; cancelled?: boolean; context?: any; error?: string }>;
+  cancelScreenCapture?: () => Promise<{ success: boolean; cancelled: boolean }>;
+  clearScreenContext?: () => Promise<{ success: boolean; cleared: boolean }>;
+  getCurrentScreenContext?: (options?: { includeImage?: boolean }) => Promise<{ success: boolean; context: any | null }>;
+  pickScreenRegion?: () => Promise<{ success: boolean; blocked?: boolean; sensitive?: boolean; cancelled?: boolean; context?: any; error?: string }>;
   onStateUpdate: (callback: (state: any) => void) => () => void;
   sendStateUpdate: (state: any) => void;
   listLocalAiModels?: (options: { endpoint?: string }) => Promise<{ success: boolean; models: string[]; error?: string }>;
@@ -73,6 +81,7 @@ interface CompanioDesktopAPI {
     maxTokens?: number;
     stream?: boolean;
     requestId?: string;
+    imageDataUrl?: string;
   }) => Promise<{ success: boolean; reply?: string; ttftMs?: number; totalMs?: number; tokensPerSec?: number; modelId?: string; cancelled?: boolean; error?: string }>;
   cancelManagedAiChat?: () => Promise<{ success: boolean; cancelled: boolean }>;
   planManagedAiStructured?: (options: {
@@ -592,6 +601,7 @@ export const desktopBridge = {
     maxTokens?: number;
     stream?: boolean;
     requestId?: string;
+    imageDataUrl?: string;
   }): ReturnType<NonNullable<CompanioDesktopAPI['chatManagedAi']>> {
     const api = getDesktopAPI();
     return api?.chatManagedAi
@@ -616,6 +626,48 @@ export const desktopBridge = {
     return api?.planManagedAiStructured
       ? api.planManagedAiStructured(options)
       : { success: false, error: 'Managed structured planning requires the desktop app.' };
+  },
+
+  async getScreenAwarenessStatus() {
+    const api = getDesktopAPI();
+    return api?.getScreenAwarenessStatus
+      ? await api.getScreenAwarenessStatus()
+      : { supported: false, enabled: false, allowFullScreen: false, allowCloudTransmission: false, excludedApps: [], includeAccessibilityTree: true, includeOcr: true, freshnessSeconds: 90, busy: false, hasContext: false, contextSummary: null };
+  },
+
+  async setScreenAwarenessConfig(config: any) {
+    const api = getDesktopAPI();
+    return api?.setScreenAwarenessConfig ? await api.setScreenAwarenessConfig(config) : { enabled: false };
+  },
+
+  async listVisibleWindows() {
+    const api = getDesktopAPI();
+    return api?.listVisibleWindows ? await api.listVisibleWindows() : { success: false, windows: [], error: 'Window listing requires the Windows desktop app.' };
+  },
+
+  async captureScreenContext(options?: { mode?: 'active_window' | 'window_by_id' | 'region' | 'fullscreen'; windowHandle?: string; region?: { x: number; y: number; width: number; height: number }; includeImage?: boolean }) {
+    const api = getDesktopAPI();
+    return api?.captureScreenContext ? await api.captureScreenContext(options) : { success: false, error: 'Screen awareness requires the Windows desktop app.' };
+  },
+
+  async cancelScreenCapture() {
+    const api = getDesktopAPI();
+    return api?.cancelScreenCapture ? await api.cancelScreenCapture() : { success: false, cancelled: false };
+  },
+
+  async clearScreenContext() {
+    const api = getDesktopAPI();
+    return api?.clearScreenContext ? await api.clearScreenContext() : { success: true, cleared: true };
+  },
+
+  async getCurrentScreenContext(options?: { includeImage?: boolean }) {
+    const api = getDesktopAPI();
+    return api?.getCurrentScreenContext ? await api.getCurrentScreenContext(options) : { success: true, context: null };
+  },
+
+  async pickScreenRegion() {
+    const api = getDesktopAPI();
+    return api?.pickScreenRegion ? await api.pickScreenRegion() : { success: false, error: 'Region selection requires the Windows desktop app.' };
   },
 
   onManagedAiProgress(callback: (progress: any) => void): () => void {

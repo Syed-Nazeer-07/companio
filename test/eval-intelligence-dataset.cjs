@@ -378,4 +378,9 @@ test('Phase 11 intelligence expansion: recap follow-ups, safe replay, relative a
   const hindiVolCmd = await engine.planTask('Awaaz kam karo', aiConfig);
   assert.equal(hindiVolCmd.steps[0]?.tool, 'win.volume.change');
   assert.equal(hindiVolCmd.steps[0]?.params?.delta, -15);
+
+  // 10. Screen-awareness query stays conversational & strictly off when disabled
+  const screenDisabled = await engine.planTask('Explain what is on my screen', aiConfig);
+  assert.equal(screenDisabled.steps.length, 0);
+  assert.match(screenDisabled.finalMessage, /turned off|desktop app/i);
 });

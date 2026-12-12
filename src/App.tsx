@@ -34,7 +34,8 @@ const mergeSettings = (saved: Partial<AppSettings> = {}): AppSettings => {
     character: { ...DEFAULT_SETTINGS.character, ...validSection(saved.character) },
     ai: { ...DEFAULT_SETTINGS.ai, ...validSection(saved.ai) },
     voice: { ...DEFAULT_SETTINGS.voice, ...migratedVoice },
-    overlay: { ...DEFAULT_SETTINGS.overlay, ...validSection(saved.overlay) }
+    overlay: { ...DEFAULT_SETTINGS.overlay, ...validSection(saved.overlay) },
+    screenAwareness: { ...DEFAULT_SETTINGS.screenAwareness!, ...validSection(saved.screenAwareness) }
   };
 };
 
@@ -129,6 +130,7 @@ export const App: React.FC = () => {
   // Signal readiness only after the overlay UI and its listeners are mounted.
   useEffect(() => {
     if (!historyReady || viewMode !== 'overlay' || !isNativeDesktop()) return;
+    void desktopBridge.setScreenAwarenessConfig(settingsRef.current.screenAwareness || DEFAULT_SETTINGS.screenAwareness!).catch(() => {});
     void desktopBridge.notifyOverlayReady().catch(error => {
       console.error('[Companio] Could not confirm overlay readiness:', error);
     });
@@ -141,6 +143,9 @@ export const App: React.FC = () => {
     settingsRef.current = updated;
     setSettings(updated);
     dbService.saveSettings(updated);
+    if (newSettings.screenAwareness && updated.screenAwareness) {
+      void desktopBridge.setScreenAwarenessConfig(updated.screenAwareness).catch(() => {});
+    }
     desktopBridge.sendStateUpdate(updated);
   };
 

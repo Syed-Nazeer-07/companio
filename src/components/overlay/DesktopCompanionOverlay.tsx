@@ -37,6 +37,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
   const [voiceAlternatives, setVoiceAlternatives] = useState<string[]>([]);
   const [audioLevel, setAudioLevel] = useState<number>(0);
+  const [isCapturingScreen, setIsCapturingScreen] = useState<boolean>(false);
+  const [screenContextSummary, setScreenContextSummary] = useState<{ processName: string; windowTitle: string; stale?: boolean; sourceLabel?: string } | null>(null);
   const [isSleeping, setIsSleeping] = useState<boolean>(false);
   const [isPetted, setIsPetted] = useState<boolean>(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -211,6 +213,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsPetted(false);
     speechService.stopListening();
     speechService.stopSpeaking();
+    void desktopBridge.cancelScreenCapture?.().catch(() => {});
+    void desktopBridge.clearScreenContext?.().catch(() => {});
+    setIsCapturingScreen(false);
+    setScreenContextSummary(null);
     setIsListeningVoice(false);
     setIsInputOpen(false);
     setVoiceTranscript(null);
@@ -413,6 +419,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     void desktopBridge.cancelManagedAiChat();
     speechService.stopListening();
     speechService.stopSpeaking();
+    void desktopBridge.cancelScreenCapture?.().catch(() => {});
+    void desktopBridge.clearScreenContext?.().catch(() => {});
+    setIsCapturingScreen(false);
+    setScreenContextSummary(null);
     setIsListeningVoice(false);
     setAudioLevel(0);
     setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
@@ -526,6 +536,45 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     );
   };
 
+  const handleCaptureScreen = async () => {
+    if (settings.screenAwareness?.enabled !== true) {
+      setBubbleText('Screen awareness is turned off. Enable it in Settings → Screen Awareness to inspect your active window locally.');
+      return;
+    }
+    setIsCapturingScreen(true);
+    setBubbleText('Inspecting active window locally (OCR & UI Automation)…');
+    try {
+      const res = await desktopBridge.captureScreenContext({ mode: 'active_window' });
+      if (res.cancelled) {
+        setBubbleText('Screen capture cancelled.');
+      } else if (res.success && res.context) {
+        setScreenContextSummary({
+          processName: res.context.processName,
+          windowTitle: res.context.windowTitle,
+          stale: false,
+          sourceLabel: res.context.sourceLabel
+        });
+        setBubbleText(`Ready (${res.context.processName}). Ask anything about "${res.context.windowTitle.slice(0, 48)}".`);
+      } else {
+        setBubbleText(res.error || 'Could not inspect active window.');
+      }
+    } finally {
+      setIsCapturingScreen(false);
+    }
+  };
+
+  const handleCancelScreenCapture = () => {
+    void desktopBridge.cancelScreenCapture?.();
+    setIsCapturingScreen(false);
+    setBubbleText('Screen capture cancelled.');
+  };
+
+  const handleClearScreenContext = () => {
+    void desktopBridge.clearScreenContext?.();
+    setScreenContextSummary(null);
+    setBubbleText('Screen context cleared.');
+  };
+
   const handleVoiceToggle = (allowFromSleeping = false) => {
     startVoiceSession(allowFromSleeping);
   };
@@ -613,7 +662,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       : () => {};
 
     try {
-      const plan = await agentEngine.planTask(query, settings.ai, { requestId: streamReqId, stream: true });
+      const plan = await agentEngine.planTask(query, settings.ai, {
+        requestId: streamReqId,
+        stream: true,
+        attachScreenContext: Boolean(screenContextSummary)
+      });
       if (requestId !== requestIdRef.current) return;
       setActivePlan(plan);
       if (plan.reactionId) setReactionId(plan.reactionId);
@@ -881,6 +934,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     continuousActiveRef.current = false;
     speechService.stopListening();
     speechService.stopSpeaking();
+    void desktopBridge.cancelScreenCapture?.().catch(() => {});
+    void desktopBridge.clearScreenContext?.().catch(() => {});
+    setIsCapturingScreen(false);
+    setScreenContextSummary(null);
     requestIdRef.current++;
     agentEngine.cancelActiveTask();
     if (approvalResolverRef.current) resolveApproval(false);
@@ -961,6 +1018,12 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             }}
             voiceTranscript={voiceTranscript}
             voiceAlternatives={voiceAlternatives}
+            screenAwarenessEnabled={settings.screenAwareness?.enabled === true}
+            isCapturingScreen={isCapturingScreen}
+            screenContextSummary={screenContextSummary}
+            onCaptureScreen={() => void handleCaptureScreen()}
+            onCancelScreenCapture={handleCancelScreenCapture}
+            onClearScreenContext={handleClearScreenContext}
             activationShortcut={settings.activationShortcut}
             onOpenDashboard={onOpenDashboard}
             onClose={closeChatPanel}

@@ -4,7 +4,14 @@ import { dbService } from './dbService';
 import { evaluateArithmetic } from './arithmetic';
 import { isCommandRequest } from './intentSafety';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
-import { getCharacterSystemPersona, generateBuiltInCharacterReply, buildMultilingualPromptHint } from './hybridRouter';
+import {
+  getCharacterSystemPersona,
+  generateBuiltInCharacterReply,
+  buildMultilingualPromptHint,
+  detectScreenContextQuery,
+  buildSafeScreenPromptBlock,
+  ScreenContextForPrompt
+} from './hybridRouter';
 
 // Only recent plain conversation is eligible; never feed action logs or notes into planning.
 export function recentConversation(messages: ChatMessage[], currentQuery: string) {
@@ -81,7 +88,16 @@ export function trySolveMathExpression(query: string): string | null {
 }
 
   // Conversational response with local desktop inference and deterministic offline utilities
-export async function generateConversationalResponse(query: string, aiConfig?: AiConfig): Promise<string> {
+export interface ConversationOptions {
+  screenContext?: ScreenContextForPrompt & { imageDataUrl?: string };
+  allowCloudScreen?: boolean;
+}
+
+export async function generateConversationalResponse(
+  query: string,
+  aiConfig?: AiConfig,
+  convOptions?: ConversationOptions
+): Promise<string> {
     const q = query.toLowerCase().trim();
 
     // 1. Math Calculation Solver (prefixed or bare expressions — instant 0ms evaluation)
@@ -119,13 +135,29 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
     }
     const basePersona = aiConfig?.systemPrompt?.trim() || getCharacterSystemPersona(aiConfig?.personality);
     const langHint = buildMultilingualPromptHint(query);
+    const screenCtx = convOptions?.screenContext;
+    const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';
     const systemWithMemory = [basePersona, langHint, memoryBlock]
       .filter(Boolean)
       .join('\n\n')
       .slice(0, 2600);
+    const promptWithScreen = screenBlock ? `${query}\n\n${screenBlock}` : query;
     const convHistory = aiConfig?.useConversationContext === false
       ? undefined
       : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);
+
+    const summarizeScreenLocally = (ctx: NonNullable<ConversationOptions['screenContext']>): string => {
+      const bits: string[] = [`Active window: ${ctx.windowTitle} (${ctx.processName || 'desktop'}).`];
+      if (ctx.selectedText?.trim()) {
+        bits.push(`Selected text: "${ctx.selectedText.trim().slice(0, 240)}"`);
+      }
+      if (ctx.ocrText?.trim()) {
+        bits.push(`Visible text: ${ctx.ocrText.trim().slice(0, 320)}`);
+      } else if (ctx.controlsSummary?.trim()) {
+        bits.push(`Visible UI items: ${ctx.controlsSummary.split('\n').slice(0, 5).join(', ')}`);
+      }
+      return bits.join(' ');
+    };
 
     // Local mode must use the selected model or report a real error.
     // Never silently fall back to a canned reply when the server is offline.
@@ -133,7 +165,7 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
       const result = await desktopBridge.chatLocalAi({
         endpoint: aiConfig.localEndpoint,
         model: aiConfig.model || 'llama3.2:1b',
-        prompt: query,
+        prompt: promptWithScreen,
         history: aiConfig.useConversationContext === true ? convHistory : undefined,
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
@@ -145,11 +177,14 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
     }
 
     if (aiConfig?.provider && ['openai', 'gemini', 'anthropic', 'groq', 'openrouter', 'custom_openai'].includes(aiConfig.provider)) {
+      if (screenBlock && convOptions?.allowCloudScreen !== true) {
+        return 'Screen context stayed on your device because uploading screen content to cloud AI is turned off in Settings -> Screen Awareness. Enable external cloud sharing explicitly or switch to Local AI.';
+      }
       const result = await desktopBridge.chatCloudAi({
         provider: aiConfig.provider as 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai',
         model: aiConfig.model,
         customEndpoint: aiConfig.cloudCustomEndpoint,
-        prompt: query,
+        prompt: promptWithScreen,
         history: aiConfig.useConversationContext === true ? convHistory : undefined,
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
@@ -166,10 +201,11 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
         : null;
       if (managedStatus?.ready && typeof desktopBridge.chatManagedAi === 'function') {
         const res = await desktopBridge.chatManagedAi({
-          prompt: query,
+          prompt: promptWithScreen,
           history: convHistory,
           systemPrompt: systemWithMemory,
-          temperature: aiConfig.temperature
+          temperature: aiConfig.temperature,
+          imageDataUrl: (managedStatus?.multimodal && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
         }).catch(() => null);
         if (res?.success && res.reply) {
           return res.reply;
@@ -180,6 +216,13 @@ export async function generateConversationalResponse(query: string, aiConfig?: A
       } else if (aiConfig?.provider === 'managed_local') {
         throw new Error('Managed Local AI is not installed or ready yet. Install a model in AI Intelligence Settings or switch to Smart Hybrid Auto.');
       }
+    }
+
+    if (screenCtx) {
+      return summarizeScreenLocally(screenCtx);
+    }
+    if (detectScreenContextQuery(query)) {
+      return 'Screen awareness is currently turned off or has no readable window context. Enable it in Settings -> Screen Awareness to let me inspect your active window locally.';
     }
 
     if (/^what\s+do\s+you\s+remember(?:\s+about\b|\s*$)/i.test(q)) {

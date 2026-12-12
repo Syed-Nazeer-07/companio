@@ -155,6 +155,8 @@ class ManagedLlmRuntime {
       port: running ? this.port : null,
       modelId: this.activeConfig?.modelId || null,
       modelPath: this.activeConfig?.modelPath || null,
+      mmprojPath: this.activeConfig?.mmprojPath || null,
+      multimodal: Boolean(this.activeConfig?.mmprojPath),
       backend: this.activeConfig?.backend || null,
       performanceMode: this.performanceMode,
       lastUsedAt: this.lastUsedAt,
@@ -219,12 +221,19 @@ class ManagedLlmRuntime {
     if (!fs.existsSync(config.modelPath)) {
       throw new Error(`Managed model file not found: ${config.modelPath}`);
     }
+    const mmprojPath = typeof config.mmprojPath === 'string' && config.mmprojPath.trim()
+      ? config.mmprojPath.trim()
+      : null;
+    if (mmprojPath && !fs.existsSync(mmprojPath)) {
+      throw new Error(`Managed multimodal projector file not found: ${mmprojPath}`);
+    }
 
     if (
       this.child &&
       this.child.exitCode === null &&
       this.activeConfig &&
       this.activeConfig.modelPath === config.modelPath &&
+      (this.activeConfig.mmprojPath || null) === mmprojPath &&
       this.activeConfig.executablePath === config.executablePath &&
       (this.activeConfig.backend || 'cpu') === (config.backend || 'cpu') &&
       Boolean(this.activeConfig.disableThinking) === Boolean(config.disableThinking)
@@ -277,6 +286,9 @@ class ManagedLlmRuntime {
       '--n-gpu-layers', String(gpuLayers),
       '--no-webui'
     ];
+    if (config.mmprojPath) {
+      args.push('--mmproj', config.mmprojPath);
+    }
     if (config.disableThinking) {
       args.push('--reasoning-budget', '0');
     }
@@ -298,6 +310,7 @@ class ManagedLlmRuntime {
     this.activeConfig = {
       modelId: config.modelId || path.basename(config.modelPath),
       modelPath: config.modelPath,
+      mmprojPath: config.mmprojPath || null,
       executablePath: config.executablePath,
       backend,
       ctxSize,
@@ -433,13 +446,25 @@ class ManagedLlmRuntime {
           ? options.systemPrompt.trim().slice(0, 3200)
           : 'You are Companio, a concise and helpful Windows desktop companion.';
 
+      const validImageUrl = typeof options.imageDataUrl === 'string' &&
+        /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(options.imageDataUrl) &&
+        options.imageDataUrl.length <= 750_000 &&
+        Boolean(this.activeConfig?.mmprojPath);
+
+      const userContent = validImageUrl
+        ? [
+            { type: 'image_url', image_url: { url: options.imageDataUrl } },
+            { type: 'text', text: prompt }
+          ]
+        : prompt;
+
       const history = Array.isArray(options.history) ? options.history.slice(-10) : [];
       const messages = [
         { role: 'system', content: systemPrompt },
         ...history
           .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
           .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) })),
-        { role: 'user', content: prompt }
+        { role: 'user', content: userContent }
       ];
 
       const temperature =

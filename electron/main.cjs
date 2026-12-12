@@ -38,6 +38,7 @@ const { createDebouncedWork } = require('./automation/debouncedWork.cjs');
 const { createActivationGate } = require('./automation/activationGate.cjs');
 const { captureScreenshotWithFallback } = require('./automation/screenshotFallback.cjs');
 const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse, computeOverlayPollDelayMs } = require('./automation/overlayHitTest.cjs');
+const { ScreenContextController } = require('./automation/screenContextController.cjs');
 
 let overlayWindow = null;
 let dashboardWindow = null;
@@ -92,6 +93,7 @@ const managedModelManager = new ManagedModelManager({
   runtime: managedLlmRuntime
 });
 const captureScreenshot = () => captureScreenshotWithFallback({winAppsController, desktopCapturer, screen});
+const screenContextController = new ScreenContextController({ desktopCapturer, screen });
 
 function broadcastManagedAiEvent(channel, payload) {
   for (const win of [dashboardWindow, overlayWindow, setupWindow]) {
@@ -1261,6 +1263,95 @@ secureHandle('whisper-transcribe', (_event, wav, language = 'en') => {
 });
 secureHandle('whisper-cancel', () => whisperSpeech.cancel());
 
+// Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)
+secureHandle('screen-context-get-status', () => screenContextController.getStatus());
+secureHandle('screen-context-set-config', (_event, config) => screenContextController.setConfig(config));
+secureHandle('screen-context-list-windows', () => screenContextController.listVisibleWindows());
+secureHandle('screen-context-capture', (_event, options) => screenContextController.captureContext(options && typeof options === 'object' ? options : {}));
+secureHandle('screen-context-cancel', () => screenContextController.cancelCapture());
+secureHandle('screen-context-clear', () => screenContextController.clearContext());
+secureHandle('screen-context-get-current', (_event, options) => ({
+  success: true,
+  context: screenContextController.getCurrentContext(options && typeof options === 'object' ? options : {})
+}));
+let activeRegionPicker = null;
+secureHandle('screen-context-pick-region', async () => {
+  if (!screenContextController.getStatus().enabled) {
+    return { success: false, blocked: true, error: 'Screen awareness is turned off. Enable it in Settings -> Screen Awareness first.' };
+  }
+  if (activeRegionPicker && !activeRegionPicker.isDestroyed()) {
+    try { activeRegionPicker.close(); } catch {}
+    activeRegionPicker = null;
+  }
+  const primary = screen.getPrimaryDisplay();
+  const dispBounds = primary?.bounds || { x: 0, y: 0, width: 1920, height: 1080 };
+  const selection = await new Promise((resolve) => {
+    let settled = false;
+    let picker = null;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      if (activeRegionPicker === picker) activeRegionPicker = null;
+      if (picker && !picker.isDestroyed()) {
+        try { picker.destroy(); } catch {}
+      }
+      resolve(val);
+    };
+    const timer = setTimeout(() => done({ cancelled: true }), 45000);
+    picker = new BrowserWindow({
+      x: dispBounds.x,
+      y: dispBounds.y,
+      width: dispBounds.width,
+      height: dispBounds.height,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      movable: false,
+      fullscreenable: false,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true
+      }
+    });
+    activeRegionPicker = picker;
+    picker.on('closed', () => { clearTimeout(timer); done({ cancelled: true }); });
+    picker.on('page-title-updated', (e, title) => {
+      e.preventDefault();
+      if (title === 'CANCEL') {
+        clearTimeout(timer);
+        done({ cancelled: true });
+      } else if (typeof title === 'string' && title.startsWith('REGION:')) {
+        clearTimeout(timer);
+        try {
+          const rect = JSON.parse(title.slice(7));
+          done({ region: { x: rect.x + dispBounds.x, y: rect.y + dispBounds.y, width: rect.width, height: rect.height } });
+        } catch {
+          done({ cancelled: true });
+        }
+      }
+    });
+    const html = `<!doctype html><html><body style="margin:0;overflow:hidden;background:rgba(15,23,42,0.22);cursor:crosshair;user-select:none;font-family:Segoe UI,sans-serif;">
+<div style="position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#18181b;color:#faf9f5;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.3);">Drag a region to inspect locally &middot; Press Esc to cancel</div>
+<div id="box" style="position:fixed;border:2px dashed #dc2626;background:rgba(220,38,38,0.10);display:none;pointer-events:none;"></div>
+<script>
+let sx=0,sy=0,dragging=false;const box=document.getElementById('box');
+window.addEventListener('keydown',e=>{if(e.key==='Escape')document.title='CANCEL';});
+window.addEventListener('mousedown',e=>{sx=e.clientX;sy=e.clientY;dragging=true;box.style.display='block';box.style.left=sx+'px';box.style.top=sy+'px';box.style.width='0px';box.style.height='0px';});
+window.addEventListener('mousemove',e=>{if(!dragging)return;const x=Math.min(sx,e.clientX),y=Math.min(sy,e.clientY),w=Math.abs(e.clientX-sx),h=Math.abs(e.clientY-sy);box.style.left=x+'px';box.style.top=y+'px';box.style.width=w+'px';box.style.height=h+'px';});
+window.addEventListener('mouseup',e=>{if(!dragging)return;dragging=false;const x=Math.min(sx,e.clientX),y=Math.min(sy,e.clientY),w=Math.abs(e.clientX-sx),h=Math.abs(e.clientY-sy);if(w>=24&&h>=24){document.title='REGION:'+JSON.stringify({x,y,width:w,height:h});}else{document.title='CANCEL';}});
+</script></body></html>`;
+    void picker.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  });
+  if (selection?.cancelled || !selection?.region) {
+    return { success: false, cancelled: true, error: 'Region selection cancelled.' };
+  }
+  await new Promise((r) => setTimeout(r, 140));
+  return await screenContextController.captureContext({ mode: 'region', region: selection.region });
+});
+
 secureHandle('overlay-ready', (event) => {
   if (event.sender !== overlayWindow?.webContents) return false;
   overlayActivation.markReady();
@@ -1509,6 +1600,20 @@ app.whenReady().then(async () => {
       // diagnostics report actual capabilities rather than inventing success.
       smokeReport({ stage: 'device-diagnostics-verified' });
 
+      const screenStatus = await win.webContents.executeJavaScript(
+        "window.companioDesktop.getScreenAwarenessStatus()"
+      );
+      if (!screenStatus || screenStatus.enabled !== false || screenStatus.allowCloudTransmission !== false) {
+        throw new Error('Screen awareness must start disabled with cloud transmission off.');
+      }
+      const screenBlocked = await win.webContents.executeJavaScript(
+        "window.companioDesktop.captureScreenContext({ mode: 'active_window' })"
+      );
+      if (screenBlocked?.success !== false || screenBlocked?.blocked !== true) {
+        throw new Error('Disabled screen awareness IPC did not reject capture request.');
+      }
+      smokeReport({ stage: 'screen-awareness-ipc-verified' });
+
       // End-to-end safety: send a harmless *proposal*, inspect the UI, and
       // cancel. No Windows action is approved or executed in the CI runner.
       const approvalFound = await win.webContents.executeJavaScript(
@@ -1584,12 +1689,16 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   stopOverlayHitPolling();
+  screenContextController.cancelCapture();
+  screenContextController.clearContext();
   void managedLlmRuntime.dispose();
 });
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   stopOverlayHitPolling();
+  screenContextController.cancelCapture();
+  screenContextController.clearContext();
   void managedLlmRuntime.dispose();
 });
 

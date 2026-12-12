@@ -7,8 +7,10 @@ import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
   buildMultilingualPromptHint,
+  buildSafeScreenPromptBlock,
   detectBlockedOrInjectedQuery,
   detectClarificationRequest,
+  detectScreenContextQuery,
   detectUnsupportedRequest,
   generateBuiltInCharacterReply,
   getCharacterSystemPersona,
@@ -19,8 +21,135 @@ import {
 
 export class TaskPlanner {
   protected generateConversationalResponse = generateConversationalResponse;
+
+  private async resolveScreenContextForPlan(
+    query: string,
+    planId: string,
+    planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
+  ): Promise<{ screenContext?: any; earlyReturnPlan?: TaskPlan; allowCloudScreen: boolean }> {
+    const isScreenAsk = detectScreenContextQuery(query);
+    if (!isScreenAsk && !planOptions?.attachScreenContext) {
+      return { allowCloudScreen: false };
+    }
+    if (typeof desktopBridge.getScreenAwarenessStatus !== 'function') {
+      if (isScreenAsk) {
+        return {
+          allowCloudScreen: false,
+          earlyReturnPlan: {
+            id: planId,
+            query,
+            intent: 'conversation',
+            steps: [],
+            currentStepIndex: 0,
+            status: 'completed',
+            reactionId: 'concerned',
+            source: 'builtin',
+            createdAt: Date.now(),
+            finalMessage: 'Screen awareness is available only in the Windows desktop app.'
+          }
+        };
+      }
+      return { allowCloudScreen: false };
+    }
+
+    const status = await desktopBridge.getScreenAwarenessStatus().catch(() => null);
+    const allowCloudScreen = status?.allowCloudTransmission === true;
+    if (!status?.enabled) {
+      if (isScreenAsk) {
+        return {
+          allowCloudScreen: false,
+          earlyReturnPlan: {
+            id: planId,
+            query,
+            intent: 'conversation',
+            steps: [],
+            currentStepIndex: 0,
+            status: 'completed',
+            reactionId: 'concerned',
+            source: 'builtin',
+            createdAt: Date.now(),
+            finalMessage: 'Screen awareness is currently turned off. Enable it in Settings -> Screen Awareness or click the screen icon in the command bar to inspect your active window locally.'
+          }
+        };
+      }
+      return { allowCloudScreen: false };
+    }
+
+    const currentRes = typeof desktopBridge.getCurrentScreenContext === 'function'
+      ? await desktopBridge.getCurrentScreenContext({ includeImage: Boolean(planOptions?.includeImage) }).catch(() => null)
+      : null;
+    let ctx = currentRes?.context || null;
+
+    if ((!ctx || ctx.stale || (isScreenAsk && typeof ctx.ageMs === 'number' && ctx.ageMs > 12_000)) &&
+        typeof desktopBridge.captureScreenContext === 'function') {
+      const capRes = await desktopBridge.captureScreenContext({
+        mode: 'active_window',
+        includeImage: Boolean(planOptions?.includeImage)
+      }).catch(() => null);
+      if (capRes?.blocked || capRes?.sensitive) {
+        return {
+          allowCloudScreen: false,
+          earlyReturnPlan: {
+            id: planId,
+            query,
+            intent: 'refusal',
+            steps: [],
+            currentStepIndex: 0,
+            status: 'completed',
+            reactionId: 'concerned',
+            source: 'builtin',
+            createdAt: Date.now(),
+            finalMessage: capRes.error || 'This window is protected and excluded from screen awareness.'
+          }
+        };
+      }
+      if (capRes?.cancelled) {
+        return {
+          allowCloudScreen: false,
+          earlyReturnPlan: {
+            id: planId,
+            query,
+            intent: 'conversation',
+            steps: [],
+            currentStepIndex: 0,
+            status: 'cancelled',
+            reactionId: 'idle',
+            source: 'builtin',
+            createdAt: Date.now(),
+            finalMessage: 'Screen capture cancelled.'
+          }
+        };
+      }
+      if (capRes?.success && capRes.context) {
+        ctx = capRes.context;
+      } else if (isScreenAsk && capRes?.error) {
+        return {
+          allowCloudScreen: false,
+          earlyReturnPlan: {
+            id: planId,
+            query,
+            intent: 'conversation',
+            steps: [],
+            currentStepIndex: 0,
+            status: 'completed',
+            reactionId: 'concerned',
+            source: 'builtin',
+            createdAt: Date.now(),
+            finalMessage: capRes.error
+          }
+        };
+      }
+    }
+
+    return { screenContext: ctx, allowCloudScreen };
+  }
+
   // Interpret natural user request and generate structured task plan
-  async planTask(query: string, aiConfig?: AiConfig, planOptions?: { requestId?: string; stream?: boolean }): Promise<TaskPlan> {
+  async planTask(
+    query: string,
+    aiConfig?: AiConfig,
+    planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
+  ): Promise<TaskPlan> {
     const command = query.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
     const q = command.toLowerCase();
     const planId = 'plan_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -78,12 +207,18 @@ export class TaskPlanner {
     }
 
     const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
+    const screenLookup = await this.resolveScreenContextForPlan(query, planId, planOptions);
+    if (screenLookup.earlyReturnPlan) {
+      return screenLookup.earlyReturnPlan;
+    }
+    const screenCtx = screenLookup.screenContext;
+    const isScreenAsk = detectScreenContextQuery(query);
 
     // Safety boundary: questions and incidental app names are conversation,
     // unless natural paraphrased/Hinglish/follow-up intent matches cleanly, or
     // Managed Local AI is ready in 'auto'/'managed_local' mode.
-    if (!isCommandRequest(query)) {
-      const mathInstant = trySolveMathExpression(query);
+    if (!isCommandRequest(query) || isScreenAsk) {
+      const mathInstant = !isScreenAsk ? trySolveMathExpression(query) : null;
       if (mathInstant) {
         return {
           id: planId,
@@ -98,7 +233,7 @@ export class TaskPlanner {
           finalMessage: mathInstant
         };
       }
-      const recapHit = tryOfflineContextualReply(query, recentMsgs);
+      const recapHit = !isScreenAsk ? tryOfflineContextualReply(query, recentMsgs) : null;
       if (recapHit) {
         return {
           id: planId,
@@ -113,7 +248,7 @@ export class TaskPlanner {
           finalMessage: recapHit.reply
         };
       }
-      const naturalHit = interpretBuiltInNaturalCommand(query, recentMsgs);
+      const naturalHit = !isScreenAsk ? interpretBuiltInNaturalCommand(query, recentMsgs) : null;
       if (naturalHit && naturalHit.steps.length > 0) {
         if (naturalHit.requiresConfirmation || naturalHit.steps.length > 1) {
           return this.buildApprovedActionPlan(
@@ -136,14 +271,23 @@ export class TaskPlanner {
           createdAt: Date.now()
         };
       }
-      const managedResult = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs, planOptions);
+      const managedResult = await this.planViaManagedAiWithStatus(
+        query,
+        aiConfig,
+        planId,
+        recentMsgs,
+        { ...planOptions, screenContext: screenCtx }
+      );
       if (managedResult.plan) return managedResult.plan;
 
       const builtInMeta = generateBuiltInCharacterReply(query, {
         characterId: aiConfig?.personality,
         variantSeed: recentMsgs.length
       });
-      const replyText = await this.generateConversationalResponse(query, aiConfig);
+      const replyText = await this.generateConversationalResponse(query, aiConfig, {
+        screenContext: screenCtx,
+        allowCloudScreen: screenLookup.allowCloudScreen
+      });
       return {
         id: planId,
         query,
@@ -1192,7 +1336,10 @@ export class TaskPlanner {
     }
 
     const conversationalReply = steps.length === 0
-      ? await this.generateConversationalResponse(query, aiConfig)
+      ? await this.generateConversationalResponse(query, aiConfig, {
+          screenContext: screenCtx,
+          allowCloudScreen: screenLookup.allowCloudScreen
+        })
       : undefined;
     const builtInMeta = steps.length === 0
       ? generateBuiltInCharacterReply(query, { characterId: aiConfig?.personality })
@@ -1228,7 +1375,7 @@ export class TaskPlanner {
     aiConfig: AiConfig | undefined,
     planId: string,
     recentMsgs: any[],
-    planOptions?: { requestId?: string; stream?: boolean }
+    planOptions?: { requestId?: string; stream?: boolean; screenContext?: any }
   ): Promise<{ plan: TaskPlan | null; attempted: boolean }> {
     const provider = aiConfig?.provider || 'auto';
     if (provider !== 'auto' && provider !== 'managed_local') {
@@ -1258,9 +1405,13 @@ export class TaskPlanner {
         : 'Sparky';
       const characterPersona = getCharacterSystemPersona(aiConfig?.personality);
       const langHint = buildMultilingualPromptHint(query);
-      const allowActions = isCommandRequest(query) || hasExplicitDesktopActionCue(query);
+      const screenCtx = planOptions?.screenContext;
+      const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';
+      const promptWithScreen = screenBlock ? `${query}\n\n${screenBlock}` : query;
+      const allowActions = !screenBlock && (isCommandRequest(query) || hasExplicitDesktopActionCue(query));
 
-      // Fast direct chat path for pure conversational queries avoids sending the ~380-token GBNF tool schema.
+      // Fast direct chat path for pure conversational & screen-understanding queries avoids GBNF action schema overhead
+      // and guarantees untrusted screen text can never emit executable desktop tool calls.
       if (!allowActions && typeof desktopBridge.chatManagedAi === 'function') {
         const customPrompt = aiConfig?.systemPrompt?.trim();
         const systemPrompt = [
@@ -1270,13 +1421,14 @@ export class TaskPlanner {
         ].filter(Boolean).join('\n\n');
 
         const chatRes = await desktopBridge.chatManagedAi({
-          prompt: query,
+          prompt: promptWithScreen,
           history,
           systemPrompt,
           temperature: aiConfig?.temperature ?? 0.6,
-          maxTokens: 140,
+          maxTokens: screenBlock ? 220 : 140,
           stream: Boolean(planOptions?.stream),
-          requestId: planOptions?.requestId
+          requestId: planOptions?.requestId,
+          imageDataUrl: (status?.multimodal && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
         });
         if (chatRes?.cancelled) {
           return {

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, MicOff, Send, Sliders, X } from 'lucide-react';
+import { Mic, MicOff, Monitor, Send, Sliders, X } from 'lucide-react';
 
 interface Props {
   onSend: (text: string) => void;
@@ -14,6 +14,12 @@ interface Props {
   suggestions?: string[];
   voiceTranscript?: string | null;
   voiceAlternatives?: string[];
+  screenAwarenessEnabled?: boolean;
+  isCapturingScreen?: boolean;
+  screenContextSummary?: { processName: string; windowTitle: string; stale?: boolean; sourceLabel?: string } | null;
+  onCaptureScreen?: () => void;
+  onCancelScreenCapture?: () => void;
+  onClearScreenContext?: () => void;
   activationShortcut?: string;
   isDark?: boolean;
 }
@@ -31,6 +37,12 @@ export const CompactInput: React.FC<Props> = ({
   suggestions = [],
   voiceTranscript,
   voiceAlternatives = [],
+  screenAwarenessEnabled = false,
+  isCapturingScreen = false,
+  screenContextSummary = null,
+  onCaptureScreen,
+  onCancelScreenCapture,
+  onClearScreenContext,
   activationShortcut = 'Ctrl+Shift+Space',
   isDark = false
 }) => {
@@ -129,6 +141,31 @@ export const CompactInput: React.FC<Props> = ({
           }`}
         />
 
+        {/* On-demand Screen Context Button (compact; only active on click, never background-captures) */}
+        {onCaptureScreen && (
+          <button
+            type="button"
+            onClick={isCapturingScreen ? onCancelScreenCapture : onCaptureScreen}
+            title={
+              isCapturingScreen
+                ? 'Cancel screen capture'
+                : screenAwarenessEnabled
+                  ? 'Inspect active window locally (WinRT OCR + UIA)'
+                  : 'Screen awareness is off (click for info)'
+            }
+            aria-label={isCapturingScreen ? 'Cancel screen capture' : 'Inspect active window'}
+            className={`shrink-0 p-2 rounded-lg transition-colors ${
+              isCapturingScreen
+                ? 'bg-amber-600 text-white'
+                : screenContextSummary
+                  ? 'bg-zinc-900 text-white'
+                  : subtleBtnClass
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+          </button>
+        )}
+
         {/* Submit Button */}
         <button
           type="submit"
@@ -195,6 +232,26 @@ export const CompactInput: React.FC<Props> = ({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Attached screen context or active local capture bar */}
+      {(isCapturingScreen || screenContextSummary) && (
+        <div className={`mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] ${isDark ? 'bg-slate-800/80 text-slate-200' : 'bg-zinc-100 text-zinc-700'}`}>
+          <span className="truncate">
+            {isCapturingScreen
+              ? 'Reading active window locally…'
+              : `Screen: ${screenContextSummary?.processName} · ${screenContextSummary?.stale ? 'Stale' : 'Fresh'} (Local)`}
+          </span>
+          {isCapturingScreen && onCancelScreenCapture ? (
+            <button type="button" onClick={onCancelScreenCapture} className="shrink-0 font-semibold text-rose-600 hover:underline">
+              Cancel
+            </button>
+          ) : screenContextSummary && onClearScreenContext ? (
+            <button type="button" onClick={onClearScreenContext} className="shrink-0 font-semibold text-slate-500 hover:text-rose-600" aria-label="Clear screen context">
+              Clear
+            </button>
+          ) : null}
         </div>
       )}
 
