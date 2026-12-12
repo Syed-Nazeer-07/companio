@@ -22,6 +22,7 @@ import {
   Wrench
 } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
+import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 
 const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434/v1';
 
@@ -48,6 +49,7 @@ const CLOUD_DEFAULT_MODELS: Record<CloudProviderId, string> = {
 interface Props {
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
+  isActive?: boolean;
 }
 
 export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) => {
@@ -82,18 +84,18 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
   const isManagedMode = settings.ai.provider === 'auto' || settings.ai.provider === 'managed_local';
 
-  const refreshManagedStatus = async () => {
+  const refreshManagedStatus = async (force = true) => {
     try {
-      const res = await desktopBridge.getManagedAiStatus();
+      const res = await dashboardRuntimeCache.getManagedAiStatus(force);
       if (res && typeof res === 'object') {
         setManagedStatus(res);
       }
     } catch {}
   };
 
-  const refreshCloudStatus = async () => {
+  const refreshCloudStatus = async (force = true) => {
     try {
-      const status = await desktopBridge.getCloudAiStatus();
+      const status = await dashboardRuntimeCache.getCloudAiStatus(force);
       setCloudStatus(status);
     } catch {}
   };
@@ -102,13 +104,13 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
     if (settings.ai.provider === 'local') {
       void autoDetectOllama();
     }
-    void refreshManagedStatus();
-    void refreshCloudStatus();
+    void refreshManagedStatus(false);
+    void refreshCloudStatus(false);
 
-    const unbindProgress = desktopBridge.onManagedAiProgress((progress) => {
+    const unbindProgress = dashboardRuntimeCache.subscribeManagedAiProgress((progress) => {
       setManagedProgress(progress);
       if (progress?.phase === 'done' || progress?.status === 'completed') {
-        void refreshManagedStatus();
+        void refreshManagedStatus(true);
       }
     });
     const unbindToken = desktopBridge.onManagedAiToken((chunk) => {
@@ -428,20 +430,20 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
   const isPaused = Boolean(managedStatus?.activeDownload?.paused || managedProgress?.paused);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-5 max-w-5xl">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--studio-border)] pb-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">AI Intelligence Hub</h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">AI Intelligence</h2>
+          <p className="text-sm text-[var(--studio-muted)] mt-1">
             Built-in offline intelligence works immediately. Optionally enable Companio&apos;s private on-device LLM runtime or connect a cloud API key.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void desktopBridge.openSetupBootstrapper()}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold shadow-sm"
+          className="desktop-btn-secondary shrink-0"
         >
-          <Sparkles className="w-3.5 h-3.5 text-zinc-700" />
+          <Sparkles className="w-3.5 h-3.5 text-[var(--studio-accent)]" />
           <span>Open Setup Bootstrapper</span>
         </button>
       </div>
@@ -451,10 +453,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <button
           type="button"
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'auto' } })}
-          className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
+          className={`p-4 rounded-xl border cursor-pointer transition-colors text-left ${
             settings.ai.provider === 'auto'
-              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-[var(--studio-accent-soft)] border-[var(--studio-accent)] shadow-sm'
+              : 'bg-[var(--studio-surface)] border-[var(--studio-border)] hover:border-[var(--studio-border-strong)]'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -474,10 +476,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <button
           type="button"
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'managed_local' } })}
-          className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
+          className={`p-4 rounded-xl border cursor-pointer transition-colors text-left ${
             settings.ai.provider === 'managed_local'
-              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-[var(--studio-accent-soft)] border-[var(--studio-accent)] shadow-sm'
+              : 'bg-[var(--studio-surface)] border-[var(--studio-border)] hover:border-[var(--studio-border-strong)]'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -497,10 +499,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <button
           type="button"
           onClick={() => onUpdateSettings({ ai: { ...settings.ai, provider: 'mock' } })}
-          className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
+          className={`p-4 rounded-xl border cursor-pointer transition-colors text-left ${
             settings.ai.provider === 'mock'
-              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-[var(--studio-accent-soft)] border-[var(--studio-accent)] shadow-sm'
+              : 'bg-[var(--studio-surface)] border-[var(--studio-border)] hover:border-[var(--studio-border-strong)]'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -527,10 +529,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
               apiKey: ''
             }
           })}
-          className={`p-4 rounded-2xl border cursor-pointer transition-all text-left ${
+          className={`p-4 rounded-xl border cursor-pointer transition-colors text-left ${
             isCloudProvider
-              ? 'bg-zinc-100/80 border-zinc-900 ring-2 ring-zinc-900/15 shadow-sm'
-              : 'bg-white border-slate-200 hover:border-slate-300'
+              ? 'bg-[var(--studio-accent-soft)] border-[var(--studio-accent)] shadow-sm'
+              : 'bg-[var(--studio-surface)] border-[var(--studio-border)] hover:border-[var(--studio-border-strong)]'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -684,8 +686,8 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                   key={model.id}
                   className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
                     isActive && model.installed
-                      ? 'border-zinc-900 bg-zinc-100/70'
-                      : 'border-slate-200 bg-slate-50/60'
+                      ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)]'
+                      : 'border-[var(--studio-border)] bg-[var(--studio-surface-2)]'
                   }`}
                 >
                   <div>

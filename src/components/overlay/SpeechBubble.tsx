@@ -35,8 +35,8 @@ export const SpeechBubble: React.FC<Props> = ({
   const isThinking = state === 'thinking';
 
   const cardClass = isDark
-    ? 'border-slate-700/90 bg-slate-900/95 text-slate-100 shadow-[0_6px_20px_rgba(2,6,23,0.45)]'
-    : 'border-slate-200/90 bg-white/95 text-slate-800 shadow-[0_6px_20px_rgba(15,23,42,0.10)]';
+    ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] shadow-[0_8px_28px_rgba(0,0,0,0.48)] backdrop-blur-md'
+    : 'border-black/10 bg-white/95 text-[#111318] shadow-[0_8px_24px_rgba(17,19,24,0.10)] backdrop-blur-md';
 
   const bodyText = text || (isExecuting ? activePlan?.steps[activePlan?.currentStepIndex ?? 0]?.description : '');
 

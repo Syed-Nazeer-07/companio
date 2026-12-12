@@ -75,12 +75,12 @@ export const CompactInput: React.FC<Props> = ({
   };
 
   const surfaceClass = isDark
-    ? 'border-slate-700/90 bg-slate-900/95 text-slate-100 shadow-[0_6px_20px_rgba(2,6,23,0.45)]'
-    : 'border-slate-200/90 bg-white/95 text-slate-800 shadow-[0_6px_20px_rgba(15,23,42,0.10)]';
+    ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] shadow-[0_8px_28px_rgba(0,0,0,0.48)] backdrop-blur-md'
+    : 'border-black/10 bg-white/95 text-[#111318] shadow-[0_8px_24px_rgba(17,19,24,0.10)] backdrop-blur-md';
 
   const subtleBtnClass = isDark
-    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-    : 'bg-slate-100 hover:bg-slate-200 text-slate-600';
+    ? 'bg-[#21252e] hover:bg-[#2a2f3a] text-[#d3d8e2]'
+    : 'bg-[#f0f2f5] hover:bg-[#e5e8ef] text-[#454c59]';
 
   return (
     <div
@@ -172,7 +172,11 @@ export const CompactInput: React.FC<Props> = ({
           disabled={!text.trim() || isListening}
           title="Send command (Enter)"
           aria-label="Send command"
-          className="shrink-0 p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 text-white transition-colors"
+          className={`shrink-0 p-2 rounded-lg transition-colors disabled:opacity-30 ${
+            isDark
+              ? 'bg-[#6c8cff] hover:bg-[#85a0ff] text-[#0d111e]'
+              : 'bg-[#3b5bdb] hover:bg-[#2f4cc0] text-white'
+          }`}
         >
           <Send className="w-3.5 h-3.5" />
         </button>

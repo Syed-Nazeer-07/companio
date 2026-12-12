@@ -7,9 +7,10 @@ import { Search, Trash2, Download, Upload, CheckCircle2, AlertCircle, Clock, Pin
 interface HistoryPageProps {
   settings?: AppSettings;
   onUpdateSettings?: (newSettings: Partial<AppSettings>) => void;
+  isActive?: boolean;
 }
 
-export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSettings }) => {
+export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSettings, isActive = true }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [logs, setLogs] = useState<AutomationLogRecord[]>([]);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
@@ -29,7 +30,12 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadData();
+    if (isActive) {
+      loadData();
+    }
+  }, [isActive]);
+
+  useEffect(() => {
     const unbindMemory = desktopBridge.onMemoryUpdated((items) => {
       if (Array.isArray(items)) setMemories(items);
     });
@@ -228,12 +234,12 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 border-b border-[var(--studio-border)] pb-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 mb-1">Execution History & Logs</h2>
-          <p className="text-sm text-slate-600">
-            Search your conversations and command results, stored locally on this device. Export a backup before clearing or restoring.
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">History &amp; Logs</h2>
+          <p className="mt-1 text-sm text-[var(--studio-muted)]">
+            Search conversations, automation receipts, and saved long-term memory stored locally on this device.
           </p>
         </div>
 

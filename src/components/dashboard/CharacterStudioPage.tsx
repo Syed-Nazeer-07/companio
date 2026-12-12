@@ -1,261 +1,349 @@
 import React, { useState, useEffect } from 'react';
 import { AppSettings, CharacterId, CharacterState } from '../../types';
-import { CharacterRenderer } from '../characters/CharacterRenderer';
-import { characterCollection } from '../characters/characterCollection';
+import { StudioCharacter } from '../characters/StudioCharacter';
+import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
+import { desktopBridge } from '../../services/desktopBridge';
 import { speechService } from '../../services/speechService';
-import { Check, Sliders, Volume2, MessageCircle } from 'lucide-react';
+import { Volume2, Square, ChevronDown, ChevronRight, SlidersHorizontal, Check } from 'lucide-react';
+import { PageHeader, SectionCard, ActionButton, StatusPill } from '../ui/DesktopPrimitives';
 
 interface Props {
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
+  isActive?: boolean;
 }
 
-export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSettings }) => {
+const PREVIEW_STATES: Array<{ id: CharacterState; label: string }> = [
+  { id: 'idle', label: 'Idle' },
+  { id: 'waking', label: 'Waking' },
+  { id: 'listening', label: 'Listening' },
+  { id: 'thinking', label: 'Thinking' },
+  { id: 'talking', label: 'Talking' },
+  { id: 'executing', label: 'Executing' },
+  { id: 'success', label: 'Success' },
+  { id: 'failure', label: 'Failure' },
+  { id: 'confused', label: 'Confused' },
+  { id: 'sleeping', label: 'Sleeping' }
+];
+
+const CHARACTER_SAMPLE_LINES: Partial<Record<CharacterId, string>> = {
+  sparky: "Hey! I'm Sparky — sharp ears, fast answers, ready whenever you call.",
+  boba: "Hi there, I'm Boba. Take a breath, we can tackle everything step by step.",
+  pixel: "Pixel online. Systems clear, workspace tidy, ready for your next command.",
+  mochi: "Hello! I'm Mochi. I'm right beside you if you'd like to talk something through.",
+  cloudie: "Good to see you. I'm Cloudie — calm focus whenever you want a second pair of eyes.",
+  kiko: "Kiko here. Quiet, sharp, and standing by when you need a hand."
+};
+
+export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSettings, isActive = true }) => {
   const [previewState, setPreviewState] = useState<CharacterState>('idle');
-  const [previewAudioLevel, setPreviewAudioLevel] = useState(0);
-  const [previewingVoice, setPreviewingVoice] = useState(false);
+  const [isPreviewSpeaking, setIsPreviewSpeaking] = useState(false);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const characters = characterCollection;
-  const activeProfile = characters.find((c) => c.id === settings.characterId) || characters[0];
-
-  useEffect(() => () => {
-    speechService.stopSpeaking();
-  }, []);
+  const activeChar = getCompanionProfile(settings.characterId || 'sparky');
+  const displayName = settings.characterName?.trim() || activeChar.name;
 
   useEffect(() => {
-    if (previewState !== 'talking') {
-      setPreviewAudioLevel(0);
+    if (!isActive && isPreviewSpeaking) {
+      speechService.stopSpeaking();
+      setIsPreviewSpeaking(false);
+      setPreviewState('idle');
+    }
+  }, [isActive, isPreviewSpeaking]);
+
+  useEffect(() => {
+    if (previewState !== 'talking' || !isActive) {
+      setAudioLevel(0);
       return;
     }
-    let phase = 0;
     const timer = window.setInterval(() => {
-      phase += 0.45;
-      setPreviewAudioLevel(Number((0.35 + Math.abs(Math.sin(phase)) * 0.55).toFixed(2)));
-    }, 110);
+      setAudioLevel(0.35 + Math.random() * 0.55);
+    }, 140);
     return () => window.clearInterval(timer);
-  }, [previewState]);
+  }, [previewState, isActive]);
 
-  const handleSelect = (id: CharacterId) => {
-    if (previewingVoice) {
+  const handleSelectCharacter = (id: CharacterId) => {
+    if (isPreviewSpeaking) {
       speechService.stopSpeaking();
-      setPreviewingVoice(false);
+      setIsPreviewSpeaking(false);
     }
-    onUpdateSettings({ characterId: id });
+    const profile = getCompanionProfile(id);
+    onUpdateSettings({
+      characterId: id,
+      characterName: profile.name,
+      character: {
+        ...settings.character,
+        id,
+        name: profile.name,
+        tagline: profile.tagline,
+        description: profile.description,
+        accentColor: profile.palette.primary,
+        glowColor: profile.palette.accent,
+        badge: profile.role
+      }
+    });
+    desktopBridge.sendStateUpdate({
+      characterId: id,
+      characterName: profile.name,
+      reaction: 'waking'
+    });
+    setPreviewState('waking');
+    window.setTimeout(() => {
+      setPreviewState((prev: CharacterState) => (prev === 'waking' ? 'idle' : prev));
+    }, 850);
   };
 
-  const handlePreviewVoice = () => {
-    if (previewingVoice) {
+  const toggleVoicePreview = () => {
+    if (isPreviewSpeaking) {
       speechService.stopSpeaking();
-      setPreviewingVoice(false);
+      setIsPreviewSpeaking(false);
       setPreviewState('idle');
       return;
     }
-    const lines: Record<string, string> = {
-      sparky: `Hi! I'm Sparky, ready to organize your Windows workflow and keep everything verified.`,
-      boba: `Hey there, I'm Boba. Steady, cozy, and right here whenever you want a hand.`,
-      pixel: `Hey! Pixel here — fast lookups, quick actions, let's build something cool!`,
-      mochi: `Hello, I'm Mochi. Quiet when you focus, responsive whenever you summon me.`,
-      cloudie: `Good day, I'm Cloudie. Tell me what you are working on and we'll plan it cleanly.`,
-      kiko: `I'm Kiko. Poised and attentive — summon me anytime on your desktop.`
-    };
-    setPreviewingVoice(true);
+    setIsPreviewSpeaking(true);
     setPreviewState('talking');
-    speechService.speak(lines[activeProfile.id] || lines.sparky, {
-      characterId: activeProfile.id,
-      rate: settings.voice.ttsRate,
-      pitch: settings.voice.ttsPitch,
-      volume: settings.voice.ttsVolume,
+    const customRate = Number.isFinite(settings.voice?.ttsRate)
+      ? Math.min(1.5, Math.max(0.7, settings.voice.ttsRate * activeChar.personality.speechRate))
+      : activeChar.personality.speechRate;
+    const line = CHARACTER_SAMPLE_LINES[activeChar.id] || CHARACTER_SAMPLE_LINES.sparky!;
+    speechService.speak(line, {
+      voiceName: settings.voice?.ttsVoice,
+      characterId: activeChar.id,
+      pitch: activeChar.personality.speechPitch,
+      rate: customRate,
+      volume: settings.voice?.ttsVolume ?? 0.9,
       muted: false,
-      onAudioLevel: (lvl) => setPreviewAudioLevel(lvl),
       onEnd: () => {
-        setPreviewingVoice(false);
+        setIsPreviewSpeaking(false);
         setPreviewState('idle');
       }
     });
   };
 
-  const testStates: CharacterState[] = [
-    'idle',
-    'waking',
-    'listening',
-    'thinking',
-    'talking',
-    'success',
-    'confused',
-    'sleeping'
-  ];
+  const overlayScale = settings.overlay?.scale ?? 1;
+  const scalePct = Math.round(overlayScale * 100);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-1.5">Character Studio</h2>
-        <p className="text-sm text-slate-600">
-          Choose a distinctive companion and preview its actual interaction states before using it on your desktop.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Character Studio"
+        description="Choose your desktop companion silhouette, personality, and overlay size."
+      />
 
-      {/* Main Studio Viewport */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Interactive Preview & State Tester */}
-        <div className="acrylic-card rounded-2xl p-6 flex flex-col items-center justify-between border border-slate-200 min-h-[380px] shadow-sm">
-          <div className="w-full flex items-center justify-between text-xs text-slate-500 pb-3 border-b border-slate-100">
-            <span className="font-bold text-slate-800">Live Animation Preview</span>
-            <span className="capitalize text-zinc-900 font-semibold">State: {previewState}</span>
-          </div>
-
-          <div className="relative w-48 h-56 flex items-center justify-center my-4">
-            <CharacterRenderer
-              characterId={settings.characterId}
-              state={previewState}
-              scale={settings.overlay.scale}
-              audioLevel={previewAudioLevel}
-            />
-          </div>
-
-          {/* Animation State Tester Buttons */}
-          <div className="w-full space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Trigger Expression:</p>
-              <div className="flex flex-wrap items-center gap-1.5">
+      {/* Primary above-the-fold layout: 6-character selector grid + Live Active Companion stage */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-7">
+          <div
+            className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+            role="listbox"
+            aria-label="Desktop companions"
+          >
+            {characterCollection.map((char) => {
+              const isSelected = activeChar.id === char.id;
+              return (
                 <button
+                  key={char.id}
                   type="button"
-                  onClick={handlePreviewVoice}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
-                    previewingVoice
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  role="option"
+                  aria-selected={isSelected}
+                  data-character-card={char.id}
+                  onClick={() => handleSelectCharacter(char.id)}
+                  className={`group relative flex flex-col items-center rounded-xl border p-3.5 text-center transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)] shadow-sm'
+                      : 'border-[var(--studio-border)] bg-[var(--studio-surface)] hover:border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-2)]'
                   }`}
                 >
-                  <MessageCircle className="w-3 h-3" />
-                  {previewingVoice ? 'Stop voice' : 'Preview Voice'}
+                  {isSelected && (
+                    <span
+                      className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--studio-accent)] text-[var(--studio-accent-ink)]"
+                      aria-label="Active character"
+                    >
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                  <div className="flex h-24 items-center justify-center">
+                    <StudioCharacter
+                      characterId={char.id}
+                      state={isSelected ? previewState : 'idle'}
+                      scale={0.54}
+                      paused={!isActive || (isSelected && previewState === 'idle')}
+                    />
+                  </div>
+                  <div className="mt-1.5 w-full">
+                    <div className="text-xs font-semibold text-[var(--studio-ink)] flex items-center justify-center gap-1.5">
+                      <span>{char.name}</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--studio-muted)] truncate">
+                      {char.species} · {char.role}
+                    </div>
+                  </div>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewState((prev) => (prev === 'talking' ? 'idle' : 'talking'))}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
-                    previewState === 'talking'
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200'
-                  }`}
-                >
-                  <Volume2 className="w-3 h-3" />
-                  {previewState === 'talking' ? 'Stop speaking' : 'Preview Speaking'}
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {testStates.map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setPreviewState(st)} aria-pressed={previewState === st}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all ${
-                    previewState === st
-                      ? 'bg-zinc-900 text-white shadow-sm'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right: Customization Controls */}
-        <div className="lg:col-span-2 acrylic-card rounded-2xl p-6 space-y-6 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-zinc-800" />
-            <span>Companion Customization</span>
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Assistant Name
-              </label>
-              <input
-                type="text"
-                value={settings.characterName}
-                onChange={(e) => onUpdateSettings({ characterName: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:border-zinc-700 focus:bg-white"
-              />
+        <SectionCard className="lg:col-span-5" bodyClassName="space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="font-display text-lg font-semibold text-[var(--studio-ink)] truncate">
+                  {displayName}
+                </h3>
+                <StatusPill tone="accent">Active</StatusPill>
+              </div>
+              <p className="text-xs text-[var(--studio-muted)] mt-0.5">
+                {activeChar.species} · {activeChar.tagline}
+              </p>
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Character Scale: {Math.round(settings.overlay.scale * 100)}%
-              </label>
+          <div
+            className="flex flex-col items-center justify-center rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-2)] py-5 px-4 min-h-[210px]"
+            style={{
+              backgroundImage: 'radial-gradient(var(--studio-grid) 1px, transparent 1px)',
+              backgroundSize: '18px 18px'
+            }}
+          >
+            <StudioCharacter
+              characterId={activeChar.id}
+              state={previewState}
+              reactionId={previewState}
+              customColor={settings.character?.accentColor || activeChar.palette.primary}
+              customAccent={settings.character?.glowColor || activeChar.palette.accent}
+              scale={1.08}
+              audioLevel={audioLevel}
+              paused={!isActive}
+            />
+            <div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--studio-muted)]">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: activeChar.palette.primary }}
+              />
+              <span className="capitalize">{previewState}</span>
+              <span>·</span>
+              <span>Rate {activeChar.personality.speechRate.toFixed(2)}x</span>
+            </div>
+          </div>
+
+          <p className="text-xs text-[var(--studio-muted)] leading-relaxed">
+            {activeChar.description}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <ActionButton
+              variant={isPreviewSpeaking ? 'danger' : 'primary'}
+              onClick={toggleVoicePreview}
+              aria-label={isPreviewSpeaking ? 'Stop Voice' : 'Preview Voice'}
+            >
+              {isPreviewSpeaking ? <Square className="w-3.5 h-3.5 fill-current" /> : <Volume2 className="w-3.5 h-3.5" />}
+              <span>{isPreviewSpeaking ? 'Stop Voice' : 'Preview Voice'}</span>
+            </ActionButton>
+
+            <label className="flex flex-1 min-w-[150px] items-center gap-2.5 text-xs text-[var(--studio-muted)]">
+              <span className="shrink-0 font-medium">Size {scalePct}%</span>
               <input
                 type="range"
-                min="0.6"
-                max="1.4"
-                step="0.05"
-                value={settings.overlay.scale}
-                onChange={(e) => onUpdateSettings({
-                  overlay: { ...settings.overlay, scale: parseFloat(e.target.value) }
-                })}
-                className="w-full accent-zinc-900 h-2 bg-slate-200 rounded-lg cursor-pointer mt-3"
+                min={0.75}
+                max={1.25}
+                step={0.05}
+                aria-label="Character overlay scale"
+                value={overlayScale}
+                onChange={(e) => {
+                  const nextScale = parseFloat(e.target.value);
+                  onUpdateSettings({
+                    overlay: { ...settings.overlay, scale: nextScale }
+                  });
+                }}
+                className="w-full accent-[var(--studio-accent)] cursor-pointer"
               />
-            </div>
+            </label>
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-slate-900">{activeProfile.name} · {activeProfile.role}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeProfile.accent }} />
-                Optic signature
-              </span>
-            </div>
-            <p className="text-slate-600"><strong className="text-slate-800">Personality:</strong> {activeProfile.personality}</p>
-            <p className="text-slate-600"><strong className="text-slate-800">Optics:</strong> {activeProfile.opticsStyle}</p>
-            <p className="text-slate-600"><strong className="text-slate-800">Voice cadence:</strong> {activeProfile.voiceSummary}</p>
-          </div>
-        </div>
+        </SectionCard>
       </div>
 
-      {/* Character Gallery Grid */}
-      <div>
-        <h3 className="text-base font-bold text-slate-900 mb-4">Companion collection</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {characters.map((char) => {
-            const isSelected = settings.characterId === char.id;
-            return (
-              <button type="button"
-                key={char.id}
-                aria-pressed={isSelected}
-                onClick={() => handleSelect(char.id)}
-                className={`acrylic-card rounded-2xl p-5 cursor-pointer relative border transition-all text-left ${
-                  isSelected
-                    ? 'border-zinc-900 ring-2 ring-zinc-900/15 bg-zinc-100/70 shadow-md'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {isSelected && (
-                  <div className="absolute top-4 right-4 w-6 h-6 rounded-full bg-zinc-900 text-white flex items-center justify-center shadow-md">
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  </div>
-                )}
+      {/* Collapsible Advanced Customization & Expression Tester */}
+      <div className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)]">
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((prev) => !prev)}
+          aria-expanded={advancedOpen}
+          className="w-full flex items-center justify-between px-5 py-3 text-left text-xs font-semibold text-[var(--studio-ink)] hover:bg-[var(--studio-surface-2)] rounded-xl transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--studio-muted)]" />
+            <span>Customize name &amp; test expressions</span>
+          </span>
+          {advancedOpen ? (
+            <ChevronDown className="w-4 h-4 text-[var(--studio-muted)]" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-[var(--studio-muted)]" />
+          )}
+        </button>
 
-                <div className="h-28 flex items-center justify-center mb-3">
-                  <CharacterRenderer characterId={char.id} state="idle" scale={0.7} />
-                </div>
+        {advancedOpen && (
+          <div className="border-t border-[var(--studio-border)] px-5 py-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div>
+                <label htmlFor="companio-name-input" className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
+                  Display Name
+                </label>
+                <input
+                  id="companio-name-input"
+                  type="text"
+                  maxLength={24}
+                  value={settings.characterName ?? activeChar.name}
+                  onChange={(e) => onUpdateSettings({ characterName: e.target.value })}
+                  placeholder={activeChar.name}
+                  className="w-full rounded-lg border px-3 py-1.5 text-xs"
+                />
+              </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-slate-900 text-base">{char.name}</h4>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold border border-slate-200">
-                      {char.role}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {char.desc}
-                  </p>
+              <div>
+                <div className="text-xs font-semibold text-[var(--studio-ink)] mb-1">
+                  Personality &amp; Voice Match
                 </div>
-              </button>
-            );
-          })}
-        </div>
+                <div className="text-xs text-[var(--studio-muted)]">
+                  {activeChar.personality.tone}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs font-semibold text-[var(--studio-ink)] mb-2">
+                Reaction State Preview
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PREVIEW_STATES.map((item) => {
+                  const selected = previewState === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (isPreviewSpeaking && item.id !== 'talking') {
+                          speechService.stopSpeaking();
+                          setIsPreviewSpeaking(false);
+                        }
+                        setPreviewState(item.id);
+                        desktopBridge.sendStateUpdate({ reaction: item.id });
+                      }}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]'
+                          : 'border-[var(--studio-border)] bg-[var(--studio-surface-2)] text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

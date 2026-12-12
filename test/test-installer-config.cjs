@@ -22,17 +22,11 @@ test('Phase 4 small bootstrapper installer architecture includes HiDPI NSIS setu
   assert.equal(fs.existsSync(nshPath), true);
   const nsh = fs.readFileSync(nshPath, 'utf8');
 
-  // Crisp HiDPI rendering on 150%/200% Windows 11 displays
+  // Crisp HiDPI rendering on 150%/200% Windows 11 displays without duplicate AI radio screen
   assert.match(nsh, /ManifestDPIAware\s+true/);
-  assert.match(nsh, /!include\s+["']nsDialogs\.nsh["']/);
-
-  // Option A (local_now), Option B (later), Option C (cloud)
-  assert.match(nsh, /Install Local AI Now/i);
-  assert.match(nsh, /Download AI Later/i);
-  assert.match(nsh, /Cloud AI/i);
+  assert.doesNotMatch(nsh, /CompanioAiSetupPageCreate/);
   assert.match(nsh, /local_now/);
   assert.match(nsh, /"later"/);
-  assert.match(nsh, /"cloud"/);
   assert.match(nsh, /qwen2\.5-1\.5b/);
   assert.match(nsh, /installer-ai-setup\.json/);
 

@@ -1,29 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180" fill="none">
   <defs>
-    <linearGradient id="kk-shell" x1="15%" y1="0%" x2="85%" y2="100%">
-      <stop offset="0%" stop-color="#353b47"/>
-      <stop offset="50%" stop-color="#181b22"/>
-      <stop offset="100%" stop-color="#0b0c10"/>
+    <linearGradient id="kikoFur" x1="80" y1="30" x2="80" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4e566b"/>
+      <stop offset="60%" stop-color="#3a4052"/>
+      <stop offset="100%" stop-color="#292e3d"/>
     </linearGradient>
-    <linearGradient id="kk-blade" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#eef0f4"/>
-      <stop offset="100%" stop-color="#7c8494"/>
-    </linearGradient>
-    <linearGradient id="kk-visor" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#191c24"/>
-      <stop offset="100%" stop-color="#060709"/>
+    <linearGradient id="kikoTail" x1="106" y1="110" x2="146" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3a4052"/>
+      <stop offset="100%" stop-color="#606982"/>
     </linearGradient>
   </defs>
-  <ellipse cx="80" cy="167" rx="37" ry="4.5" fill="#07080b" opacity="0.24"/>
-  <!-- Twin minimal precision titanium crest fins (architectural blades) -->
-  <path d="M48 36 L44 19 L64 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
-  <path d="M112 36 L116 19 L96 31 Z" fill="url(#kk-blade)" stroke="#5b6270" stroke-width="0.8" stroke-linejoin="round"/>
-  <!-- Tapered carbon architectural chassis -->
-  <path d="M46 34 Q80 26 114 34 L125 90 L118 148 Q80 160 42 148 L35 90 Z" fill="url(#kk-shell)" stroke="#535a68" stroke-width="1.2" stroke-linejoin="round"/>
-  <!-- Central vertical titanium spine accent -->
-  <line x1="80" y1="108" x2="80" y2="146" stroke="url(#kk-blade)" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
-  <circle cx="80" cy="119" r="3" fill="#d4d8e0" opacity="0.9"/>
-  <!-- Sleek dark glass sentinel visor -->
-  <rect x="42" y="54" width="76" height="44" rx="13" fill="url(#kk-visor)" stroke="#687082" stroke-width="1.2"/>
-  <path d="M51 59 Q80 57 109 59" fill="none" stroke="#9ea6b5" stroke-width="0.85" opacity="0.4" stroke-linecap="round"/>
+
+  <ellipse cx="80" cy="166" rx="38" ry="6.5" fill="#17191e" fill-opacity="0.16"/>
+
+  <!-- Graceful Curled Cat Tail -->
+  <path d="M105 144 C128 144 143 128 139 108 C137 98 128 97 126 105 C124 114 118 128 106 131" stroke="url(#kikoTail)" stroke-width="10" stroke-linecap="round" fill="none"/>
+
+  <!-- Pointed Cat Ears -->
+  <path d="M40 66 L36 25 C36 21 41 19 44 23 L66 44 Z" fill="url(#kikoFur)" stroke="#68728c" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M44 58 L42 32 L58 46 Z" fill="#a78bfa" fill-opacity="0.82"/>
+
+  <path d="M120 66 L124 25 C124 21 119 19 116 23 L94 44 Z" fill="url(#kikoFur)" stroke="#68728c" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M116 58 L118 32 L102 46 Z" fill="#a78bfa" fill-opacity="0.82"/>
+
+  <!-- Sleek Cat Body -->
+  <path d="M54 112 C48 132 51 155 64 159 L96 159 C109 155 112 132 106 112 Z" fill="url(#kikoFur)" stroke="#68728c" stroke-width="1.8"/>
+  <path d="M68 118 C69 138 73 153 80 156 C87 153 91 138 92 118 Z" fill="#5b647d" fill-opacity="0.5"/>
+
+  <!-- Minimalist Silver-Violet Collar + Tag -->
+  <path d="M56 113 C68 120 92 120 104 113 L102 119 C91 125 69 125 58 119 Z" fill="#7c3aed"/>
+  <circle cx="80" cy="122" r="4.2" fill="#e2e8f0" stroke="#475569" stroke-width="1.1"/>
+
+  <!-- Cat Head Silhouette -->
+  <ellipse cx="80" cy="80" rx="44" ry="37" fill="url(#kikoFur)" stroke="#68728c" stroke-width="1.8"/>
+
+  <!-- Subtle Forehead Crescent Mark -->
+  <path d="M80 49 C77 52 77 56 80 59 C83 56 83 52 80 49 Z" fill="#c4b5fd" fill-opacity="0.85"/>
+
+  <!-- Delicate Whiskers -->
+  <path d="M39 90 L27 88 M39 96 L28 98" stroke="#64748b" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M121 90 L133 88 M121 96 L132 98" stroke="#64748b" stroke-width="1.4" stroke-linecap="round"/>
+
+  <!-- Pink Cat Nose -->
+  <path d="M76 93 L84 93 L80 98 Z" fill="#f472b6"/>
+
+  <!-- Paws -->
+  <ellipse cx="64" cy="158" rx="8" ry="4.8" fill="#e2e8f0"/>
+  <ellipse cx="96" cy="158" rx="8" ry="4.8" fill="#e2e8f0"/>
 </svg>

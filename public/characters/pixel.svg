@@ -1,29 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180" fill="none">
   <defs>
-    <linearGradient id="px-body" x1="15%" y1="0%" x2="85%" y2="100%">
-      <stop offset="0%" stop-color="#484f5d"/>
-      <stop offset="50%" stop-color="#22262f"/>
-      <stop offset="100%" stop-color="#111318"/>
+    <linearGradient id="pixelBody" x1="50" y1="54" x2="112" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="60%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
     </linearGradient>
-    <linearGradient id="px-silver" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#eef0f4"/>
-      <stop offset="100%" stop-color="#9ca3b0"/>
-    </linearGradient>
-    <linearGradient id="px-visor" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1a1d24"/>
-      <stop offset="100%" stop-color="#07080a"/>
+    <linearGradient id="pixelLeaf" x1="60" y1="18" x2="104" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#059669"/>
     </linearGradient>
   </defs>
-  <ellipse cx="80" cy="167" rx="39" ry="4.5" fill="#080a0d" opacity="0.22"/>
-  <!-- Lower trapezoidal plinth -->
-  <path d="M49 114 L111 114 L119 149 L80 156 L41 149 Z" fill="#181b21" stroke="#484f5d" stroke-width="1.1"/>
-  <rect x="64" y="122" width="32" height="4" rx="2" fill="url(#px-silver)" opacity="0.8"/>
-  <!-- Faceted octagonal prism core -->
-  <path d="M47 30 L113 30 L133 50 L133 96 L112 114 L48 114 L27 96 L27 50 Z" fill="url(#px-body)" stroke="#687082" stroke-width="1.2" stroke-linejoin="round"/>
-  <!-- Left chamfer highlight & top metallic notch -->
-  <path d="M47 30 L27 50 L27 96 L40 106 L40 53 L54 37 Z" fill="#ffffff" opacity="0.08"/>
-  <path d="M62 30 L98 30 L93 36 L67 36 Z" fill="url(#px-silver)" opacity="0.7"/>
-  <!-- Machined optical visor bay -->
-  <rect x="41" y="54" width="78" height="44" rx="9" fill="url(#px-visor)" stroke="#70788a" stroke-width="1.2"/>
-  <path d="M45 62 L45 88 M115 62 L115 88" stroke="#535a68" stroke-width="1" stroke-linecap="round"/>
+
+  <ellipse cx="80" cy="166" rx="36" ry="6.5" fill="#17191e" fill-opacity="0.14"/>
+
+  <!-- Twin botanical sprout leaves at crown -->
+  <path d="M80 54 C79 38 80 28 80 24" stroke="#047857" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M79 38 C64 36 53 26 56 17 C67 16 78 24 79 38 Z" fill="url(#pixelLeaf)" stroke="#047857" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M76 34 C69 29 64 25 61 21" stroke="#047857" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M81 36 C96 34 106 23 102 15 C91 14 82 23 81 36 Z" fill="url(#pixelLeaf)" stroke="#047857" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M84 32 C90 27 95 23 98 19" stroke="#047857" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Little side nub arms -->
+  <path d="M38 112 C28 116 28 128 38 131" fill="url(#pixelBody)" stroke="#047857" stroke-width="2" stroke-linecap="round"/>
+  <path d="M122 112 C132 116 132 128 122 131" fill="url(#pixelBody)" stroke="#047857" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Rounded Teardrop Sprite Body -->
+  <path d="M80 52 C52 52 36 74 36 105 C36 138 52 159 80 159 C108 159 124 138 124 105 C124 74 108 52 80 52 Z" fill="url(#pixelBody)" stroke="#047857" stroke-width="2.2"/>
+
+  <!-- Soft Luminous Face Mask -->
+  <rect x="46" y="72" width="68" height="52" rx="26" fill="#ecfdf5"/>
+
+  <!-- Gentle Highlight Dot on Forehead -->
+  <ellipse cx="62" cy="63" rx="7" ry="3.2" transform="rotate(-18 62 63)" fill="#a7f3d0" fill-opacity="0.7"/>
+
+  <!-- Stubby Feet -->
+  <ellipse cx="64" cy="158" rx="9" ry="5.5" fill="#065f46"/>
+  <ellipse cx="96" cy="158" rx="9" ry="5.5" fill="#065f46"/>
 </svg>

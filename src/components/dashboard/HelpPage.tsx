@@ -1,8 +1,10 @@
 import React from 'react';
-import { HelpCircle, Terminal, Globe, Volume2, Sparkles, BookOpen } from 'lucide-react';
+import { Terminal, Globe, Volume2, Sparkles, BookOpen, ShieldCheck } from 'lucide-react';
+import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 
 interface Props {
   onStartOnboarding: () => void;
+  isActive?: boolean;
 }
 
 export const HelpPage: React.FC<Props> = ({ onStartOnboarding }) => {
@@ -13,9 +15,8 @@ export const HelpPage: React.FC<Props> = ({ onStartOnboarding }) => {
       examples: [
         '"Open YouTube." (your default browser)',
         '"Open github.com/Syed-Nazeer-07/companio."',
-        '"Search for Python DSA tutorials."',
-        '"Search Google for React examples."',
-        '"Pause the current YouTube video." (Companio-controlled Edge only)'
+        '"Search Google for React hooks."',
+        '"Pause the current YouTube video." (Companio-controlled Edge session)'
       ]
     },
     {
@@ -23,10 +24,8 @@ export const HelpPage: React.FC<Props> = ({ onStartOnboarding }) => {
       icon: Terminal,
       examples: [
         '"Open Calculator." / "Open Notepad."',
-        '"Open File Explorer."',
-        '"Open my Downloads folder."',
-        '"Open VS Code."',
-        '"Open Paint." / "Open Task Manager."',
+        '"Open File Explorer." / "Open Downloads folder."',
+        '"Open VS Code." / "Open Task Manager."',
         '"Take a screenshot."'
       ]
     },
@@ -34,76 +33,65 @@ export const HelpPage: React.FC<Props> = ({ onStartOnboarding }) => {
       title: 'Volume & Notes',
       icon: Volume2,
       examples: [
-        '"Set volume to 60%."',
-        '"Volume up." / "Lower volume."',
+        '"Set volume to 60%." / "Lower volume."',
         '"Mute the audio." / "Unmute the sound."',
         '"Remember that my exam is Monday."',
-        '"Show my notes."',
-        '"Clear notes." (requires confirmation)'
+        '"Show my notes." / "Clear notes." (requires confirmation)'
       ]
     },
     {
-      title: 'Approval-first Workflows',
+      title: 'Approval-First Workflows',
       icon: Sparkles,
       examples: [
         '"Open Notepad and set volume to 45%."',
         '"Open YouTube and search Google for Python tutorials."',
-        'Up to three supported steps with explicit approval.',
-        'A local model can suggest other allowlisted steps when configured.'
+        'Multi-step and higher-risk actions always request confirmation.',
+        'Local AI or optional cloud providers only plan allowlisted tools.'
       ]
     }
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 mb-1">Help & Command Reference</h2>
-          <p className="text-sm text-slate-600">
-            Supported commands for the Windows desktop app. Questions about apps won't launch them automatically.
-            Some actions depend on installed programs or active browser sessions.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Help & Docs"
+        description="Command patterns, safety boundaries, and guided setup access."
+        actions={
+          <ActionButton variant="primary" onClick={onStartOnboarding}>
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Run Setup Wizard</span>
+          </ActionButton>
+        }
+      />
 
-        <button
-          onClick={onStartOnboarding}
-          className="shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold shadow-sm transition-all active:scale-95"
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Rerun Setup Wizard</span>
-        </button>
-      </div>
+      <SectionCard
+        icon={<ShieldCheck className="w-4 h-4" />}
+        title="How Command Routing Works"
+        bodyClassName="text-xs text-[var(--studio-muted)] leading-relaxed"
+      >
+        Clear single-action commands such as <code className="font-mono text-[var(--studio-ink)]">open</code>,{' '}
+        <code className="font-mono text-[var(--studio-ink)]">set</code>,{' '}
+        <code className="font-mono text-[var(--studio-ink)]">search</code>, or{' '}
+        <code className="font-mono text-[var(--studio-ink)]">save</code> use fast deterministic execution where allowed.
+        Ambiguous or multi-step requests invoke your configured local or cloud model (when ready) and prompt for explicit approval before modifying files or system state.
+      </SectionCard>
 
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-700">
-        <strong className="text-zinc-900">How commands work:</strong> Use clear action words such as
-        {' '}<code>open</code>, <code>set</code>, <code>search</code> or <code>save</code>.
-        Single, clearly requested low-risk app and website launches run directly.
-        Multi-step and higher-risk proposed actions still need confirmation. Websites and
-        searches open in your default browser; verified YouTube playback uses Companio's
-        separate controlled Edge session. Dictated text must be reviewed before pressing Send.
-      </div>
-
-      {/* Command Cheat Sheets */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {commandSections.map((sec, i) => {
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {commandSections.map((sec) => {
           const Icon = sec.icon;
           return (
-            <div key={i} className="acrylic-card rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Icon className="w-4 h-4 text-zinc-800" />
-                <span>{sec.title}</span>
-              </h3>
+            <SectionCard key={sec.title} title={sec.title} icon={<Icon className="w-4 h-4" />}>
               <ul className="space-y-2">
-                {sec.examples.map((ex, idx) => (
+                {sec.examples.map((ex) => (
                   <li
-                    key={idx}
-                    className="p-2.5 rounded-lg bg-zinc-50 border border-zinc-200 font-mono text-xs text-zinc-900 font-medium"
+                    key={ex}
+                    className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--studio-ink)]"
                   >
                     {ex}
                   </li>
                 ))}
               </ul>
-            </div>
+            </SectionCard>
           );
         })}
       </div>

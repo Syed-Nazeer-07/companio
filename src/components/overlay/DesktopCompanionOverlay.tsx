@@ -973,12 +973,13 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       : Math.min(settings.overlay.scale, 1.25);
 
   const sideBtnBase = isDark
-    ? 'border-slate-700 bg-slate-900/95 text-slate-200 hover:bg-slate-800 shadow-[0_3px_10px_rgba(2,6,23,0.4)]'
-    : 'border-slate-200/90 bg-white/95 text-slate-600 hover:bg-slate-100 shadow-[0_3px_10px_rgba(15,23,42,0.10)]';
+    ? 'border-[#272b34] bg-[#17191e]/95 text-[#d3d8e2] hover:bg-[#21252e] shadow-[0_3px_10px_rgba(0,0,0,0.42)]'
+    : 'border-black/10 bg-white/95 text-[#454c59] hover:bg-[#f0f2f5] shadow-[0_3px_10px_rgba(17,19,24,0.10)]';
 
   return (
     <div
       ref={overlayRootRef}
+      data-theme={isDark ? 'dark' : 'light'}
       className={`companio-overlay pointer-events-none relative w-full h-full flex flex-col items-center justify-end p-4 select-none overflow-hidden box-border ${
         isClosing ? 'companio-overlay--closing' : ''
       } ${isHiddenDoc || isSleeping ? 'companio-paused' : ''}`}
@@ -1123,8 +1124,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           title={isInputOpen ? 'Close command bar' : `Ask Companio (${settings.activationShortcut})`}
           className={`pointer-events-auto absolute -right-8 bottom-7 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-zinc-600 ${
             isDark
-              ? 'border-zinc-700 bg-zinc-900/95 text-zinc-200 hover:bg-zinc-800 shadow-[0_3px_10px_rgba(2,6,23,0.45)]'
-              : 'border-zinc-300 bg-white/95 text-zinc-900 hover:bg-zinc-100 shadow-[0_3px_10px_rgba(15,23,42,0.10)]'
+              ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] hover:bg-[#21252e] shadow-[0_3px_10px_rgba(0,0,0,0.42)]'
+              : 'border-black/10 bg-white/95 text-[#111318] hover:bg-[#f0f2f5] shadow-[0_3px_10px_rgba(17,19,24,0.10)]'
           }`}
         >
           {isInputOpen ? (

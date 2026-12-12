@@ -15,7 +15,7 @@ test('Setup bootstrapper architecture covers all 4 setup modes, 5 models with si
   assert.match(mainSrc, /createSetupBootstrapperWindow/);
   assert.match(mainSrc, /secureHandle\('open-setup-bootstrapper'/);
   assert.match(mainSrc, /secureHandle\('complete-setup-bootstrapper'/);
-  assert.match(mainSrc, /backgroundColor:\s*'#151515'/);
+  assert.match(mainSrc, /backgroundColor:\s*'#111215'/);
 
   const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.cjs'), 'utf8');
   assert.match(preloadSrc, /openSetupBootstrapper:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('open-setup-bootstrapper'\)/);
@@ -30,11 +30,15 @@ test('Setup bootstrapper architecture covers all 4 setup modes, 5 models with si
   assert.match(viewSrc, /pauseManagedAiDownload/);
   assert.match(viewSrc, /resumeManagedAiDownload/);
   assert.match(viewSrc, /cancelManagedAiDownload/);
+  assert.match(viewSrc, /isModelActiveAndVerified/);
+  assert.match(viewSrc, /verifyManagedAiHealth/);
+  assert.match(viewSrc, /Skip AI Download \(Use Built-in Mode\)/);
   assert.doesNotMatch(viewSrc, /emerald-|sky-/);
 
   const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
   assert.match(appSrc, /lazy\(\(\)\s*=>\s*import\(['"]\.\/components\/onboarding\/SetupBootstrapperView['"]\)/);
-  assert.match(appSrc, /lazy\(\(\)\s*=>\s*import\(['"]\.\/components\/dashboard\/DashboardLayout['"]\)/);
+  assert.match(appSrc, /import\s+\{\s*DashboardLayout/);
+  assert.match(appSrc, /KeepAliveTabPane/);
   assert.match(appSrc, /view === 'setup'/);
 });
 

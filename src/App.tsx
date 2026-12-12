@@ -1,23 +1,81 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { AppSettings, CharacterId } from './types';
 import { dbService } from './services/dbService';
 import { desktopBridge, isNativeDesktop } from './services/desktopBridge';
 import { DesktopCompanionOverlay } from './components/overlay/DesktopCompanionOverlay';
-import type { DashboardTab } from './components/dashboard/DashboardLayout';
+import { DashboardLayout, type DashboardTab } from './components/dashboard/DashboardLayout';
+import { TabSkeleton } from './components/ui/DesktopPrimitives';
 import { migrateVoicePreferences } from './services/voicePreferences';
 import { DEFAULT_SETTINGS } from './services/defaultSettings';
 
-const DashboardLayout = lazy(() => import('./components/dashboard/DashboardLayout').then(m => ({ default: m.DashboardLayout })));
-const HomePage = lazy(() => import('./components/dashboard/HomePage').then(m => ({ default: m.HomePage })));
-const CharacterStudioPage = lazy(() => import('./components/dashboard/CharacterStudioPage').then(m => ({ default: m.CharacterStudioPage })));
-const AutomationPage = lazy(() => import('./components/dashboard/AutomationPage').then(m => ({ default: m.AutomationPage })));
-const AiConfigPage = lazy(() => import('./components/dashboard/AiConfigPage').then(m => ({ default: m.AiConfigPage })));
-const VoiceSettingsPage = lazy(() => import('./components/dashboard/VoiceSettingsPage').then(m => ({ default: m.VoiceSettingsPage })));
-const HistoryPage = lazy(() => import('./components/dashboard/HistoryPage').then(m => ({ default: m.HistoryPage })));
-const SettingsPage = lazy(() => import('./components/dashboard/SettingsPage').then(m => ({ default: m.SettingsPage })));
-const HelpPage = lazy(() => import('./components/dashboard/HelpPage').then(m => ({ default: m.HelpPage })));
+const loadHomePage = () => import('./components/dashboard/HomePage').then(m => ({ default: m.HomePage }));
+const loadCharacterStudioPage = () => import('./components/dashboard/CharacterStudioPage').then(m => ({ default: m.CharacterStudioPage }));
+const loadAutomationPage = () => import('./components/dashboard/AutomationPage').then(m => ({ default: m.AutomationPage }));
+const loadAiConfigPage = () => import('./components/dashboard/AiConfigPage').then(m => ({ default: m.AiConfigPage }));
+const loadVoiceSettingsPage = () => import('./components/dashboard/VoiceSettingsPage').then(m => ({ default: m.VoiceSettingsPage }));
+const loadHistoryPage = () => import('./components/dashboard/HistoryPage').then(m => ({ default: m.HistoryPage }));
+const loadSettingsPage = () => import('./components/dashboard/SettingsPage').then(m => ({ default: m.SettingsPage }));
+const loadHelpPage = () => import('./components/dashboard/HelpPage').then(m => ({ default: m.HelpPage }));
+
+const HomePage = lazy(loadHomePage);
+const CharacterStudioPage = lazy(loadCharacterStudioPage);
+const AutomationPage = lazy(loadAutomationPage);
+const AiConfigPage = lazy(loadAiConfigPage);
+const VoiceSettingsPage = lazy(loadVoiceSettingsPage);
+const HistoryPage = lazy(loadHistoryPage);
+const SettingsPage = lazy(loadSettingsPage);
+const HelpPage = lazy(loadHelpPage);
 const SetupWizardModal = lazy(() => import('./components/onboarding/SetupWizardModal').then(m => ({ default: m.SetupWizardModal })));
 const SetupBootstrapperView = lazy(() => import('./components/onboarding/SetupBootstrapperView').then(m => ({ default: m.SetupBootstrapperView })));
+
+const PRELOADABLE_TABS: Array<() => Promise<unknown>> = [
+  loadHomePage,
+  loadAutomationPage,
+  loadCharacterStudioPage,
+  loadAiConfigPage,
+  loadVoiceSettingsPage,
+  loadHistoryPage,
+  loadSettingsPage,
+  loadHelpPage
+];
+
+interface NavMetrics {
+  activeTab: DashboardTab;
+  visitedTabs: DashboardTab[];
+  switchCount: number;
+  duplicateClickNoOps: number;
+  lastSwitchDurationMs: number;
+  switchHistory: Array<{ from: DashboardTab; to: DashboardTab; durationMs: number; repeatVisit: boolean }>;
+  mountCounts: Record<string, number>;
+}
+
+const KeepAliveTabPane: React.FC<{
+  tab: DashboardTab;
+  active: boolean;
+  label: string;
+  children: React.ReactNode;
+}> = ({ tab, active, label, children }) => {
+  useEffect(() => {
+    const win = window as unknown as { __companioNavMetrics?: NavMetrics };
+    if (win.__companioNavMetrics) {
+      win.__companioNavMetrics.mountCounts[tab] = (win.__companioNavMetrics.mountCounts[tab] || 0) + 1;
+    }
+  }, [tab]);
+
+  return (
+    <div
+      className="control-tab-pane"
+      data-tab-pane={tab}
+      data-active={active ? 'true' : 'false'}
+      hidden={!active}
+      aria-hidden={!active}
+    >
+      <Suspense fallback={<TabSkeleton label={`Loading ${label}…`} />}>
+        {children}
+      </Suspense>
+    </div>
+  );
+};
 
 // Merge nested preferences so older, partial, or malformed saved settings
 // cannot replace an entire settings section with null or missing fields.
@@ -45,8 +103,112 @@ export const App: React.FC = () => {
   const [historyReady, setHistoryReady] = useState(false);
 
   const [currentTab, setCurrentTab] = useState<DashboardTab>('home');
+  const [visitedTabs, setVisitedTabs] = useState<DashboardTab[]>(['home']);
   const [viewMode, setViewMode] = useState<'overlay' | 'dashboard' | 'setup'>('overlay');
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+  const tabScrollPositionsRef = useRef<Partial<Record<DashboardTab, number>>>({});
+  const navSwitchStartRef = useRef<{ from: DashboardTab; to: DashboardTab; startedAt: number; repeatVisit: boolean } | null>(null);
+
+  useEffect(() => {
+    const win = window as unknown as { __companioNavMetrics?: NavMetrics };
+    if (!win.__companioNavMetrics) {
+      win.__companioNavMetrics = {
+        activeTab: currentTab,
+        visitedTabs,
+        switchCount: 0,
+        duplicateClickNoOps: 0,
+        lastSwitchDurationMs: 0,
+        switchHistory: [],
+        mountCounts: {}
+      };
+    }
+  }, []);
+
+  // Preload Control Center tab bundles during idle time so first visits feel instantaneous
+  useEffect(() => {
+    if (viewMode !== 'dashboard' || !historyReady) return;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      PRELOADABLE_TABS.forEach((loader) => {
+        void loader().catch(() => {});
+      });
+    };
+    const idleApi = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleApi.requestIdleCallback === 'function') {
+      const id = idleApi.requestIdleCallback(warm, { timeout: 1200 });
+      return () => {
+        cancelled = true;
+        idleApi.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [viewMode, historyReady]);
+
+  const handleSelectTab = useCallback((nextTab: DashboardTab) => {
+    const win = window as unknown as { __companioNavMetrics?: NavMetrics };
+    if (nextTab === currentTab) {
+      if (win.__companioNavMetrics) {
+        win.__companioNavMetrics.duplicateClickNoOps += 1;
+      }
+      return;
+    }
+
+    if (contentScrollRef.current) {
+      tabScrollPositionsRef.current[currentTab] = contentScrollRef.current.scrollTop;
+    }
+
+    const repeatVisit = visitedTabs.includes(nextTab);
+    navSwitchStartRef.current = {
+      from: currentTab,
+      to: nextTab,
+      startedAt: performance.now(),
+      repeatVisit
+    };
+
+    setCurrentTab(nextTab);
+    if (!repeatVisit) {
+      setVisitedTabs((prev) => (prev.includes(nextTab) ? prev : [...prev, nextTab]));
+    }
+  }, [currentTab, visitedTabs]);
+
+  useEffect(() => {
+    const scrollTarget = tabScrollPositionsRef.current[currentTab] ?? 0;
+    const raf = window.requestAnimationFrame(() => {
+      if (contentScrollRef.current) {
+        contentScrollRef.current.scrollTop = scrollTarget;
+      }
+      const win = window as unknown as { __companioNavMetrics?: NavMetrics };
+      if (win.__companioNavMetrics) {
+        win.__companioNavMetrics.activeTab = currentTab;
+        win.__companioNavMetrics.visitedTabs = visitedTabs;
+        if (navSwitchStartRef.current && navSwitchStartRef.current.to === currentTab) {
+          const durationMs = Math.round((performance.now() - navSwitchStartRef.current.startedAt) * 100) / 100;
+          win.__companioNavMetrics.switchCount += 1;
+          win.__companioNavMetrics.lastSwitchDurationMs = durationMs;
+          win.__companioNavMetrics.switchHistory = [
+            ...win.__companioNavMetrics.switchHistory.slice(-24),
+            {
+              from: navSwitchStartRef.current.from,
+              to: navSwitchStartRef.current.to,
+              durationMs,
+              repeatVisit: navSwitchStartRef.current.repeatVisit
+            }
+          ];
+          navSwitchStartRef.current = null;
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [currentTab, visitedTabs]);
 
   useEffect(() => {
     let active = true;
@@ -201,80 +363,107 @@ export const App: React.FC = () => {
     );
   }
 
-  // Main Dashboard / Control Center (roomy 1140x760 centered window)
+  // Main Dashboard / Control Center (persistent shell + keep-alive visited tabs)
   return (
-    <Suspense fallback={<div className="w-screen h-screen bg-[var(--studio-bg)] flex items-center justify-center text-xs text-[var(--studio-muted)]">Loading Control Center...</div>}>
-      <DashboardLayout
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        settings={settings}
-        onLaunchOverlay={handleLaunchOverlay}
-      >
-        {currentTab === 'home' && (
+    <DashboardLayout
+      currentTab={currentTab}
+      onSelectTab={handleSelectTab}
+      settings={settings}
+      onUpdateSettings={handleUpdateSettings}
+      onLaunchOverlay={handleLaunchOverlay}
+      scrollContainerRef={contentScrollRef}
+    >
+      {visitedTabs.includes('home') && (
+        <KeepAliveTabPane tab="home" active={currentTab === 'home'} label="Home">
           <HomePage
             settings={settings}
-            onNavigate={(tab) => setCurrentTab(tab)}
+            onNavigate={(tab) => handleSelectTab(tab)}
             onLaunchOverlay={handleLaunchOverlay}
+            isActive={currentTab === 'home'}
           />
-        )}
-        {currentTab === 'characters' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('characters') && (
+        <KeepAliveTabPane tab="characters" active={currentTab === 'characters'} label="Character Studio">
           <CharacterStudioPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            isActive={currentTab === 'characters'}
           />
-        )}
-        {currentTab === 'automation' && <AutomationPage />}
-        {currentTab === 'ai' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('automation') && (
+        <KeepAliveTabPane tab="automation" active={currentTab === 'automation'} label="Automation & Tools">
+          <AutomationPage isActive={currentTab === 'automation'} />
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('ai') && (
+        <KeepAliveTabPane tab="ai" active={currentTab === 'ai'} label="AI Intelligence">
           <AiConfigPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            isActive={currentTab === 'ai'}
           />
-        )}
-        {currentTab === 'voice' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('voice') && (
+        <KeepAliveTabPane tab="voice" active={currentTab === 'voice'} label="Voice Settings">
           <VoiceSettingsPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            isActive={currentTab === 'voice'}
           />
-        )}
-        {currentTab === 'history' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('history') && (
+        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="History & Logs">
           <HistoryPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            isActive={currentTab === 'history'}
           />
-        )}
-        {currentTab === 'settings' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('settings') && (
+        <KeepAliveTabPane tab="settings" active={currentTab === 'settings'} label="Settings">
           <SettingsPage
-            onNavigate={setCurrentTab}
+            onNavigate={handleSelectTab}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            isActive={currentTab === 'settings'}
           />
-        )}
-        {currentTab === 'help' && (
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('help') && (
+        <KeepAliveTabPane tab="help" active={currentTab === 'help'} label="Help & Docs">
           <HelpPage
             onStartOnboarding={() => setIsOnboardingOpen(true)}
+            isActive={currentTab === 'help'}
           />
-        )}
+        </KeepAliveTabPane>
+      )}
 
-        {/* Setup Wizard is rendered centered and roomy inside the Control Center */}
-        <SetupWizardModal
-          isOpen={isOnboardingOpen}
-          settings={settings}
-          onUpdateLive={handleUpdateSettings}
-          onComplete={(upd) => {
-            handleUpdateSettings(upd);
-            setIsOnboardingOpen(false);
-          }}
-          onClose={() => {
-            // Skipping character selection should still leave a usable default
-            // assistant and avoid repeating setup on every restart.
-            if (!settingsRef.current.firstTimeSetupDone) {
-              handleUpdateSettings({ firstTimeSetupDone: true });
-            }
-            setIsOnboardingOpen(false);
-          }}
-        />
-      </DashboardLayout>
-    </Suspense>
+      {/* Setup Wizard is rendered centered and roomy inside the Control Center */}
+      {isOnboardingOpen && (
+        <Suspense fallback={null}>
+          <SetupWizardModal
+            isOpen={isOnboardingOpen}
+            settings={settings}
+            onUpdateLive={handleUpdateSettings}
+            onComplete={(upd) => {
+              handleUpdateSettings(upd);
+              setIsOnboardingOpen(false);
+            }}
+            onClose={() => {
+              if (!settingsRef.current.firstTimeSetupDone) {
+                handleUpdateSettings({ firstTimeSetupDone: true });
+              }
+              setIsOnboardingOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
+    </DashboardLayout>
   );
 };
 

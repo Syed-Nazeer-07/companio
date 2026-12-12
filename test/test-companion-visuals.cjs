@@ -127,4 +127,18 @@ test('all 10 required character states are defined, rendered, and triggered on r
  assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
 });
 
-test('Studio desktop shares locally bundled type and editorial Ivory/Charcoal/Vermilion theme with the live website',()=>{const desktop=fs.readFileSync(path.join(root,'src/index.css'),'utf8');const site=fs.readFileSync(path.join(root,'website/styles.css'),'utf8');for(const token of ['#f7f5ef','#181817','#ad3627','#151515','#ff826e']){assert.ok(desktop.includes(token),'Desktop missing '+token);assert.ok(site.includes(token),'Website missing '+token);}for(const font of ['Manrope','Inter']){assert.ok(fs.existsSync(path.join(root,'src/assets/fonts',font+'.ttf')));assert.ok(fs.existsSync(path.join(root,'src/assets/fonts',font+'-OFL.txt')));}assert.match(desktop,/studioPageIn/);});
+test('Desktop uses crisp Neutral Light & Graphite Dark design system while preserving editorial website tokens', () => {
+  const desktop = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'website/styles.css'), 'utf8');
+  for (const token of ['#f6f7f9', '#111215', '#17191e', '#3b5bdb', '#6c8cff']) {
+    assert.ok(desktop.includes(token), 'Desktop missing ' + token);
+  }
+  for (const token of ['#f7f5ef', '#181817', '#ad3627', '#151515', '#ff826e']) {
+    assert.ok(site.includes(token), 'Website missing ' + token);
+  }
+  for (const font of ['Manrope', 'Inter']) {
+    assert.ok(fs.existsSync(path.join(root, 'src/assets/fonts', font + '.ttf')));
+    assert.ok(fs.existsSync(path.join(root, 'src/assets/fonts', font + '-OFL.txt')));
+  }
+  assert.doesNotMatch(desktop, /studioPageIn/);
+});

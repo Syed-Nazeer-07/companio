@@ -142,16 +142,17 @@ async function run() {
     await wizardHeading.waitFor({ state: 'hidden', timeout: 5000 });
     report.steps.push('onboarding_completed');
 
-    // 3. Character Studio: bespoke optics, waking state, speaking preview, overlay sync
+    // 3. Character Studio: selection-first gallery, collapsible expression preview, unified Preview Voice, overlay sync
     await dashboard.getByRole('button', { name: 'Character Studio' }).click();
-    await dashboard.getByRole('button', { name: /Kiko/i }).click();
-    await dashboard.getByRole('button', { name: 'waking' }).click();
-    await dashboard.getByRole('button', { name: 'Preview Speaking' }).click();
+    await dashboard.locator('[data-character-card="kiko"]').click();
+    await dashboard.getByRole('button', { name: /Customize name & test expressions/i }).click();
+    await dashboard.getByRole('button', { name: 'Waking', exact: true }).click();
+    await dashboard.getByRole('button', { name: 'Preview Voice' }).click();
     await overlay.waitForFunction(
       () => document.querySelector('[data-character]')?.getAttribute('data-character') === 'kiko',
       { timeout: 8000 }
     );
-    await dashboard.getByRole('button', { name: 'Stop speaking' }).click();
+    await dashboard.getByRole('button', { name: 'Stop Voice' }).click();
     report.steps.push('character_studio_verified');
 
     // 4. Long-term memory: add, pin, verify atomic disk store, pause/resume, delete
@@ -194,14 +195,19 @@ async function run() {
     await dashboard.locator('text=Built-in Engine').first().click();
     report.steps.push('ai_settings_verified');
 
-    // 7. Settings & Diagnostics
+    // 7. Settings & Diagnostics + Keep-alive repeat navigation check
     await dashboard.getByRole('button', { name: 'Settings', exact: true }).click();
     await dashboard.getByRole('button', { name: 'Run diagnostics' }).click();
     await dashboard.locator('[role="status"]').filter({ hasText: 'Desktop runtime' }).waitFor({ state: 'visible', timeout: 8000 });
-    report.steps.push('diagnostics_verified');
+    await dashboard.getByRole('button', { name: 'Settings', exact: true }).click();
+    await dashboard.getByRole('button', { name: 'Character Studio' }).click();
+    const navStats = await dashboard.evaluate(() => (window).__companioNavMetrics);
+    assert.ok(navStats && navStats.duplicateClickNoOps >= 1, 'Re-clicking active tab must count as a no-op');
+    assert.equal(navStats.mountCounts.characters, 1, 'Character Studio must remain mounted without remounting');
+    report.steps.push('diagnostics_and_keepalive_verified');
 
     // 7b. Control Center teardown releases window & preserves state on reopen
-    await dashboard.getByRole('button', { name: 'Show companion' }).click();
+    await dashboard.getByRole('button', { name: 'Launch Overlay' }).click();
     const waitClosedDeadline = Date.now() + 8000;
     while (Date.now() < waitClosedDeadline) {
       const stillOpen = browser.contexts().some((ctx) => ctx.pages().some((p) => p.url().includes('view=dashboard')));
@@ -217,13 +223,13 @@ async function run() {
     const dashboardReopened = await findPageByView(browser, 'dashboard', 10000);
     await dashboardReopened.waitForLoadState('domcontentloaded');
     await dashboardReopened.getByRole('button', { name: 'Character Studio' }).click();
-    const kikoBtn = dashboardReopened.getByRole('button', { name: /Kiko/i });
+    const kikoBtn = dashboardReopened.locator('[data-character-card="kiko"]');
     await kikoBtn.waitFor({ state: 'visible', timeout: 5000 });
-    assert.equal(await kikoBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(await kikoBtn.getAttribute('aria-selected'), 'true');
     await dashboardReopened.getByRole('button', { name: 'History & Logs' }).click();
     await dashboardReopened.getByRole('button', { name: /Saved Memory/i }).click();
     await dashboardReopened.locator('text=Workspace OS is Windows 11 ARM64').waitFor({ state: 'visible', timeout: 5000 });
-    await dashboardReopened.getByRole('button', { name: 'Show companion' }).click();
+    await dashboardReopened.getByRole('button', { name: 'Launch Overlay' }).click();
     report.steps.push('dashboard_teardown_and_restore_verified');
 
     // 8. Overlay interactive commands: bare math, model-independent clarification, cancellation & multi-step approval

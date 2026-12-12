@@ -3,11 +3,13 @@ import { AppSettings } from '../../types';
 import { Keyboard, Bell, Monitor, RotateCcw, Activity, RefreshCw, Power, Eye, Shield } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { DEFAULT_SETTINGS } from '../../services/defaultSettings';
+import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 
 interface Props {
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
   onNavigate: (tab: 'characters'|'voice'|'ai'|'history') => void;
+  isActive?: boolean;
 }
 
 export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNavigate }) => {
@@ -96,7 +98,7 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
   useEffect(() => setShortcutDraft(settings.activationShortcut), [settings.activationShortcut]);
   useEffect(() => {
     let alive = true;
-    void desktopBridge.getStartupStatus()
+    void dashboardRuntimeCache.getStartupStatus(false)
       .then(result => {
         if (!alive) return;
         setStartupStatus(result);
@@ -182,16 +184,16 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 max-w-4xl">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-1.5">Settings</h2>
-        <p className="text-sm text-slate-600">
-          Configure the desktop runtime, access, privacy and appearance from one place.
+    <div className="space-y-5 max-w-5xl">
+      <div className="border-b border-[var(--studio-border)] pb-4">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">Settings</h2>
+        <p className="mt-1 text-sm text-[var(--studio-muted)]">
+          Configure the desktop runtime, access, privacy, and theme from one place.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2" aria-label="Related settings">
-        {([{tab:'characters',title:'Appearance',detail:'Character and scale'},{tab:'voice',title:'Voice & speech',detail:'Microphone and speech'},{tab:'ai',title:'AI & privacy',detail:'Model and context'},{tab:'history',title:'Storage & history',detail:'Local records and backups'}] as const).map(item=><button type="button" key={item.tab} onClick={()=>onNavigate(item.tab)} className="rounded-lg border border-slate-200 bg-white p-3 text-left hover:border-slate-400"><strong className="block text-sm">{item.title}</strong><span className="text-xs text-slate-500">{item.detail}</span></button>)}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5" aria-label="Related settings">
+        {([{tab:'characters',title:'Appearance',detail:'Character and scale'},{tab:'voice',title:'Voice & speech',detail:'Microphone and speech'},{tab:'ai',title:'AI & privacy',detail:'Model and context'},{tab:'history',title:'Storage & history',detail:'Local records and backups'}] as const).map(item=><button type="button" key={item.tab} onClick={()=>onNavigate(item.tab)} className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] p-3 text-left hover:border-[var(--studio-border-strong)] transition-colors cursor-pointer"><strong className="block text-xs font-semibold text-[var(--studio-ink)]">{item.title}</strong><span className="text-[11px] text-[var(--studio-muted)]">{item.detail}</span></button>)}
       </div>
       <div className="acrylic-card rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
         {/* Global Activation Shortcut */}
@@ -324,8 +326,8 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
           <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Appearance &amp; Theme</h3>
           <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Application theme">
             {([
-              { id: 'light', label: 'Studio Light', desc: 'Warm ivory, charcoal & vermilion' },
-              { id: 'dark', label: 'Studio Dark', desc: 'Deep charcoal, ivory & coral' },
+              { id: 'light', label: 'Neutral Light', desc: 'Crisp surface, obsidian ink & cobalt' },
+              { id: 'dark', label: 'Graphite Dark', desc: 'Deep neutral surface & cobalt accents' },
               { id: 'system', label: 'Match Windows', desc: 'Follow OS preference' }
             ] as const).map((option) => {
               const selected = settings.theme === option.id;
@@ -336,14 +338,14 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
                   role="radio"
                   aria-checked={selected}
                   onClick={() => onUpdateSettings({ theme: option.id })}
-                  className={`p-3 rounded-xl border text-left transition-colors ${
+                  className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                     selected
-                      ? 'border-zinc-900 bg-zinc-100 text-zinc-900'
-                      : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300'
+                      ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)] text-[var(--studio-ink)]'
+                      : 'border-[var(--studio-border)] bg-[var(--studio-surface-2)] text-[var(--studio-muted)] hover:border-[var(--studio-border-strong)]'
                   }`}
                 >
                   <strong className="block text-xs">{option.label}</strong>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">{option.desc}</span>
+                  <span className="block text-[11px] text-[var(--studio-muted)] mt-0.5">{option.desc}</span>
                 </button>
               );
             })}

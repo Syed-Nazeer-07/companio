@@ -90,8 +90,8 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
    try{const result=await desktopBridge.setStartupEnabled(enabled);setStartup(result);if(!result.success)setError(result.error||'Windows did not confirm the change.');}
    catch(e){setError(e instanceof Error?e.message:'Startup update failed.');}finally{setBusy(false);}
  };
- return <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
-  <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="companio-welcome-heading" className="w-full max-w-2xl max-h-[95vh] overflow-auto bg-white text-slate-900 rounded-xl border border-slate-200 p-7 shadow-2xl outline-none">
+ return <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm" data-theme={settings.theme}>
+  <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="companio-welcome-heading" className="w-full max-w-2xl max-h-[95vh] overflow-auto bg-[var(--studio-surface)] text-[var(--studio-ink)] rounded-2xl border border-[var(--studio-border)] p-7 shadow-2xl outline-none">
    <header className="flex justify-between items-center gap-4 pb-4 border-b border-slate-200">
     <div><p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Companio / Setup · {step+1} of 3</p><h2 id="companio-welcome-heading" className="text-2xl font-semibold mt-2">{['Meet your companion','AI, voice and privacy','Make it yours'][step]}</h2></div>
     <button type="button" onClick={onClose} disabled={busy||installingAi} className="text-sm text-slate-500">Skip setup</button>

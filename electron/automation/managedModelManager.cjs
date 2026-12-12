@@ -237,6 +237,7 @@ class ManagedModelManager {
 
     this.activeTransfer = null;
     this.lastTransferRequest = null;
+    this.lastBundleRequest = null;
     this.defaultModelId = 'qwen2.5-1.5b';
   }
 
@@ -857,6 +858,15 @@ class ManagedModelManager {
   }
 
   async resumeDownload() {
+    if (this.lastBundleRequest) {
+      if (this.activeTransfer && !this.activeTransfer.paused) {
+        return { success: false, error: 'Download is already running.' };
+      }
+      this.activeTransfer = null;
+      const { options, onProgress } = this.lastBundleRequest;
+      this.appendLog(`Resuming local AI bundle: ${options?.modelId || this.defaultModelId}`);
+      return this.installLocalAiBundle(options, onProgress);
+    }
     const req = this.lastTransferRequest;
     if (!req) {
       return { success: false, error: 'Nothing to resume.' };
@@ -877,6 +887,9 @@ class ManagedModelManager {
     target.paused = false;
     target.cancelled = true;
     target.discardOnCancel = discardPartial;
+    if (discardPartial) {
+      this.lastBundleRequest = null;
+    }
     try { target.req?.destroy(); } catch {}
     if (discardPartial) {
       try { fs.unlinkSync(target.partPath); } catch {}
@@ -1062,6 +1075,7 @@ class ManagedModelManager {
   }
 
   async installLocalAiBundle(options = {}, onProgress = null) {
+    this.lastBundleRequest = { options: { ...options }, onProgress };
     const hw = this.detectHardware();
     const modelId = options.modelId || hw.recommendedModelId || this.defaultModelId;
     const variantId = options.variantId || hw.defaultRuntimeVariantId;
@@ -1104,6 +1118,7 @@ class ManagedModelManager {
       this.appendLog(`Inference health check passed for ${modelId} (${health.latencyMs}ms)`);
     }
 
+    this.lastBundleRequest = null;
     return {
       success: true,
       reused: Boolean(runtimeResult.reused && modelResult.reused),

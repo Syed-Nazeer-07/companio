@@ -1,75 +1,215 @@
 import { CharacterId } from '../../types';
 
+export type OpticsStyle =
+  | 'amber-fox'
+  | 'caramel-bear'
+  | 'mint-sprite'
+  | 'rose-bunny'
+  | 'cobalt-owl'
+  | 'violet-cat';
+
 export interface CompanionProfile {
   id: CharacterId;
   name: string;
+  species: string;
   role: string;
-  desc: string;
-  accent: string;
-  personality: string;
-  opticsStyle: string;
-  voiceSummary: string;
+  tagline: string;
+  description: string;
+  silhouetteLabel: string;
+  opticsStyle: OpticsStyle;
+  palette: {
+    primary: string;
+    secondary: string;
+    accent: string;
+    surface: string;
+  };
+  personality: {
+    tone: string;
+    energy: 'high' | 'calm' | 'focused' | 'warm' | 'balanced';
+    systemPromptHint: string;
+    greetingStyle: string;
+    speechRate: number;
+    speechPitch: number;
+    voiceRoleHint: 'female' | 'male' | 'neutral';
+    preferredVoiceNames: string[];
+    reactionIntensity: 'lively' | 'subtle' | 'measured';
+    idleAffirmation: string;
+  };
 }
 
 export const characterCollection: CompanionProfile[] = [
   {
     id: 'sparky',
     name: 'Sparky',
-    role: 'Aether Capsule',
-    desc: 'Matte pearl acoustic capsule with brushed titanium trim and a recessed obsidian optical visor.',
-    accent: '#27272a',
-    personality: 'Structured and methodical — highlights clear workflow steps and verified outcomes.',
-    opticsStyle: 'Precision dual platinum optical bars inside a recessed smoked visor',
-    voiceSummary: 'Balanced, crisp articulation (Microsoft Mark cadence)'
+    species: 'Ember Fox',
+    role: 'Quick & Witty',
+    tagline: 'Alert, inventive, fast on the draw',
+    description: 'Sharp-eared desktop fox built for fast commands, quick searches, and snappy banter.',
+    silhouetteLabel: 'Ember Fox',
+    opticsStyle: 'amber-fox',
+    palette: {
+      primary: '#ea580c',
+      secondary: '#fed7aa',
+      accent: '#f59e0b',
+      surface: '#fff7ed'
+    },
+    personality: {
+      tone: 'Crisp, witty, curious, energetic without rambling',
+      energy: 'high',
+      systemPromptHint: 'Be Sparky (Ember Fox): quick-thinking, observant, slightly playful, concise.',
+      greetingStyle: 'Quick check-in',
+      speechRate: 1.07,
+      speechPitch: 1.08,
+      voiceRoleHint: 'male',
+      preferredVoiceNames: ['Mark', 'David', 'Ravi', 'Andrew', 'Christopher'],
+      reactionIntensity: 'lively',
+      idleAffirmation: 'Ready when you need a hand.'
+    }
   },
   {
     id: 'boba',
     name: 'Boba',
-    role: 'Obsidian Pebble',
-    desc: 'Weighted anodized obsidian monolith with a machined warm-titanium equator band.',
-    accent: '#52525b',
-    personality: 'Dependable and grounded — tailored for calm, uninterrupted daily workflows.',
-    opticsStyle: 'Warm titanium optical lenses in a panoramic dark glass chamber',
-    voiceSummary: 'Warm, grounded phrasing with straightforward status updates'
+    species: 'Milk-Tea Bear',
+    role: 'Warm & Steady',
+    tagline: 'Calm, grounding, reassuring',
+    description: 'Easygoing caramel bear that keeps routines calm, reminders gentle, and answers clear.',
+    silhouetteLabel: 'Milk-Tea Bear',
+    opticsStyle: 'caramel-bear',
+    palette: {
+      primary: '#a8764f',
+      secondary: '#f3dfc4',
+      accent: '#d97706',
+      surface: '#fdf7ef'
+    },
+    personality: {
+      tone: 'Warm, relaxed, steady, understated humor',
+      energy: 'calm',
+      systemPromptHint: 'Be Boba (Milk-Tea Bear): unhurried, reassuring, warm, never frantic.',
+      greetingStyle: 'Gentle presence',
+      speechRate: 0.94,
+      speechPitch: 0.94,
+      voiceRoleHint: 'male',
+      preferredVoiceNames: ['George', 'Daniel', 'Prabhat', 'Ryan', 'Guy'],
+      reactionIntensity: 'subtle',
+      idleAffirmation: 'No rush—one step at a time.'
+    }
   },
   {
     id: 'pixel',
     name: 'Pixel',
-    role: 'Prism Module',
-    desc: 'Chamfered octagonal gunmetal hardware unit with silver trim and linear status optics.',
-    accent: '#3f3f46',
-    personality: 'Nimble and inquisitive — built for fast research, code lookup, and shortcuts.',
-    opticsStyle: 'Sharp linear silver aperture bars aligned inside a chamfered glass bay',
-    voiceSummary: 'Upbeat, responsive cadence for rapid task feedback'
+    species: 'Mint Sprout',
+    role: 'Clean & Crisp',
+    tagline: 'Structured, bright, zero clutter',
+    description: 'Fresh botanical sprite tuned for structured reasoning, coding help, and clear steps.',
+    silhouetteLabel: 'Mint Sprout',
+    opticsStyle: 'mint-sprite',
+    palette: {
+      primary: '#10b981',
+      secondary: '#ecfdf5',
+      accent: '#059669',
+      surface: '#f0fdf7'
+    },
+    personality: {
+      tone: 'Exact, helpful, concise, dry subtle charm',
+      energy: 'focused',
+      systemPromptHint: 'Be Pixel (Mint Sprout): crisp, logical, structured, zero filler words.',
+      greetingStyle: 'Direct status check',
+      speechRate: 1.02,
+      speechPitch: 1.06,
+      voiceRoleHint: 'neutral',
+      preferredVoiceNames: ['Aria', 'Jenny', 'Neerja', 'Heera', 'Guy'],
+      reactionIntensity: 'measured',
+      idleAffirmation: 'Systems tidy and listening.'
+    }
   },
   {
     id: 'mochi',
     name: 'Mochi',
-    role: 'Porcelain Sphere',
-    desc: 'Satin pearl acoustic sphere balanced above a dark anodized magnetic levitation ring.',
-    accent: '#71717a',
-    personality: 'Calm and unhurried — keeps updates concise without visual noise.',
-    opticsStyle: 'Soft diffused pearl micro-lenses on a flush obsidian horizon band',
-    voiceSummary: 'Soft, even-paced tone suited to quiet workspaces'
+    species: 'Lop Bunny',
+    role: 'Gentle & Encouraging',
+    tagline: 'Patient, thoughtful, supportive',
+    description: 'Soft cream lop bunny designed for thoughtful conversation, study focus, and gentle nudges.',
+    silhouetteLabel: 'Lop Bunny',
+    opticsStyle: 'rose-bunny',
+    palette: {
+      primary: '#e06d85',
+      secondary: '#fdfbf7',
+      accent: '#f43f5e',
+      surface: '#fff5f7'
+    },
+    personality: {
+      tone: 'Kind, attentive, encouraging, natural',
+      energy: 'warm',
+      systemPromptHint: 'Be Mochi (Lop Bunny): attentive, encouraging, gentle without sounding overly sweet.',
+      greetingStyle: 'Warm welcome',
+      speechRate: 0.98,
+      speechPitch: 1.12,
+      voiceRoleHint: 'female',
+      preferredVoiceNames: ['Neerja', 'Zira', 'Hazel', 'Aria', 'Ava'],
+      reactionIntensity: 'lively',
+      idleAffirmation: 'Right here if you want to talk something through.'
+    }
   },
   {
     id: 'cloudie',
     name: 'Cloudie',
-    role: 'Halo Gimbal',
-    desc: 'Concentric brushed-silver gyroscopic rings suspending a dark sapphire-graphite optical core.',
-    accent: '#475569',
-    personality: 'Reflective and analytical — keeps context structured across multi-step work.',
-    opticsStyle: 'Concentric slate-silver aperture optics with subtle focus reticle',
-    voiceSummary: 'Composed, articulate intonation with minimal filler'
+    species: 'Nimbus Owl',
+    role: 'Thoughtful & Clear',
+    tagline: 'Quiet observer, wise perspective',
+    description: 'Calm slate-blue owl geared toward deep work sessions, explanations, and screen reading.',
+    silhouetteLabel: 'Nimbus Owl',
+    opticsStyle: 'cobalt-owl',
+    palette: {
+      primary: '#4e6b99',
+      secondary: '#e3ebf6',
+      accent: '#3b82f6',
+      surface: '#f4f7fc'
+    },
+    personality: {
+      tone: 'Poised, thoughtful, quiet clarity',
+      energy: 'calm',
+      systemPromptHint: 'Be Cloudie (Nimbus Owl): calm, lucid, insightful, brief pauses rather than hype.',
+      greetingStyle: 'Quiet orientation',
+      speechRate: 0.92,
+      speechPitch: 1.02,
+      voiceRoleHint: 'female',
+      preferredVoiceNames: ['Sonia', 'Libby', 'Catherine', 'Jenny', 'Zira'],
+      reactionIntensity: 'subtle',
+      idleAffirmation: 'Holding quiet space while you focus.'
+    }
   },
   {
     id: 'kiko',
     name: 'Kiko',
-    role: 'Onyx Sentinel',
-    desc: 'Tapered brushed-carbon monolith with twin minimalist titanium resonator fins.',
-    accent: '#18181b',
-    personality: 'Attentive and discerning — stays poised at rest until summoned.',
-    opticsStyle: 'Angled high-contrast cool-silver optical blades on deep carbon glass',
-    voiceSummary: 'Measured, deliberate pacing with crisp sentence endings'
+    species: 'Midnight Cat',
+    role: 'Minimal & Tactile',
+    tagline: 'Quiet, sharp, effortless focus',
+    description: 'Sleek charcoal night cat made for late-evening workflows and distraction-free execution.',
+    silhouetteLabel: 'Midnight Cat',
+    opticsStyle: 'violet-cat',
+    palette: {
+      primary: '#7c3aed',
+      secondary: '#e2e8f0',
+      accent: '#a78bfa',
+      surface: '#f5f3ff'
+    },
+    personality: {
+      tone: 'Composed, tactile, subtly dry humor',
+      energy: 'balanced',
+      systemPromptHint: 'Be Kiko (Midnight Cat): composed, observant, economical phrasing.',
+      greetingStyle: 'Brief nod',
+      speechRate: 0.99,
+      speechPitch: 0.98,
+      voiceRoleHint: 'female',
+      preferredVoiceNames: ['Michelle', 'Jenny', 'Ravi', 'Aria', 'Zira'],
+      reactionIntensity: 'measured',
+      idleAffirmation: 'Quietly standing by.'
+    }
   }
 ];
+
+export const COMPANION_COLLECTION = characterCollection;
+
+export const getCompanionProfile = (id?: string): CompanionProfile => {
+  return characterCollection.find((c) => c.id === id) || characterCollection[0];
+};

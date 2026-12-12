@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { TOOL_CATALOG, ToolSchema } from '../../services/toolCatalog';
 import { desktopBridge } from '../../services/desktopBridge';
 import { Play, CheckCircle2, AlertCircle, ShieldCheck, Search } from 'lucide-react';
+import { PageHeader, SectionCard, ActionButton, StatusPill, EmptyState } from '../ui/DesktopPrimitives';
 
-export const AutomationPage: React.FC = () => {
+export const AutomationPage: React.FC<{ isActive?: boolean }> = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [testingToolId, setTestingToolId] = useState<string | null>(null);
@@ -13,10 +14,12 @@ export const AutomationPage: React.FC = () => {
 
   const filteredTools = TOOL_CATALOG.filter((tool) => {
     const matchesCategory = selectedCategory === 'All' || tool.category === selectedCategory;
-    const matchesQuery = 
-      tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tool.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tool.id.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      tool.name.toLowerCase().includes(q) ||
+      tool.description.toLowerCase().includes(q) ||
+      tool.id.toLowerCase().includes(q);
     return matchesCategory && matchesQuery;
   });
 
@@ -24,8 +27,7 @@ export const AutomationPage: React.FC = () => {
     setTestingToolId(tool.id);
     setTestResults((prev) => ({ ...prev, [tool.id]: { loading: true } }));
 
-    // Prepare sample params
-    let params: Record<string, any> = {};
+    let params: Record<string, unknown> = {};
     if (tool.id === 'browser.youtube.search_and_play') {
       params = { creator: 'CarryMinati', topic: '' };
     } else if (tool.id === 'browser.youtube.control') {
@@ -47,16 +49,26 @@ export const AutomationPage: React.FC = () => {
     }
 
     const missing = tool.parameters.filter((parameter) => parameter.required && !(parameter.name in params));
-    if (missing.length || tool.id.startsWith('utility.') ||
-        ['win.system.lock', 'win.recyclebin.empty', 'win.clipboard.clear'].includes(tool.id)) {
-      setTestResults((prev) => ({ ...prev, [tool.id]: {
-        loading: false, success: false, verified: false,
-        error: missing.length ? 'Test inputs required: ' + missing.map((x) => x.name).join(', ')
-          : 'This action requires a direct command or confirmation, not a one-click test.'
-      } }));
+    if (
+      missing.length ||
+      tool.id.startsWith('utility.') ||
+      ['win.system.lock', 'win.recyclebin.empty', 'win.clipboard.clear'].includes(tool.id)
+    ) {
+      setTestResults((prev) => ({
+        ...prev,
+        [tool.id]: {
+          loading: false,
+          success: false,
+          verified: false,
+          error: missing.length
+            ? 'Test inputs required: ' + missing.map((x) => x.name).join(', ')
+            : 'Requires a direct prompt with confirmation.'
+        }
+      }));
       setTestingToolId(null);
       return;
     }
+
     try {
       const result = await desktopBridge.executeTool(tool.id, params);
       setTestResults((prev) => ({
@@ -85,115 +97,130 @@ export const AutomationPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-1.5">Automation & Real Computer Control</h2>
-        <p className="text-sm text-slate-600">
-          Companio attempts supported Windows and browser actions, checks outcomes where possible, and flags failed or unverified operations.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Automation & Tools"
+        description="Inspect allowlisted Windows & browser actions, required permissions, and live verification outcomes."
+      />
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-        {/* Category Pills */}
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                selectedCategory === cat
-                  ? 'bg-zinc-900 text-white shadow-sm'
-                  : 'bg-white hover:bg-zinc-100 text-zinc-600 border border-zinc-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Tool categories">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] font-semibold'
+                    : 'border-[var(--studio-border)] bg-[var(--studio-surface)] text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Search Input */}
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--studio-muted-2)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search capabilities..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-zinc-200 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-700 shadow-sm"
+            placeholder="Filter tools…"
+            aria-label="Filter automation tools"
+            className="w-full rounded-lg border pl-8 pr-3 py-1.5 text-xs"
           />
         </div>
       </div>
 
-      {/* Tool Catalog List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredTools.map((tool) => {
-          const testStatus = testResults[tool.id];
-          const isTesting = testingToolId === tool.id;
-
-          return (
-            <div key={tool.id} className="acrylic-card rounded-2xl p-5 border border-slate-200 flex flex-col justify-between shadow-sm">
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-800 uppercase tracking-wider border border-zinc-200">
-                    {tool.category}
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-mono truncate">
-                    {tool.id}
-                  </span>
-                </div>
-
-                <h3 className="text-base font-bold text-slate-900 mb-1.5">
-                  {tool.name}
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                  {tool.description}
-                </p>
-
-                {/* Permissions & Security */}
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                  {tool.permissionsRequired.map((perm) => (
-                    <span key={perm} className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200 font-medium">
-                      <ShieldCheck className="w-3 h-3 text-zinc-600" />
-                      {perm}
+      {filteredTools.length === 0 ? (
+        <EmptyState
+          icon={<Search className="w-4 h-4" />}
+          title="No matching tools"
+          description="Try clearing the search query or selecting All categories."
+          action={
+            <ActionButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSelectedCategory('All');
+                setSearchQuery('');
+              }}
+            >
+              Reset filter
+            </ActionButton>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {filteredTools.map((tool) => {
+            const testStatus = testResults[tool.id];
+            const isTesting = testingToolId === tool.id;
+            return (
+              <SectionCard key={tool.id} bodyClassName="flex flex-col justify-between gap-3 h-full">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusPill tone="neutral">{tool.category}</StatusPill>
+                    <span className="font-mono text-[11px] text-[var(--studio-muted-2)] truncate">
+                      {tool.id}
                     </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Bottom Test & Status Bar */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                <button
-                  onClick={() => handleTestTool(tool)}
-                  disabled={isTesting}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 text-xs font-bold transition-all disabled:opacity-50"
-                >
-                  <Play className={`w-3.5 h-3.5 fill-current ${isTesting ? 'animate-spin' : ''}`} />
-                  <span>{isTesting ? 'Verifying...' : 'Test Action'}</span>
-                </button>
-
-                {testStatus && (
-                  <div className="text-xs truncate flex items-center gap-1.5">
-                    {testStatus.loading ? (
-                      <span className="text-zinc-700 animate-pulse text-[11px] font-medium">Executing on desktop...</span>
-                    ) : testStatus.success ? (
-                      <span className="text-zinc-900 flex items-center gap-1 font-bold text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Verified ✓
-                      </span>
-                    ) : (
-                      <span className="text-rose-600 flex items-center gap-1 font-bold text-[11px]" title={testStatus.error}>
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        Failed
-                      </span>
-                    )}
                   </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                  <h3 className="text-sm font-semibold text-[var(--studio-ink)]">{tool.name}</h3>
+                  <p className="text-xs text-[var(--studio-muted)] leading-relaxed">{tool.description}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {tool.permissionsRequired.map((perm) => (
+                      <span
+                        key={perm}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--studio-muted)]"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        {perm}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--studio-border)] pt-3">
+                  <ActionButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleTestTool(tool)}
+                    loading={isTesting}
+                  >
+                    {!isTesting && <Play className="w-3 h-3 fill-current" />}
+                    <span>{isTesting ? 'Verifying…' : 'Test Action'}</span>
+                  </ActionButton>
+
+                  {testStatus && !testStatus.loading && (
+                    <div className="text-[11px] font-medium flex items-center gap-1 min-w-0">
+                      {testStatus.success ? (
+                        <span className="inline-flex items-center gap-1 text-[var(--studio-success)]">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Verified</span>
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 text-[var(--studio-vermilion)] truncate"
+                          title={testStatus.error}
+                        >
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{testStatus.error || 'Failed'}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </SectionCard>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

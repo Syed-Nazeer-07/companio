@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AppSettings } from '../../types';
 import { speechService } from '../../services/speechService';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
+import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import {
   RECOGNITION_LANGUAGE_OPTIONS,
   describeInstalledTtsCoverage,
@@ -13,9 +14,10 @@ import { Mic, Volume2, Play, Sparkles } from 'lucide-react';
 interface Props {
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
+  isActive?: boolean;
 }
 
-export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings }) => {
+export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, isActive = true }) => {
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [microphones, setMicrophones] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [testingVoice, setTestingVoice] = useState<boolean>(false);
@@ -195,11 +197,26 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
 
   useEffect(() => {
     let mounted = true;
-    void desktopBridge.getWhisperStatus().then(status => {
+    void dashboardRuntimeCache.getWhisperStatus(false).then(status => {
       if (mounted) setWhisperStatus(status);
     }).catch(() => {});
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (isActive) return;
+    micRequestRef.current++;
+    if (micIntervalRef.current) clearInterval(micIntervalRef.current);
+    micIntervalRef.current = null;
+    micStreamRef.current?.getTracks().forEach((t) => t.stop());
+    micStreamRef.current = null;
+    if (micAudioCtxRef.current) void micAudioCtxRef.current.close().catch(() => {});
+    micAudioCtxRef.current = null;
+    setTestingMic(false);
+    setMicLevel(0);
+    setTestingVoice(false);
+    speechService.stopSpeaking();
+  }, [isActive]);
 
   const chooseWhisperFile = async (kind: 'binary' | 'model') => {
     if (choosingWhisper) return;
@@ -225,17 +242,12 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
     }
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
-      void navigator.mediaDevices.enumerateDevices().then((devices) => {
-        const audioInputs = devices
-          .filter((d) => d.kind === 'audioinput')
-          .map((d, idx) => ({
-            deviceId: d.deviceId || 'default',
-            label: d.label || `Microphone ${idx + 1}`
-          }));
-        setMicrophones(audioInputs);
-      }).catch(() => {});
-    }
+    void dashboardRuntimeCache.getMicrophones(false).then((audioInputs) => {
+      setMicrophones(audioInputs.map((d, idx) => ({
+        deviceId: d.deviceId || 'default',
+        label: d.label || `Microphone ${idx + 1}`
+      })));
+    }).catch(() => {});
 
     return () => {
       micRequestRef.current++;
@@ -358,11 +370,11 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings 
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-1.5">Voice & Speech Interaction</h2>
-        <p className="text-sm text-slate-600">
-          Configure speech recognition, push-to-talk, and text-to-speech companion voices.
+    <div className="space-y-5">
+      <div className="border-b border-[var(--studio-border)] pb-4">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">Voice Settings</h2>
+        <p className="mt-1 text-sm text-[var(--studio-muted)]">
+          Configure offline speech recognition, microphone preferences, and companion voice synthesis.
         </p>
       </div>
 
