@@ -46,6 +46,7 @@ let setupWindow = null;
 let tray = null;
 let currentShortcut = 'CommandOrControl+Shift+Space';
 const INSTALLER_SETUP_MODE = process.argv.includes('--installer-setup');
+const FORCE_SETUP_MODE = process.argv.includes('--force-setup');
 let overlayPreferences = { alwaysOnTop: true, snapToEdge: true };
 let overlayMouseIgnored = true;
 let overlaySleeping = false;
@@ -397,6 +398,38 @@ async function loadWindowContent(win, viewName) {
   }
 }
 
+function hasExistingUserSetup() {
+  try {
+    const userData = app.getPath('userData');
+    const markers = [
+      path.join(userData, 'managed-ai', 'config.json'),
+      path.join(userData, 'companio_history_v1.json'),
+      path.join(userData, 'companio_memory_v1.json'),
+      path.join(userData, 'companio_secrets_v1.json')
+    ];
+    if (markers.some((p) => fs.existsSync(p))) return true;
+    const manifest = managedModelManager.readInstallerSetupManifest();
+    if (manifest?.isUpgrade === true) return true;
+  } catch {}
+  return false;
+}
+
+function getCenteredWorkAreaBounds(preferredWidth, preferredHeight, minWidth = 720, minHeight = 520) {
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const maxW = Math.max(360, workArea.width - 24);
+  const maxH = Math.max(360, workArea.height - 24);
+  const width = Math.min(preferredWidth, maxW);
+  const height = Math.min(preferredHeight, maxH);
+  return {
+    width,
+    height,
+    minWidth: Math.min(minWidth, width),
+    minHeight: Math.min(minHeight, height),
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2)
+  };
+}
+
 function createDashboardWindow() {
   if (dashboardWindow && !dashboardWindow.isDestroyed()) {
     dashboardWindow.show();
@@ -404,11 +437,14 @@ function createDashboardWindow() {
     return;
   }
 
+  const bounds = getCenteredWorkAreaBounds(1140, 760, 920, 620);
   dashboardWindow = new BrowserWindow({
-    width: 1140,
-    height: 760,
-    minWidth: 920,
-    minHeight: 640,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    minWidth: bounds.minWidth,
+    minHeight: bounds.minHeight,
     title: 'Companio — Control Center',
     icon: path.join(__dirname, '../build/icon.ico'),
     backgroundColor: '#111215',
@@ -436,12 +472,15 @@ function createSetupBootstrapperWindow() {
     return;
   }
 
+  const bounds = getCenteredWorkAreaBounds(900, 680, 720, 520);
   setupWindow = new BrowserWindow({
-    width: 900,
-    height: 680,
-    minWidth: 740,
-    minHeight: 560,
-    title: 'Companio — Setup Bootstrapper',
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    minWidth: bounds.minWidth,
+    minHeight: bounds.minHeight,
+    title: 'Companio — Setup',
     icon: path.join(__dirname, '../build/icon.ico'),
     backgroundColor: '#111215',
     autoHideMenuBar: true,
@@ -1668,7 +1707,12 @@ app.whenReady().then(async () => {
     return;
   }
 
-  if (INSTALLER_SETUP_MODE) {
+  const shouldRunSetupWizard = !SMOKE_TEST && INSTALLER_SETUP_MODE && (FORCE_SETUP_MODE || !hasExistingUserSetup());
+  if (INSTALLER_SETUP_MODE && !shouldRunSetupWizard) {
+    try { managedModelManager.consumeInstallerSetupManifest(); } catch {}
+  }
+
+  if (shouldRunSetupWizard) {
     createSetupBootstrapperWindow();
   } else {
     createOverlayWindow();
@@ -1678,7 +1722,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      if (INSTALLER_SETUP_MODE) {
+      if (shouldRunSetupWizard) {
         createSetupBootstrapperWindow();
       } else {
         createOverlayWindow();

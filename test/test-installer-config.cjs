@@ -22,9 +22,13 @@ test('Phase 4 small bootstrapper installer architecture includes HiDPI NSIS setu
   assert.equal(fs.existsSync(nshPath), true);
   const nsh = fs.readFileSync(nshPath, 'utf8');
 
-  // Crisp HiDPI rendering on 150%/200% Windows 11 displays without duplicate AI radio screen
+  // Crisp HiDPI rendering on 150%/200% Windows 11 displays, zero inaccurate MB guesses, preserves upgrades
   assert.match(nsh, /ManifestDPIAware\s+true/);
   assert.doesNotMatch(nsh, /CompanioAiSetupPageCreate/);
+  assert.doesNotMatch(nsh, /~110\s*MB/);
+  assert.match(nsh, /isUpgrade/);
+  assert.match(nsh, /companio_history_v1\.json/);
+  assert.match(nsh, /managed-ai\\config\.json/);
   assert.match(nsh, /local_now/);
   assert.match(nsh, /"later"/);
   assert.match(nsh, /qwen2\.5-1\.5b/);

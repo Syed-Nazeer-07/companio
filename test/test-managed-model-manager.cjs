@@ -208,3 +208,38 @@ test('local GGUF import validates extension, magic bytes, and size threshold', (
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('authoritative operation state blocks concurrent installs/switches and clears paused state on cancel', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-opstate-'));
+  try {
+    const mgr = new ManagedModelManager({ userData: tmp });
+    assert.equal(mgr.getOperationState().status, 'idle');
+    assert.equal(mgr.isOperationActive(), false);
+
+    // Simulate active operation
+    mgr.operation.status = 'downloading_model';
+    mgr.operation.active = true;
+    mgr.operation.pausable = true;
+    mgr.operation.modelId = 'qwen3-0.6b';
+    assert.equal(mgr.isOperationActive(), true);
+
+    const dup = await mgr.installLocalAiBundle({ modelId: 'qwen3-0.6b' });
+    assert.equal(dup.success, false);
+    assert.equal(dup.busy, true);
+
+    const sw = mgr.setActiveModel('qwen2.5-1.5b');
+    assert.equal(sw.success, false);
+    assert.equal(sw.busy, true);
+
+    // Pause -> paused state clears pausable; Cancel clears stale paused flag
+    mgr.operation.status = 'paused';
+    mgr.operation.pausable = false;
+    mgr.operation.active = false;
+    const cancelRes = mgr.cancelDownload({ discardPartial: true });
+    assert.equal(cancelRes.success, true);
+    assert.equal(cancelRes.operation.status, 'cancelled');
+    assert.equal(mgr.getStatus().operation.status, 'cancelled');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

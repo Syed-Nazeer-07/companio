@@ -238,7 +238,62 @@ class ManagedModelManager {
     this.activeTransfer = null;
     this.lastTransferRequest = null;
     this.lastBundleRequest = null;
+    this.lastProgressCallback = null;
     this.defaultModelId = 'qwen2.5-1.5b';
+    this.operation = {
+      status: 'idle',
+      pausable: false,
+      cancellable: false,
+      active: false,
+      modelId: null,
+      componentId: null,
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: 0,
+      speedBytesPerSec: 0,
+      etaSeconds: null,
+      message: '',
+      error: null,
+      updatedAt: Date.now()
+    };
+  }
+
+  getOperationState() {
+    return { ...this.operation };
+  }
+
+  isOperationActive() {
+    return ['downloading_runtime', 'extracting_runtime', 'downloading_model', 'verifying_checksum', 'testing_inference'].includes(this.operation.status);
+  }
+
+  #setOperation(patch = {}, callback = null) {
+    this.operation = {
+      ...this.operation,
+      ...patch,
+      updatedAt: Date.now()
+    };
+    const fn = callback || this.lastProgressCallback;
+    if (typeof fn === 'function') {
+      try {
+        fn({
+          id: this.operation.componentId || this.operation.modelId,
+          kind: this.operation.status.includes('runtime') ? 'runtime' : this.operation.status === 'testing_inference' ? 'health' : 'model',
+          stage: this.operation.status,
+          phase: ['ready', 'error', 'cancelled', 'idle'].includes(this.operation.status) ? 'done' : this.operation.status,
+          percent: this.operation.percent,
+          receivedBytes: this.operation.receivedBytes,
+          totalBytes: this.operation.totalBytes,
+          speedBytesPerSec: this.operation.speedBytesPerSec,
+          speedMbps: this.operation.speedBytesPerSec > 0 ? Math.round((this.operation.speedBytesPerSec / 1048576) * 10) / 10 : 0,
+          etaSeconds: this.operation.etaSeconds,
+          paused: this.operation.status === 'paused',
+          message: this.operation.message,
+          error: this.operation.error,
+          operation: this.getOperationState()
+        });
+      } catch {}
+    }
+    return this.getOperationState();
   }
 
   getInstallerSetupPath() {
@@ -560,7 +615,8 @@ class ManagedModelManager {
           }
         : null,
       lastHealthCheck: cfg.lastHealthCheck || null,
-      installerSetup: this.readInstallerSetupManifest()
+      installerSetup: this.readInstallerSetupManifest(),
+      operation: this.getOperationState()
     };
   }
 
@@ -588,6 +644,9 @@ class ManagedModelManager {
   }
 
   setActiveModel(modelId) {
+    if (this.isOperationActive()) {
+      return { success: false, busy: true, error: 'Wait for the current AI setup step to finish before changing models.', operation: this.getOperationState() };
+    }
     if (!this.isModelInstalled(modelId)) {
       return { success: false, error: `Model "${modelId}" is not installed or failed integrity check.` };
     }
@@ -599,6 +658,9 @@ class ManagedModelManager {
   async #downloadFileResilient({ id, kind, url, targetPath, expectedSha256, expectedSizeBytes, onProgress }) {
     if (this.activeTransfer && !this.activeTransfer.paused) {
       throw new Error('Another AI component download is already in progress.');
+    }
+    if (typeof onProgress === 'function') {
+      this.lastProgressCallback = onProgress;
     }
     if (!isAllowedDownloadUrl(url, this.allowLocalhostForTests)) {
       throw new Error(`Rejected untrusted download URL: ${url}`);
@@ -638,9 +700,40 @@ class ManagedModelManager {
     this.lastTransferRequest = { id, kind, url, targetPath, expectedSha256, expectedSizeBytes, onProgress };
 
     const emit = (stage, extra = {}) => {
-      if (typeof onProgress !== 'function') return;
       const total = transfer.totalBytes || expectedSizeBytes || 0;
       const percent = total > 0 ? Math.min(100, Math.round((transfer.receivedBytes / total) * 100)) : 0;
+      const opStatus = stage === 'verifying'
+        ? 'verifying_checksum'
+        : kind === 'runtime'
+          ? 'downloading_runtime'
+          : 'downloading_model';
+      const pausable = stage === 'downloading' && !transfer.paused && !transfer.cancelled;
+      const message = stage === 'verifying'
+        ? `Verifying SHA-256 checksum for ${id}…`
+        : stage === 'verified'
+          ? `SHA-256 verified for ${id}.`
+          : kind === 'runtime'
+            ? `Downloading inference runtime (${percent}%)…`
+            : `Downloading ${id} weights (${percent}%)…`;
+
+      this.operation = {
+        ...this.operation,
+        status: opStatus,
+        pausable,
+        cancellable: stage === 'downloading',
+        active: true,
+        componentId: id,
+        percent,
+        receivedBytes: transfer.receivedBytes,
+        totalBytes: total,
+        speedBytesPerSec: extra.speedBytesPerSec || 0,
+        etaSeconds: extra.etaSeconds ?? null,
+        message,
+        error: null,
+        updatedAt: Date.now()
+      };
+
+      if (typeof onProgress !== 'function') return;
       try {
         onProgress({
           id,
@@ -649,7 +742,12 @@ class ManagedModelManager {
           percent,
           receivedBytes: transfer.receivedBytes,
           totalBytes: total,
+          speedBytesPerSec: extra.speedBytesPerSec || 0,
+          speedMbps: extra.speedBytesPerSec > 0 ? Math.round((extra.speedBytesPerSec / 1048576) * 10) / 10 : 0,
+          etaSeconds: extra.etaSeconds ?? null,
           paused: transfer.paused,
+          message,
+          operation: this.getOperationState(),
           ...extra
         });
       } catch {}
@@ -843,36 +941,45 @@ class ManagedModelManager {
   }
 
   pauseDownload() {
-    if (!this.activeTransfer || this.activeTransfer.paused) {
-      return { success: false, error: 'No active download to pause.' };
+    if (!this.activeTransfer || this.activeTransfer.paused || !this.operation.pausable) {
+      return { success: false, error: 'Only an active download can be paused.', operation: this.getOperationState() };
     }
     this.activeTransfer.paused = true;
     try { this.activeTransfer.req?.destroy(); } catch {}
     this.appendLog(`Paused download: ${this.activeTransfer.id}`);
+    const op = this.#setOperation({
+      status: 'paused',
+      pausable: false,
+      cancellable: true,
+      active: false,
+      speedBytesPerSec: 0,
+      etaSeconds: null,
+      receivedBytes: this.activeTransfer.receivedBytes,
+      totalBytes: this.activeTransfer.totalBytes,
+      message: 'Download paused. Resume whenever you are ready.'
+    });
     return {
       success: true,
       paused: true,
       id: this.activeTransfer.id,
-      receivedBytes: this.activeTransfer.receivedBytes
+      receivedBytes: this.activeTransfer.receivedBytes,
+      operation: op
     };
   }
 
   async resumeDownload() {
+    if (this.isOperationActive()) {
+      return { success: false, error: 'Download is already running.', operation: this.getOperationState() };
+    }
     if (this.lastBundleRequest) {
-      if (this.activeTransfer && !this.activeTransfer.paused) {
-        return { success: false, error: 'Download is already running.' };
-      }
       this.activeTransfer = null;
       const { options, onProgress } = this.lastBundleRequest;
       this.appendLog(`Resuming local AI bundle: ${options?.modelId || this.defaultModelId}`);
-      return this.installLocalAiBundle(options, onProgress);
+      return this.installLocalAiBundle(options, onProgress, { isResume: true });
     }
     const req = this.lastTransferRequest;
     if (!req) {
       return { success: false, error: 'Nothing to resume.' };
-    }
-    if (this.activeTransfer && !this.activeTransfer.paused) {
-      return { success: false, error: 'Download is already running.' };
     }
     this.activeTransfer = null;
     this.appendLog(`Resuming download: ${req.id}`);
@@ -880,23 +987,36 @@ class ManagedModelManager {
   }
 
   cancelDownload({ discardPartial = false } = {}) {
-    if (!this.activeTransfer) {
-      return { success: false, cancelled: false, error: 'No download in progress.' };
-    }
+    const wasPaused = this.operation.status === 'paused';
     const target = this.activeTransfer;
-    target.paused = false;
-    target.cancelled = true;
-    target.discardOnCancel = discardPartial;
-    if (discardPartial) {
-      this.lastBundleRequest = null;
+    if (!target && !wasPaused) {
+      return { success: false, cancelled: false, error: 'No download in progress.', operation: this.getOperationState() };
     }
-    try { target.req?.destroy(); } catch {}
-    if (discardPartial) {
-      try { fs.unlinkSync(target.partPath); } catch {}
+    if (target) {
+      target.paused = false;
+      target.cancelled = true;
+      target.discardOnCancel = discardPartial;
+      try { target.req?.destroy(); } catch {}
+      if (discardPartial) {
+        try { fs.unlinkSync(target.partPath); } catch {}
+      }
+      this.activeTransfer = null;
+    } else if (discardPartial && this.lastTransferRequest?.targetPath) {
+      try { fs.unlinkSync(this.lastTransferRequest.targetPath + '.part'); } catch {}
     }
-    this.activeTransfer = null;
-    this.appendLog(`Cancelled download: ${target.id} (discardPartial=${discardPartial})`);
-    return { success: true, cancelled: true, id: target.id };
+    this.lastBundleRequest = null;
+    this.lastTransferRequest = null;
+    const op = this.#setOperation({
+      status: 'cancelled',
+      pausable: false,
+      cancellable: false,
+      active: false,
+      speedBytesPerSec: 0,
+      etaSeconds: null,
+      message: discardPartial ? 'Download cancelled and partial files removed.' : 'Download cancelled. Partial download kept on disk.'
+    });
+    this.appendLog(`Cancelled download: ${target?.id || op.componentId || 'bundle'} (discardPartial=${discardPartial})`);
+    return { success: true, cancelled: true, id: target?.id || op.componentId, operation: op };
   }
 
   async installRuntime(variantId, onProgress, { forceReinstall = false } = {}) {
@@ -934,18 +1054,19 @@ class ManagedModelManager {
       };
     }
 
-    if (typeof onProgress === 'function') {
-      try {
-        onProgress({
-          id: targetVariant.id,
-          kind: 'runtime',
-          stage: 'extracting',
-          percent: 100,
-          receivedBytes: targetVariant.sizeBytes,
-          totalBytes: targetVariant.sizeBytes
-        });
-      } catch {}
-    }
+    this.#setOperation({
+      status: 'extracting_runtime',
+      pausable: false,
+      cancellable: false,
+      active: true,
+      componentId: targetVariant.id,
+      percent: 100,
+      receivedBytes: targetVariant.sizeBytes,
+      totalBytes: targetVariant.sizeBytes,
+      speedBytesPerSec: 0,
+      etaSeconds: null,
+      message: 'Extracting local AI runtime…'
+    }, onProgress);
 
     // Safely inspect & unpack archive via built-in Windows tar.exe
     const extractStage = variantDir + '.staging';
@@ -1074,30 +1195,91 @@ class ManagedModelManager {
     }
   }
 
-  async installLocalAiBundle(options = {}, onProgress = null) {
-    this.lastBundleRequest = { options: { ...options }, onProgress };
+  async installLocalAiBundle(options = {}, onProgress = null, internal = {}) {
+    if (this.isOperationActive() && !internal.isResume) {
+      return {
+        success: false,
+        busy: true,
+        error: 'An AI installation is already running.',
+        operation: this.getOperationState()
+      };
+    }
+    if (typeof onProgress === 'function') {
+      this.lastProgressCallback = onProgress;
+    }
     const hw = this.detectHardware();
     const modelId = options.modelId || hw.recommendedModelId || this.defaultModelId;
     const variantId = options.variantId || hw.defaultRuntimeVariantId;
     const forceReinstall = Boolean(options.forceReinstall);
+    this.lastBundleRequest = { options: { ...options, modelId, variantId }, onProgress: onProgress || this.lastProgressCallback };
+    this.#setOperation({
+      status: 'downloading_runtime',
+      pausable: false,
+      cancellable: true,
+      active: true,
+      modelId,
+      componentId: variantId,
+      percent: 0,
+      error: null,
+      message: `Preparing ${modelId}…`
+    }, this.lastBundleRequest.onProgress);
 
-    const runtimeResult = await this.installRuntime(variantId, onProgress, { forceReinstall });
+    const runtimeResult = await this.installRuntime(variantId, this.lastBundleRequest.onProgress, { forceReinstall });
     if (!runtimeResult.success) {
-      return { success: false, stage: 'runtime', ...runtimeResult };
+      if (runtimeResult.paused) {
+        return { success: false, stage: 'runtime', operation: this.getOperationState(), ...runtimeResult };
+      }
+      if (runtimeResult.cancelled) {
+        this.lastBundleRequest = null;
+        const op = this.#setOperation({ status: 'cancelled', pausable: false, cancellable: false, active: false, message: 'Setup cancelled.' });
+        return { success: false, stage: 'runtime', operation: op, ...runtimeResult };
+      }
+      this.lastBundleRequest = null;
+      const op = this.#setOperation({ status: 'error', pausable: false, cancellable: false, active: false, error: runtimeResult.error, message: runtimeResult.error });
+      return { success: false, stage: 'runtime', operation: op, ...runtimeResult };
     }
 
-    const modelResult = await this.installModel(modelId, onProgress, { forceReinstall });
+    this.#setOperation({
+      status: 'downloading_model',
+      pausable: false,
+      cancellable: true,
+      active: true,
+      modelId,
+      componentId: modelId,
+      percent: 0,
+      message: `Preparing ${modelId} download…`
+    }, this.lastBundleRequest.onProgress);
+
+    const modelResult = await this.installModel(modelId, this.lastBundleRequest.onProgress, { forceReinstall });
     if (!modelResult.success) {
-      return { success: false, stage: 'model', runtimeInstalled: true, ...modelResult };
+      if (modelResult.paused) {
+        return { success: false, stage: 'model', runtimeInstalled: true, operation: this.getOperationState(), ...modelResult };
+      }
+      if (modelResult.cancelled) {
+        this.lastBundleRequest = null;
+        const op = this.#setOperation({ status: 'cancelled', pausable: false, cancellable: false, active: false, message: 'Download cancelled.' });
+        return { success: false, stage: 'model', runtimeInstalled: true, operation: op, ...modelResult };
+      }
+      this.lastBundleRequest = null;
+      const op = this.#setOperation({ status: 'error', pausable: false, cancellable: false, active: false, error: modelResult.error, message: modelResult.error });
+      return { success: false, stage: 'model', runtimeInstalled: true, operation: op, ...modelResult };
     }
 
     let health = null;
     if (this.runtime && options.skipHealthCheck !== true) {
-      if (typeof onProgress === 'function') {
-        try {
-          onProgress({ id: modelId, kind: 'health', stage: 'verifying_inference', percent: 100 });
-        } catch {}
-      }
+      this.#setOperation({
+        status: 'testing_inference',
+        pausable: false,
+        cancellable: false,
+        active: true,
+        modelId,
+        componentId: modelId,
+        percent: 100,
+        speedBytesPerSec: 0,
+        etaSeconds: null,
+        message: 'Testing local AI response…'
+      }, this.lastBundleRequest.onProgress);
+
       const runtimeCfg = this.getActiveRuntimeConfig();
       health = await this.runtime.verifyHealth(runtimeCfg);
       this.writeConfig({
@@ -1105,26 +1287,51 @@ class ManagedModelManager {
         lastHealthCheck: { ...health, checkedAt: new Date().toISOString() }
       });
       if (!health.ok) {
+        this.lastBundleRequest = null;
         this.appendLog(`Inference health check failed for ${modelId}: ${health.error}`);
+        const op = this.#setOperation({
+          status: 'error',
+          pausable: false,
+          cancellable: false,
+          active: false,
+          error: health.error || 'Local AI installed but failed real inference health check.',
+          message: health.error || 'Local AI installed but failed real inference health check.'
+        });
         return {
           success: false,
           stage: 'health',
           runtimeInstalled: true,
           modelInstalled: true,
           health,
-          error: health.error || 'Local AI installed but failed real inference health check.'
+          operation: op,
+          error: op.error
         };
       }
       this.appendLog(`Inference health check passed for ${modelId} (${health.latencyMs}ms)`);
     }
 
     this.lastBundleRequest = null;
+    const readyOp = this.#setOperation({
+      status: 'ready',
+      pausable: false,
+      cancellable: false,
+      active: false,
+      modelId,
+      componentId: modelId,
+      percent: 100,
+      speedBytesPerSec: 0,
+      etaSeconds: null,
+      error: null,
+      message: `Local AI ready (${modelId}).`
+    }, this.lastProgressCallback);
+
     return {
       success: true,
       reused: Boolean(runtimeResult.reused && modelResult.reused),
       variant: runtimeResult.variant,
       model: modelResult.model,
       health,
+      operation: readyOp,
       status: this.getStatus()
     };
   }
@@ -1134,6 +1341,9 @@ class ManagedModelManager {
   }
 
   deleteModel(modelId) {
+    if (this.isOperationActive() && (this.operation.modelId === modelId || this.operation.componentId === modelId)) {
+      return { success: false, busy: true, error: 'Cancel the active download before removing this model.' };
+    }
     const cfg = this.readConfig();
     const catalog = this.catalog[modelId];
     if (catalog) {
