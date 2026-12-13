@@ -588,7 +588,10 @@ class ManagedModelManager {
     const runtimeInstalled = this.isRuntimeInstalled(defaultVariant.id);
     const runtimeExecutable = this.getRuntimeExecutablePath(defaultVariant.id);
     const models = this.listModels();
-    const activeModel = models.find((m) => m.id === cfg.activeModelId && m.installed) || null;
+    const activeModel =
+      models.find((m) => m.id === cfg.activeModelId && m.installed) ||
+      models.find((m) => m.installed && !m.multimodal) ||
+      null;
     const anyModelInstalled = models.some((m) => m.installed);
 
     return {
@@ -643,8 +646,8 @@ class ManagedModelManager {
     };
   }
 
-  setActiveModel(modelId) {
-    if (this.isOperationActive()) {
+  setActiveModel(modelId, { allowDuringOperation = false } = {}) {
+    if (this.isOperationActive() && !allowDuringOperation) {
       return { success: false, busy: true, error: 'Wait for the current AI setup step to finish before changing models.', operation: this.getOperationState() };
     }
     if (!this.isModelInstalled(modelId)) {
@@ -1116,7 +1119,7 @@ class ManagedModelManager {
 
     const targetPath = path.join(this.modelsDir, meta.filename);
     if (!forceReinstall && this.isModelInstalled(modelId)) {
-      this.setActiveModel(modelId);
+      this.setActiveModel(modelId, { allowDuringOperation: true });
       return { success: true, reused: true, model: meta, filePath: targetPath };
     }
 
@@ -1182,7 +1185,7 @@ class ManagedModelManager {
         mmprojSize = mmDl.fileSize || 0;
       }
 
-      this.setActiveModel(meta.id);
+      this.setActiveModel(meta.id, { allowDuringOperation: true });
       return { success: true, reused: false, model: meta, filePath: targetPath, fileSize: dl.fileSize + mmprojSize };
     } catch (err) {
       return {

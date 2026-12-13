@@ -231,6 +231,17 @@ test('authoritative operation state blocks concurrent installs/switches and clea
     assert.equal(sw.success, false);
     assert.equal(sw.busy, true);
 
+    // Internal install activation must still persist activeModelId when allowDuringOperation=true
+    const badFile = path.join(tmp, 'Custom.gguf');
+    const fd = fs.openSync(badFile, 'w');
+    fs.writeSync(fd, Buffer.from('GGUF'));
+    fs.writeSync(fd, Buffer.alloc(1024), 0, 1024, 11 * 1024 * 1024);
+    fs.closeSync(fd);
+    const custom = mgr.importLocalModel(badFile);
+    const swInternal = mgr.setActiveModel(custom.modelId, { allowDuringOperation: true });
+    assert.equal(swInternal.success, true);
+    assert.equal(mgr.readConfig().activeModelId, custom.modelId);
+
     // Pause -> paused state clears pausable; Cancel clears stale paused flag
     mgr.operation.status = 'paused';
     mgr.operation.pausable = false;
