@@ -192,7 +192,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
                 <h3 className="font-display text-lg font-semibold text-[var(--studio-ink)] truncate">
                   {displayName}
                 </h3>
-                <StatusPill tone="accent">Active</StatusPill>
+                <span className="text-[11px] font-medium text-[var(--studio-accent)]">Active</span>
               </div>
               <p className="text-xs text-[var(--studio-muted)] mt-0.5">
                 {activeChar.species} · {activeChar.tagline}
@@ -201,11 +201,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
           </div>
 
           <div
-            className="flex flex-col items-center justify-center rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-2)] py-5 px-4 min-h-[210px]"
-            style={{
-              backgroundImage: 'radial-gradient(var(--studio-grid) 1px, transparent 1px)',
-              backgroundSize: '18px 18px'
-            }}
+            className="flex flex-col items-center justify-center rounded-xl bg-[var(--studio-surface-2)] py-5 px-4 min-h-[200px]"
           >
             <StudioCharacter
               characterId={activeChar.id}

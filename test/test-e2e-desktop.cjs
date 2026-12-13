@@ -186,13 +186,13 @@ async function run() {
     await dashboard.locator('#companio-speech-engine').selectOption('auto');
     report.steps.push('voice_settings_verified');
 
-    // 6. AI Intelligence: Local + Cloud DPAPI vault visibility & zero plaintext secret leakage
-    await dashboard.getByRole('button', { name: 'AI Intelligence' }).click();
+    // 6. AI: Local + Cloud DPAPI vault visibility & zero plaintext secret leakage
+    await dashboard.getByRole('button', { name: 'AI', exact: true }).click();
     await dashboard.getByRole('button', { name: /Cloud API/i }).click();
     await dashboard.getByLabel('Cloud API key').waitFor({ state: 'visible', timeout: 5000 });
     const storageCheck = await dashboard.evaluate(() => localStorage.getItem('companio_settings') || '');
     assert.doesNotMatch(storageCheck, /"apiKey":"[^"]/);
-    await dashboard.locator('text=Built-in Engine').first().click();
+    await dashboard.locator('text=Basic').first().click();
     report.steps.push('ai_settings_verified');
 
     // 7. Settings & Diagnostics + Keep-alive repeat navigation check
@@ -207,7 +207,7 @@ async function run() {
     report.steps.push('diagnostics_and_keepalive_verified');
 
     // 7b. Control Center teardown releases window & preserves state on reopen
-    await dashboard.getByRole('button', { name: 'Launch Overlay' }).click();
+    await dashboard.getByRole('button', { name: 'Show companion' }).click();
     const waitClosedDeadline = Date.now() + 8000;
     while (Date.now() < waitClosedDeadline) {
       const stillOpen = browser.contexts().some((ctx) => ctx.pages().some((p) => p.url().includes('view=dashboard')));
@@ -229,7 +229,7 @@ async function run() {
     await dashboardReopened.getByRole('button', { name: 'History & Logs' }).click();
     await dashboardReopened.getByRole('button', { name: /Saved Memory/i }).click();
     await dashboardReopened.locator('text=Workspace OS is Windows 11 ARM64').waitFor({ state: 'visible', timeout: 5000 });
-    await dashboardReopened.getByRole('button', { name: 'Launch Overlay' }).click();
+    await dashboardReopened.getByRole('button', { name: 'Show companion' }).click();
     report.steps.push('dashboard_teardown_and_restore_verified');
 
     // 8. Overlay interactive commands: bare math, model-independent clarification, cancellation & multi-step approval

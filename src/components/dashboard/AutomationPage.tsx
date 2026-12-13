@@ -164,26 +164,19 @@ export const AutomationPage: React.FC<{ isActive?: boolean }> = () => {
             const isTesting = testingToolId === tool.id;
             return (
               <SectionCard key={tool.id} bodyClassName="flex flex-col justify-between gap-3 h-full">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusPill tone="neutral">{tool.category}</StatusPill>
-                    <span className="font-mono text-[11px] text-[var(--studio-muted-2)] truncate">
-                      {tool.id}
-                    </span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--studio-muted-2)]">
+                    <span className="font-medium text-[var(--studio-muted)]">{tool.category}</span>
+                    <span className="font-mono truncate">{tool.id}</span>
                   </div>
                   <h3 className="text-sm font-semibold text-[var(--studio-ink)]">{tool.name}</h3>
                   <p className="text-xs text-[var(--studio-muted)] leading-relaxed">{tool.description}</p>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {tool.permissionsRequired.map((perm) => (
-                      <span
-                        key={perm}
-                        className="inline-flex items-center gap-1 rounded-md border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--studio-muted)]"
-                      >
-                        <ShieldCheck className="w-3 h-3" />
-                        {perm}
-                      </span>
-                    ))}
-                  </div>
+                  {tool.permissionsRequired.length > 0 && (
+                    <p className="flex items-center gap-1 text-[11px] text-[var(--studio-muted-2)] pt-0.5">
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      <span>{tool.permissionsRequired.join(', ')}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-[var(--studio-border)] pt-3">

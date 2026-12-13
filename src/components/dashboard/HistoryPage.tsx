@@ -3,6 +3,7 @@ import { dbService, AutomationLogRecord } from '../../services/dbService';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { AppSettings, ChatMessage, MemoryCategory, MemoryItem } from '../../types';
 import { Search, Trash2, Download, Upload, CheckCircle2, AlertCircle, Clock, Pin, Brain, Plus, Pause, Play } from 'lucide-react';
+import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 
 interface HistoryPageProps {
   settings?: AppSettings;
@@ -234,56 +235,45 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 border-b border-[var(--studio-border)] pb-4">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">History &amp; Logs</h2>
-          <p className="mt-1 text-sm text-[var(--studio-muted)]">
-            Search conversations, automation receipts, and saved long-term memory stored locally on this device.
-          </p>
-        </div>
+    <div className="space-y-5 max-w-5xl">
+      <PageHeader
+        title="History & Logs"
+        description="Search conversations, automation receipts, and saved long-term memory stored locally."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label="Select Companio history backup"
+              onChange={handleImportFile}
+            />
+            <ActionButton
+              variant="secondary"
+              size="sm"
+              disabled={importing || !isNativeDesktop()}
+              title={isNativeDesktop() ? 'Restore a Companio JSON history backup' : 'History restore requires the installed desktop app'}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{importing ? 'Validating...' : 'Restore'}</span>
+            </ActionButton>
+            <ActionButton variant="secondary" size="sm" onClick={handleExport}>
+              <Download className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </ActionButton>
+            <ActionButton variant="danger" size="sm" onClick={handleClearAll}>
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </ActionButton>
+          </div>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            aria-label="Select Companio history backup"
-            onChange={handleImportFile}
-          />
-          <button
-            type="button"
-            disabled={importing || !isNativeDesktop()}
-            title={isNativeDesktop() ? 'Restore a Companio JSON history backup' : 'History restore requires the installed desktop app'}
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>{importing ? 'Validating...' : 'Restore History'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExport}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-bold transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export History</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition-colors"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear History</span>
-          </button>
-        </div>
-      </div>
-
-      {exportStatus && <p role="status" className="text-xs text-slate-600">{exportStatus}</p>}
+      {exportStatus && <p role="status" className="text-xs text-[var(--studio-muted)]">{exportStatus}</p>}
       {nativeStorageWarning && (
-        <p role="alert" className="text-xs text-amber-700">
+        <p role="alert" className="text-xs text-[var(--studio-warning)]">
           Windows history disk storage needs attention: {nativeStorageWarning}
           {' '}Export your current history before restarting Companio.
           <button
@@ -301,54 +291,70 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
         </p>
       )}
 
-      <section aria-label="Retained task history summary" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {([{label:'Recorded tasks',value:taskMessages.length},{label:'Completed / sent',value:completedTasks},{label:'Needs attention',value:failedTasks},{label:'Stopped',value:stoppedTasks}]).map(item=><div key={item.label} className="acrylic-card p-4"><p className="text-xs text-slate-600">{item.label}</p><strong className="block text-2xl font-semibold mt-1 text-slate-900">{item.value}</strong></div>)}
-      </section>
+      {/* Compact inline summary strip (replaces 4 heavy stat cards) */}
+      <div
+        aria-label="Retained task history summary"
+        className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-4 py-2.5 text-xs"
+      >
+        {[
+          { label: 'Recorded', value: taskMessages.length },
+          { label: 'Verified / sent', value: completedTasks },
+          { label: 'Attention', value: failedTasks },
+          { label: 'Stopped', value: stoppedTasks }
+        ].map((item) => (
+          <div key={item.label} className="flex items-baseline gap-1.5">
+            <strong className="text-sm font-semibold text-[var(--studio-ink)]">{item.value}</strong>
+            <span className="text-[var(--studio-muted)]">{item.label}</span>
+          </div>
+        ))}
+      </div>
+
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-        {/* View Mode Toggle */}
-        <div className="flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="flex p-1 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)]">
           <button
+            type="button"
             onClick={() => setViewMode('automations')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               viewMode === 'automations'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--studio-surface)] text-[var(--studio-ink)] shadow-sm'
+                : 'text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
             }`}
           >
             Automation Logs ({logs.length})
           </button>
           <button
+            type="button"
             onClick={() => setViewMode('conversations')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               viewMode === 'conversations'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--studio-surface)] text-[var(--studio-ink)] shadow-sm'
+                : 'text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
             }`}
           >
             Chat History ({messages.length})
           </button>
           <button
+            type="button"
             onClick={() => setViewMode('memory')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               viewMode === 'memory'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--studio-surface)] text-[var(--studio-ink)] shadow-sm'
+                : 'text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
             }`}
           >
             Saved Memory ({memories.length})
           </button>
         </div>
 
-        {/* Search */}
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--studio-muted-2)]" />
           <input
             type="text"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Search records..." aria-label="Search history"
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-zinc-700 shadow-sm"
+            placeholder="Filter records..." aria-label="Search history"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)] placeholder-[var(--studio-muted-2)] focus:outline-none focus:border-[var(--studio-accent)]"
           />
         </div>
       </div>
@@ -356,45 +362,38 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
       {/* Content View */}
       {viewMode === 'memory' ? (
         <div className="space-y-4">
-          <div className="acrylic-card rounded-2xl p-5 border border-slate-200 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Brain className="w-4 h-4 text-zinc-800" />
-                  <span>User-Controlled Long-Term Memory</span>
-                </h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  Saved memory only provides background context for AI chat — it never triggers desktop actions, and stale unpinned items decay automatically.
-                </p>
-              </div>
-              {settings && onUpdateSettings && (
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 shrink-0 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={settings.ai.useLongTermMemory !== false}
-                    onChange={(e) => onUpdateSettings({ ai: { ...settings.ai, useLongTermMemory: e.target.checked } })}
-                    className="h-4 w-4 accent-zinc-900 rounded"
-                  />
-                  <span>Use saved memory in AI chat</span>
-                </label>
-              )}
-            </div>
-
-            <form onSubmit={(e) => void handleAddMemory(e)} className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-3 border-t border-slate-100">
+          <SectionCard
+            title="Long-Term Memory"
+            description="Saved facts give background context to AI chat only — never trigger actions."
+            icon={<Brain className="w-4 h-4" />}
+            action={settings && onUpdateSettings ? (
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--studio-ink)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.ai.useLongTermMemory !== false}
+                  onChange={(e) => onUpdateSettings({ ai: { ...settings.ai, useLongTermMemory: e.target.checked } })}
+                  className="h-4 w-4 accent-[var(--studio-accent)]"
+                />
+                <span>Use in AI chat</span>
+              </label>
+            ) : undefined}
+            bodyClassName="space-y-3"
+          >
+            <form onSubmit={(e) => void handleAddMemory(e)} className="grid grid-cols-1 md:grid-cols-12 gap-2">
               <input
                 type="text"
                 maxLength={300}
                 value={memoryDraft}
                 onChange={(e) => setMemoryDraft(e.target.value)}
-                placeholder="Add a preference, project context, or fact (no API keys or passwords)..."
+                placeholder="Add a preference, project context, or fact..."
                 aria-label="New memory content"
-                className="md:col-span-6 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-zinc-700"
+                className="md:col-span-6 px-3 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)] placeholder-[var(--studio-muted-2)] focus:outline-none focus:border-[var(--studio-accent)]"
               />
               <select
                 value={memoryCategory}
                 onChange={(e) => setMemoryCategory(e.target.value as MemoryCategory)}
                 aria-label="Memory category"
-                className="md:col-span-2 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800"
+                className="md:col-span-2 px-2.5 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]"
               >
                 <option value="fact">Fact</option>
                 <option value="preference">Preference</option>
@@ -405,251 +404,233 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 value={memoryExpiryDays}
                 onChange={(e) => setMemoryExpiryDays(e.target.value as 'never' | '7' | '30')}
                 aria-label="Memory expiration"
-                className="md:col-span-2 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800"
+                className="md:col-span-2 px-2.5 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]"
               >
                 <option value="never">No expiry</option>
                 <option value="7">7 days</option>
                 <option value="30">30 days</option>
               </select>
               <div className="md:col-span-2 flex items-center justify-between gap-2">
-                <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-1 text-[11px] font-medium text-[var(--studio-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={memoryPinned}
                     onChange={(e) => setMemoryPinned(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-zinc-900 rounded"
+                    className="h-3.5 w-3.5 accent-[var(--studio-accent)]"
                   />
                   <span>Pin</span>
                 </label>
-                <button
-                  type="submit"
-                  disabled={!memoryDraft.trim()}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
-                >
+                <ActionButton variant="primary" size="sm" type="submit" disabled={!memoryDraft.trim()}>
                   <Plus className="w-3.5 h-3.5" />
                   <span>Save</span>
-                </button>
+                </ActionButton>
               </div>
             </form>
 
             {memoryStatus && (
-              <p role="status" className="text-xs text-slate-700 font-medium">{memoryStatus}</p>
+              <p role="status" className="text-xs text-[var(--studio-muted)]">{memoryStatus}</p>
             )}
-          </div>
+          </SectionCard>
 
           {memories.filter(m => m.content.toLowerCase().includes(filterQuery.toLowerCase())).length === 0 ? (
-            <div className="acrylic-card rounded-2xl p-8 text-center text-slate-500 text-sm border border-slate-200">
+            <div className="rounded-xl p-8 text-center text-[var(--studio-muted)] text-xs border border-[var(--studio-border)] bg-[var(--studio-surface)]">
               No saved memories yet. Add one above or say "save to memory: ...".
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {memories.length > 0 && (
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => void handleClearMemories()}
-                    className="text-xs font-semibold text-rose-600 hover:underline"
+                    className="text-xs font-medium text-[var(--studio-vermilion)] hover:underline"
                   >
                     Clear all memories
                   </button>
                 </div>
               )}
-              {memories
-                .filter(m => m.content.toLowerCase().includes(filterQuery.toLowerCase()))
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className={`acrylic-card rounded-xl p-4 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      item.enabled ? 'border-slate-200' : 'border-slate-200 bg-slate-50 opacity-75'
-                    }`}
-                  >
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-300 text-zinc-900 font-bold uppercase text-[10px]">
-                          {item.category}
-                        </span>
-                        {item.pinned && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-[10px]">
-                            Pinned
-                          </span>
-                        )}
-                        <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
-                          item.enabled ? 'bg-zinc-900 text-white border border-zinc-900' : 'bg-slate-100 text-slate-600 border border-slate-200'
-                        }`}>
-                          {item.enabled ? 'Active' : 'Paused'}
-                        </span>
-                        {item.expiresAt && (
-                          <span className="text-[10px] text-slate-500">
-                            Expires {new Date(item.expiresAt).toLocaleDateString()}
-                          </span>
+              <div className="divide-y divide-[var(--studio-border)] rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] overflow-hidden">
+                {memories
+                  .filter(m => m.content.toLowerCase().includes(filterQuery.toLowerCase()))
+                  .map((item) => (
+                    <div
+                      key={item.id}
+                      className={`px-4 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        item.enabled ? '' : 'opacity-65'
+                      }`}
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--studio-muted)]">
+                          <span className="font-semibold uppercase tracking-wide text-[var(--studio-accent)]">{item.category}</span>
+                          {item.pinned && <span>· Pinned</span>}
+                          <span>· {item.enabled ? 'Active' : 'Paused'}</span>
+                          {item.expiresAt && <span>· Expires {new Date(item.expiresAt).toLocaleDateString()}</span>}
+                        </div>
+                        {editingMemoryId === item.id ? (
+                          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                            <input
+                              type="text"
+                              maxLength={300}
+                              value={editMemoryDraft}
+                              onChange={(e) => setEditMemoryDraft(e.target.value)}
+                              aria-label="Edit saved memory"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]"
+                            />
+                            <select
+                              value={editMemoryCategory}
+                              onChange={(e) => setEditMemoryCategory(e.target.value as MemoryCategory)}
+                              aria-label="Edit memory category"
+                              className="px-2 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]"
+                            >
+                              <option value="fact">Fact</option>
+                              <option value="preference">Preference</option>
+                              <option value="project">Project</option>
+                              <option value="workflow">Workflow</option>
+                            </select>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-[var(--studio-ink)] break-words">{item.content}</p>
                         )}
                       </div>
-                      {editingMemoryId === item.id ? (
-                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                          <input
-                            type="text"
-                            maxLength={300}
-                            value={editMemoryDraft}
-                            onChange={(e) => setEditMemoryDraft(e.target.value)}
-                            aria-label="Edit saved memory"
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
-                          />
-                          <select
-                            value={editMemoryCategory}
-                            onChange={(e) => setEditMemoryCategory(e.target.value as MemoryCategory)}
-                            aria-label="Edit memory category"
-                            className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800"
-                          >
-                            <option value="fact">Fact</option>
-                            <option value="preference">Preference</option>
-                            <option value="project">Project</option>
-                            <option value="workflow">Workflow</option>
-                          </select>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-slate-900 break-words">{item.content}</p>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {editingMemoryId === item.id ? (
+                          <>
+                            <ActionButton variant="primary" size="sm" disabled={!editMemoryDraft.trim()} onClick={() => void handleSaveMemoryEdit(item.id)}>
+                              Save
+                            </ActionButton>
+                            <ActionButton variant="ghost" size="sm" onClick={() => { setEditingMemoryId(null); setEditMemoryDraft(''); }}>
+                              Cancel
+                            </ActionButton>
+                          </>
+                        ) : (
+                          <>
+                            <ActionButton
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingMemoryId(item.id);
+                                setEditMemoryDraft(item.content);
+                                setEditMemoryCategory(item.category);
+                              }}
+                            >
+                              Edit
+                            </ActionButton>
+                            <ActionButton
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleToggleMemoryFlag(item, { pinned: !item.pinned })}
+                              title={item.pinned ? 'Unpin memory' : 'Pin memory'}
+                            >
+                              <Pin className="w-3 h-3" />
+                              <span>{item.pinned ? 'Unpin' : 'Pin'}</span>
+                            </ActionButton>
+                            <ActionButton
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => void handleToggleMemoryFlag(item, { enabled: !item.enabled })}
+                            >
+                              {item.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                              <span>{item.enabled ? 'Pause' : 'Resume'}</span>
+                            </ActionButton>
+                            <ActionButton
+                              variant="danger"
+                              size="sm"
+                              onClick={() => void handleDeleteMemory(item.id)}
+                              aria-label="Delete memory"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Delete</span>
+                            </ActionButton>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {editingMemoryId === item.id ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={!editMemoryDraft.trim()}
-                            onClick={() => void handleSaveMemoryEdit(item.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-semibold disabled:opacity-50"
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMemoryId(null);
-                              setEditMemoryDraft('');
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMemoryId(item.id);
-                              setEditMemoryDraft(item.content);
-                              setEditMemoryCategory(item.category);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleMemoryFlag(item, { pinned: !item.pinned })}
-                            title={item.pinned ? 'Unpin memory' : 'Pin memory'}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
-                          >
-                            <Pin className="w-3 h-3" />
-                            <span>{item.pinned ? 'Unpin' : 'Pin'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleMemoryFlag(item, { enabled: !item.enabled })}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1"
-                          >
-                            {item.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                            <span>{item.enabled ? 'Pause' : 'Resume'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteMemory(item.id)}
-                            aria-label="Delete memory"
-                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold inline-flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Delete</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  ))}
+              </div>
             </div>
           )}
         </div>
       ) : viewMode === 'automations' ? (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredLogs.length === 0 ? (
-            <div className="acrylic-card rounded-2xl p-8 text-center text-slate-500 text-sm border border-slate-200">
+            <div className="rounded-xl p-8 text-center text-[var(--studio-muted)] text-xs border border-[var(--studio-border)] bg-[var(--studio-surface)]">
               No automation logs recorded yet. Run commands from the companion overlay to see results here.
             </div>
           ) : (
-            filteredLogs.map((log) => (
-              <div
-                key={log.id}
-                className="acrylic-card rounded-xl p-4 border border-slate-200 text-xs space-y-2 shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900 font-mono text-sm">{log.tool}</span>
-                    {log.verified ? (
-                      <span className="flex items-center gap-1 text-[10px] text-zinc-900 font-bold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-300">
-                        <CheckCircle2 className="w-3 h-3 text-zinc-800" />
-                        Verified
+            <div className="divide-y divide-[var(--studio-border)] rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] overflow-hidden">
+              {filteredLogs.map((log) => (
+                <div key={log.id} className="p-4 text-xs space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[var(--studio-ink)] font-mono text-xs">{log.tool}</span>
+                      {log.verified ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--studio-success)]">
+                          <CheckCircle2 className="w-3 h-3" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--studio-vermilion)]">
+                          <AlertCircle className="w-3 h-3" /> Unverified
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-[var(--studio-muted-2)] text-[11px]">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {log.durationMs}ms
                       </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-[10px] text-rose-700 font-bold px-2 py-0.5 rounded bg-rose-50 border border-rose-200">
-                        <AlertCircle className="w-3 h-3 text-rose-600" />
-                        Unverified
-                      </span>
-                    )}
+                      <span>·</span>
+                      <span>{new Date(log.timestamp).toLocaleString()}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-500 text-[11px]">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {log.durationMs}ms
-                    </span>
-                    <span>•</span>
-                    <span>{new Date(log.timestamp).toLocaleString()}</span>
-                  </div>
-                </div>
 
-                <div className="p-2.5 rounded-lg bg-slate-50 font-mono text-[11px] text-slate-700 break-all border border-slate-200">
-                  <span className="text-zinc-900 font-bold">params:</span> {log.params}
+                  <div className="p-2 rounded-lg bg-[var(--studio-surface-2)] font-mono text-[11px] text-[var(--studio-muted)] break-all">
+                    <span className="text-[var(--studio-ink)] font-semibold">params:</span> {log.params}
+                    {' · '}
+                    <span className="text-[var(--studio-ink)] font-semibold">output:</span> {log.result}
+                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 font-mono text-[11px] text-slate-700 break-all border border-slate-200">
-                  <span className="text-zinc-700 font-bold">output:</span> {log.result}
-                </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredMessages.length === 0 ? (
-            <div className="acrylic-card rounded-2xl p-8 text-center text-slate-500 text-sm border border-slate-200">
+            <div className="rounded-xl p-8 text-center text-[var(--studio-muted)] text-xs border border-[var(--studio-border)] bg-[var(--studio-surface)]">
               No chat messages recorded yet.
             </div>
           ) : (
             filteredMessages.map((msg) => (
               <div
                 key={msg.id}
-                className={`p-4 rounded-xl text-xs space-y-1.5 border shadow-sm ${
+                className={`p-3.5 rounded-xl text-xs space-y-1 border ${
                   msg.sender === 'user'
-                    ? 'bg-zinc-100 border-zinc-300 ml-8'
-                    : 'bg-white border-slate-200 mr-8'
+                    ? 'bg-[var(--studio-surface-2)] border-[var(--studio-border)] ml-8'
+                    : 'bg-[var(--studio-surface)] border-[var(--studio-border)] mr-8'
                 }`}
               >
-                <div className="flex items-center justify-between text-slate-500 text-[10px]">
-                  <span className="font-bold uppercase tracking-wider text-slate-700">
+                <div className="flex items-center justify-between text-[var(--studio-muted-2)] text-[10px]">
+                  <span className="font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
                     {msg.sender === 'user' ? 'You' : 'Companio'}
                   </span>
                   <span>{new Date(msg.timestamp).toLocaleString()}</span>
                 </div>
-                <p className="text-slate-800 text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
-                {Array.isArray(msg.taskReceipt?.steps) && msg.taskReceipt.steps.length ? <details className="mt-3 border-t border-slate-200 pt-3"><summary className="cursor-pointer font-semibold text-slate-700">{msg.taskReceipt.steps.length} action(s) · {msg.taskReceipt.status}</summary><ol className="mt-2 space-y-2">{msg.taskReceipt.steps.map((step,index)=><li key={index} className="flex justify-between gap-3"><span className="break-words min-w-0">{step.description}</span><span className="shrink-0 font-semibold capitalize">{step.outcome}</span></li>)}</ol></details>:null}
+                <p className="text-[var(--studio-ink)] text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+                {Array.isArray(msg.taskReceipt?.steps) && msg.taskReceipt.steps.length ? (
+                  <details className="mt-2 border-t border-[var(--studio-border)] pt-2">
+                    <summary className="cursor-pointer font-medium text-[var(--studio-muted)]">
+                      {msg.taskReceipt.steps.length} action(s) · {msg.taskReceipt.status}
+                    </summary>
+                    <ol className="mt-2 space-y-1.5 text-[var(--studio-ink)]">
+                      {msg.taskReceipt.steps.map((step, index) => (
+                        <li key={index} className="flex justify-between gap-3">
+                          <span className="break-words min-w-0">{step.description}</span>
+                          <span className="shrink-0 font-medium capitalize text-[var(--studio-muted)]">{step.outcome}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                ) : null}
               </div>
             ))
           )}

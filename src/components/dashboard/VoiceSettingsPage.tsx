@@ -9,7 +9,8 @@ import {
   CHARACTER_VOICE_PREVIEWS,
   SupportedRecognitionLocale
 } from '../../services/languageSupport';
-import { Mic, Volume2, Play, Sparkles } from 'lucide-react';
+import { Mic, Volume2, Play } from 'lucide-react';
+import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 
 interface Props {
   settings: AppSettings;
@@ -370,190 +371,199 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
   };
 
   return (
-    <div className="space-y-5">
-      <div className="border-b border-[var(--studio-border)] pb-4">
-        <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">Voice Settings</h2>
-        <p className="mt-1 text-sm text-[var(--studio-muted)]">
-          Configure offline speech recognition, microphone preferences, and companion voice synthesis.
-        </p>
-      </div>
+    <div className="space-y-5 max-w-5xl">
+      <PageHeader
+        title="Voice Settings"
+        description="Configure offline speech recognition, microphone preferences, and spoken replies."
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Input: Microphone & Wake Word */}
-        <div className="acrylic-card rounded-2xl p-6 space-y-5 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Mic className="w-4 h-4 text-zinc-800" />
-            <span>Voice Input (Speech-to-Text)</span>
-          </h3>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Input: Speech-to-Text */}
+        <SectionCard title="Speech Input" icon={<Mic className="w-4 h-4" />} bodyClassName="space-y-4">
+          <div className="divide-y divide-[var(--studio-border)] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)]">
+            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Auto-start listening</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Start listening right after opening Companio.</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.voice.wakePhraseEnabled}
+                onChange={(e) => onUpdateSettings({
+                  voice: { ...settings.voice, wakePhraseEnabled: e.target.checked }
+                })}
+                className="w-4 h-4 accent-[var(--studio-accent)] cursor-pointer shrink-0"
+              />
+            </label>
 
-          {/* Wake Word Toggle */}
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div>
-              <p className="text-sm font-bold text-slate-800">Auto-start listening after activation</p>
-              <p className="text-xs text-slate-500">Starts the microphone after activating Companio. Continuous wake-word detection is not available.</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.voice.wakePhraseEnabled}
-              onChange={(e) => onUpdateSettings({
-                voice: { ...settings.voice, wakePhraseEnabled: e.target.checked }
-              })}
-              className="w-5 h-5 accent-zinc-900 rounded cursor-pointer"
-            />
+            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Continuous voice conversation</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Listen automatically after speaking a reply until stopped.</span>
+              </span>
+              <input
+                id="companio-continuous-voice"
+                type="checkbox"
+                checked={settings.voice.continuousConversation === true}
+                onChange={(e) => onUpdateSettings({
+                  voice: { ...settings.voice, continuousConversation: e.target.checked }
+                })}
+                className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--studio-accent)]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Hands-free basic commands</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Auto-run simple app launches &amp; chat; risky actions still ask.</span>
+              </span>
+              <input
+                id="companio-voice-auto-send"
+                type="checkbox"
+                checked={settings.voice.autoSendSafeSpeech === true}
+                onChange={event => onUpdateSettings({
+                  voice: { ...settings.voice, autoSendSafeSpeech: event.target.checked }
+                })}
+                className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--studio-accent)]"
+              />
+            </label>
           </div>
 
-          {/* Continuous conversational mode (explicit opt-in) */}
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <div>
-              <label htmlFor="companio-continuous-voice" className="text-sm font-bold text-slate-800">
-                Continuous voice conversation (hands-free turns)
-              </label>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                After you press the mic to start talking, Companio speaks streamed sentences aloud and automatically listens for your follow-up until you stop or pause cleanly. Never listens silently in the background.
-              </p>
-            </div>
-            <input
-              id="companio-continuous-voice"
-              type="checkbox"
-              checked={settings.voice.continuousConversation === true}
-              onChange={(e) => onUpdateSettings({
-                voice: { ...settings.voice, continuousConversation: e.target.checked }
-              })}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-zinc-900"
-            />
-          </div>
-
-          {/* Hands-free is restricted to exact known reversible commands. */}
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <div>
-              <label htmlFor="companio-voice-auto-send" className="text-sm font-bold text-slate-800">Hands-free basic commands</label>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Automatically send simple named app launches, local screenshots and conversation.
-                Unknown websites, searches and risky actions always require transcript review.
-              </p>
-            </div>
-            <input id="companio-voice-auto-send" type="checkbox"
-              checked={settings.voice.autoSendSafeSpeech === true}
-              onChange={event => onUpdateSettings({
-                voice: { ...settings.voice, autoSendSafeSpeech: event.target.checked }
-              })}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-zinc-900" />
-          </div>
-
-          {/* Local Whisper is optional, explicit, private and uses no API credentials. */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
-            <label htmlFor="companio-speech-engine" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-              Speech recognition engine
+          {/* Speech Recognition Engine */}
+          <div className="space-y-3 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] p-3.5">
+            <label htmlFor="companio-speech-engine" className="block text-xs font-semibold text-[var(--studio-ink)]">
+              Recognition engine
             </label>
             <select
               id="companio-speech-engine"
               value={settings.voice.recognitionEngine || 'auto'}
               onChange={event => onUpdateSettings({
-                voice: {...settings.voice,recognitionEngine:event.target.value as 'auto' | 'windows' | 'whisper', recognitionEngineExplicit: true}
+                voice: { ...settings.voice, recognitionEngine: event.target.value as 'auto' | 'windows' | 'whisper', recognitionEngineExplicit: true }
               })}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+              className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] px-3 py-1.5 text-xs text-[var(--studio-ink)]"
             >
-              <option value="auto">Automatic — bundled offline voice when available</option>
+              <option value="auto">Automatic — offline Whisper when installed, else Windows</option>
               <option value="windows">Windows dictation — no extra download</option>
-              <option value="whisper">Local Whisper — optional offline mode</option>
+              <option value="whisper">Local Whisper — offline on-device transcription</option>
             </select>
+
             {(settings.voice.recognitionEngine === 'whisper' || settings.voice.recognitionEngine === 'auto' || !settings.voice.recognitionEngine) && (
-              <div className="space-y-2 text-xs text-slate-600">
-                <p>Whisper transcribes speech on your computer without an API key. Automatic mode prefers verified local Whisper once set up, or falls back to Windows dictation.</p>
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2.5">
+              <div className="space-y-2.5 text-xs text-[var(--studio-muted)] pt-1">
+                <div className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] p-3 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-800">Offline Whisper setup ({(whisperStatus?.arch || 'win32').toUpperCase()})</p>
-                    <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.executable ? 'bg-zinc-200/90 text-zinc-900' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {whisperStatus?.executable ? `Engine: ${whisperStatus.executable}` : 'Engine missing'}
-                      </span>
-                      <span className={`rounded-full px-2 py-0.5 ${whisperStatus?.model ? 'bg-zinc-200/90 text-zinc-900' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {whisperStatus?.model ? `Model: ${whisperStatus.model}` : 'Model missing'}
-                      </span>
-                      {whisperStatus?.model && (
-                        <span className={`rounded-full px-2 py-0.5 ${whisperStatus.multilingual ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'}`}>
-                          {whisperStatus.multilingual ? 'Multilingual' : 'English-only'}
-                        </span>
-                      )}
-                      {whisperRuntimeCheck && (
-                        <span className={`rounded-full px-2 py-0.5 ${whisperRuntimeCheck.verified ? 'bg-zinc-900 text-white' : 'bg-rose-100 text-rose-800'}`}>
-                          {whisperRuntimeCheck.verified ? 'Runtime verified' : 'Check failed'}
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-xs font-semibold text-[var(--studio-ink)]">
+                      Offline Whisper setup ({(whisperStatus?.arch || 'win32').toUpperCase()})
+                    </p>
+                    <span className={`text-[11px] font-medium ${whisperStatus?.configured ? 'text-[var(--studio-success)]' : 'text-[var(--studio-muted)]'}`}>
+                      {whisperStatus?.executable ? whisperStatus.executable : 'Engine missing'} · {whisperStatus?.model ? whisperStatus.model : 'Model missing'}
+                      {whisperStatus?.model ? (whisperStatus.multilingual ? ' · Multilingual' : ' · English') : ''}
+                    </span>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-slate-600">
-                    One-click setup downloads the official Windows {whisperStatus?.arch === 'arm64' ? 'ARM64 ' : ''}CPU engine (~4.4 MB) and English base model (~59.7 MB) with SHA-256 verification before installing. No admin access needed.
-                  </p>
+
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={installingOfflineWhisper || choosingWhisper || downloadingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.configured)}
+                    <ActionButton
+                      variant="primary"
+                      size="sm"
+                      disabled={installingOfflineWhisper || choosingWhisper || downloadingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.configured)}
                       onClick={() => void installOfflineWhisper(false)}
-                      className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">
+                    >
                       {whisperStatus?.configured ? 'Offline Whisper ready' : installingOfflineWhisper ? 'Setting up Whisper…' : 'Set up offline Whisper'}
-                    </button>
+                    </ActionButton>
                     {whisperStatus?.configured && !installingOfflineWhisper && (
-                      <button type="button" disabled={verifyingWhisperRuntime || !isNativeDesktop()}
+                      <ActionButton
+                        variant="secondary"
+                        size="sm"
+                        disabled={verifyingWhisperRuntime || !isNativeDesktop()}
                         onClick={() => void verifyOfflineWhisperRuntime()}
-                        className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-50">
+                      >
                         {verifyingWhisperRuntime ? 'Verifying…' : 'Verify runtime'}
-                      </button>
+                      </ActionButton>
                     )}
                     {(whisperCorrupted || whisperStatus?.configured) && !installingOfflineWhisper && (
-                      <button type="button" disabled={choosingWhisper || downloadingWhisper || !isNativeDesktop()}
+                      <ActionButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={choosingWhisper || downloadingWhisper || !isNativeDesktop()}
                         onClick={() => void installOfflineWhisper(true)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
-                        {whisperCorrupted ? 'Repair offline Whisper' : 'Reinstall'}
-                      </button>
+                      >
+                        {whisperCorrupted ? 'Repair' : 'Reinstall'}
+                      </ActionButton>
                     )}
                     {installingOfflineWhisper && (
-                      <button type="button" onClick={() => void cancelOfflineWhisperSetup()}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100">
+                      <ActionButton variant="danger" size="sm" onClick={() => void cancelOfflineWhisperSetup()}>
                         Cancel setup
-                      </button>
+                      </ActionButton>
                     )}
                   </div>
-                  {/* Multilingual Whisper model options (English Base bundled, Multilingual Base 57 MB, Small 181 MB) */}
-                  <div className="pt-1 border-t border-zinc-200/80 space-y-2">
-                    <p className="text-[11px] font-semibold text-slate-700">Speech models (English, Hindi &amp; Tamil):</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(whisperStatus?.models || [
-                        { id: 'base.en-q5_1', label: 'English Base (57 MB)', multilingual: false, file: 'ggml-base.en-q5_1.bin', installed: whisperStatus?.model === 'ggml-base.en-q5_1.bin' },
-                        { id: 'base-q5_1', label: 'Multilingual Base (57 MB)', multilingual: true, file: 'ggml-base-q5_1.bin', installed: whisperStatus?.model === 'ggml-base-q5_1.bin' },
-                        { id: 'small-q5_1', label: 'Multilingual Small (181 MB)', multilingual: true, file: 'ggml-small-q5_1.bin', installed: whisperStatus?.model === 'ggml-small-q5_1.bin' }
-                      ]).map((m) => {
-                        const isActive = whisperStatus?.model === m.file;
-                        const typedId = m.id as 'base.en-q5_1' | 'base-q5_1' | 'small-q5_1';
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            disabled={downloadingWhisper || installingOfflineWhisper || !isNativeDesktop() || isActive}
-                            onClick={() => m.installed ? void selectWhisperSpeechModel(typedId) : void downloadRecommendedSpeechModel(typedId)}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                              isActive
-                                ? 'border-zinc-900 bg-zinc-900 text-white'
-                                : m.installed
-                                  ? 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'
-                                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                            } disabled:opacity-60`}
+
+                  <details className="pt-1 border-t border-[var(--studio-border)]" open={settings.voice.recognitionEngine === 'whisper'}>
+                    <summary className="cursor-pointer text-[11px] font-medium text-[var(--studio-ink)]">
+                      Multilingual models &amp; custom files
+                    </summary>
+                    <div className="mt-2 space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(whisperStatus?.models || [
+                          { id: 'base.en-q5_1', label: 'English Base (57 MB)', multilingual: false, file: 'ggml-base.en-q5_1.bin', installed: whisperStatus?.model === 'ggml-base.en-q5_1.bin' },
+                          { id: 'base-q5_1', label: 'Multilingual Base (57 MB)', multilingual: true, file: 'ggml-base-q5_1.bin', installed: whisperStatus?.model === 'ggml-base-q5_1.bin' },
+                          { id: 'small-q5_1', label: 'Multilingual Small (181 MB)', multilingual: true, file: 'ggml-small-q5_1.bin', installed: whisperStatus?.model === 'ggml-small-q5_1.bin' }
+                        ]).map((m) => {
+                          const isActive = whisperStatus?.model === m.file;
+                          const typedId = m.id as 'base.en-q5_1' | 'base-q5_1' | 'small-q5_1';
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              disabled={downloadingWhisper || installingOfflineWhisper || !isNativeDesktop() || isActive}
+                              onClick={() => m.installed ? void selectWhisperSpeechModel(typedId) : void downloadRecommendedSpeechModel(typedId)}
+                              className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                isActive
+                                  ? 'border-[var(--studio-accent)] bg-[var(--studio-accent)] text-white'
+                                  : 'border-[var(--studio-border)] bg-[var(--studio-surface-2)] text-[var(--studio-ink)] hover:border-[var(--studio-border-strong)]'
+                              } disabled:opacity-60`}
+                            >
+                              {isActive ? `${m.label} · Active` : m.installed ? `Use ${m.label}` : `Install ${m.label}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {settings.voice.recognitionEngine === 'whisper' && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <ActionButton
+                            variant="secondary"
+                            size="sm"
+                            disabled={downloadingWhisper || installingOfflineWhisper || choosingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.model)}
+                            onClick={() => void downloadRecommendedSpeechModel()}
                           >
-                            {isActive ? `${m.label} · Active` : m.installed ? `Use ${m.label}` : `Install ${m.label}`}
-                          </button>
-                        );
-                      })}
+                            {whisperStatus?.model ? 'Model selected' : downloadingWhisper ? 'Downloading…' : 'Download English base'}
+                          </ActionButton>
+                          {downloadingWhisper && (
+                            <ActionButton variant="danger" size="sm" onClick={() => void cancelRecommendedSpeechModel()}>
+                              Cancel
+                            </ActionButton>
+                          )}
+                          <ActionButton variant="secondary" size="sm" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('binary')}>
+                            Choose whisper-cli.exe
+                          </ActionButton>
+                          <ActionButton variant="secondary" size="sm" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('model')}>
+                            Choose speech model
+                          </ActionButton>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  {whisperSetupStage && <p role="status" aria-live="polite" className="text-slate-700">{whisperSetupStage}</p>}
+                  </details>
+
+                  {whisperSetupStage && <p role="status" aria-live="polite" className="text-[11px] text-[var(--studio-ink)]">{whisperSetupStage}</p>}
                   {whisperRuntimeCheck && (
-                    <p role="status" className={`text-[11px] font-medium ${whisperRuntimeCheck.verified ? 'text-zinc-900' : 'text-rose-700'}`}>
+                    <p role="status" className={`text-[11px] font-medium ${whisperRuntimeCheck.verified ? 'text-[var(--studio-success)]' : 'text-[var(--studio-vermilion)]'}`}>
                       {whisperRuntimeCheck.message}
                     </p>
                   )}
                   {installingOfflineWhisper && (
                     <div className="space-y-1" aria-label="Offline Whisper setup progress">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                        <div className="h-full bg-zinc-900 transition-[width] duration-200"
-                          style={{width:((whisperDownloadPercent ?? whisperBinaryPercent) ?? 0) + '%'}} />
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--studio-surface-3)]">
+                        <div className="h-full bg-[var(--studio-accent)] transition-[width] duration-200"
+                          style={{ width: ((whisperDownloadPercent ?? whisperBinaryPercent) ?? 0) + '%' }} />
                       </div>
                       <span className="text-[11px]">
                         {whisperDownloadPercent !== null ? 'Model' : 'Engine'} download: {whisperDownloadPercent ?? whisperBinaryPercent ?? 0}%
@@ -563,57 +573,24 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                       </span>
                     </div>
                   )}
-                </div>
-                {settings.voice.recognitionEngine === 'whisper' && (
-                  <>
-                <p className="font-semibold text-slate-600">Advanced: use your own whisper.cpp executable or model</p>
-                <p>Official sources: <a href="https://github.com/ggml-org/whisper.cpp/releases" target="_blank" rel="noopener noreferrer" className="font-semibold text-zinc-900 underline">whisper.cpp releases</a> and <a href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener noreferrer" className="font-semibold text-zinc-900 underline">GGML speech models</a>. Select a native Windows ARM64 CPU build on Snapdragon devices.</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={downloadingWhisper || installingOfflineWhisper || choosingWhisper || !isNativeDesktop() || Boolean(whisperStatus?.model)}
-                    onClick={() => void downloadRecommendedSpeechModel()}
-                    className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">
-                    {whisperStatus?.model ? 'Speech model selected' : downloadingWhisper ? 'Downloading…' : 'Download English base model only (~60 MB)'}
-                  </button>
                   {downloadingWhisper && (
-                    <button type="button" onClick={() => void cancelRecommendedSpeechModel()}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">
-                      Cancel download
-                    </button>
-                  )}
-                  <button type="button" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('binary')}
-                    className="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-200 disabled:opacity-50">
-                    Choose whisper-cli.exe
-                  </button>
-                  <button type="button" disabled={choosingWhisper || downloadingWhisper || installingOfflineWhisper || !isNativeDesktop()} onClick={() => void chooseWhisperFile('model')}
-                    className="rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 font-semibold text-zinc-900 hover:bg-zinc-200 disabled:opacity-50">
-                    Choose speech model
-                  </button>
-                </div>
-                {downloadingWhisper && (
-                  <div role="status" className="space-y-1">
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                      <div className="h-full bg-zinc-900 transition-[width] duration-200" style={{width:(whisperDownloadPercent || 0)+'%'}} />
+                    <div role="status" className="space-y-1">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--studio-surface-3)]">
+                        <div className="h-full bg-[var(--studio-accent)] transition-[width] duration-200" style={{ width: (whisperDownloadPercent || 0) + '%' }} />
+                      </div>
+                      <p className="text-[11px]">Downloading and verifying model — {whisperDownloadPercent ?? 0}%</p>
                     </div>
-                    <p>Downloading and verifying model — {whisperDownloadPercent ?? 0}%</p>
-                  </div>
-                )}
-                  </>
-                )}
-                <p role="status">{whisperStatus?.configured
-                  ? 'Ready: ' + whisperStatus.model + ' — audio remains on this device.'
-                  : (whisperStatus?.executable ? 'Executable: ' + whisperStatus.executable + '. ' : '') +
-                    (whisperStatus?.model ? 'Model: ' + whisperStatus.model + '. ' : '') +
-                    (whisperStatus?.message || 'Whisper setup not completed.')}</p>
-                {whisperSetupError && <p role="alert" className="text-rose-700">{whisperSetupError}</p>}
-                <p>Whisper does not provide a calibrated speech-confidence value here, so spoken commands always remain editable before Send, even with hands-free messages enabled.</p>
+                  )}
+                  {whisperSetupError && <p role="alert" className="text-[11px] text-[var(--studio-vermilion)]">{whisperSetupError}</p>}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Speech recognition language & multilingual model awareness */}
+          {/* Language, Pause & Mic */}
           <div className="space-y-3">
             <div>
-              <label htmlFor="companio-recognition-language" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="companio-recognition-language" className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
                 Recognition language
               </label>
               <select
@@ -625,7 +602,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                     recognitionLanguage: event.target.value as SupportedRecognitionLocale
                   }
                 })}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"
+                className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-1.5 text-xs text-[var(--studio-ink)]"
               >
                 {RECOGNITION_LANGUAGE_OPTIONS.map((opt) => (
                   <option key={opt.code} value={opt.code}>{opt.label}</option>
@@ -635,9 +612,9 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                 const selectedOpt = RECOGNITION_LANGUAGE_OPTIONS.find((o) => o.code === (settings.voice.recognitionLanguage || 'en-IN'));
                 const needsMulti = selectedOpt?.requiresMultilingualWhisper && whisperStatus?.configured && !whisperStatus?.multilingual;
                 return (
-                  <p className={`mt-1.5 text-xs leading-relaxed ${needsMulti ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                  <p className={`mt-1 text-[11px] leading-relaxed ${needsMulti ? 'text-[var(--studio-warning)] font-medium' : 'text-[var(--studio-muted)]'}`}>
                     {needsMulti
-                      ? 'Active Whisper model is English-only (ggml-base.en-q5_1.bin). Install Multilingual Base (57 MB) above for Hindi, Tamil, or automatic language detection; otherwise speech falls back to English.'
+                      ? 'Active Whisper model is English-only. Install Multilingual Base above for Hindi, Tamil, or auto-detection.'
                       : selectedOpt?.notes}
                   </p>
                 );
@@ -646,8 +623,8 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="companio-vad-pause" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Natural pause tolerance
+                <label htmlFor="companio-vad-pause" className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
+                  Pause tolerance
                 </label>
                 <select
                   id="companio-vad-pause"
@@ -655,7 +632,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                   onChange={(e) => onUpdateSettings({
                     voice: { ...settings.voice, naturalPauseToleranceMs: Number(e.target.value) }
                   })}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"
+                  className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-1.5 text-xs text-[var(--studio-ink)]"
                 >
                   <option value="1500">Quick (1.5s gap)</option>
                   <option value="2200">Balanced (2.2s gap)</option>
@@ -663,7 +640,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                 </select>
               </div>
               <div>
-                <label htmlFor="companio-mic-device" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label htmlFor="companio-mic-device" className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
                   Microphone input
                 </label>
                 <select
@@ -672,7 +649,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                   onChange={(e) => onUpdateSettings({
                     voice: { ...settings.voice, microphoneDeviceId: e.target.value }
                   })}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"
+                  className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-1.5 text-xs text-[var(--studio-ink)]"
                 >
                   <option value="default">Windows Default Microphone</option>
                   {microphones
@@ -685,117 +662,73 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
             </div>
           </div>
 
-          {/* Push to Talk Info */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Push-to-Talk Activation
-            </label>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-              Press <span className="font-mono font-bold text-zinc-900">{settings.activationShortcut}</span> to open the assistant.
-              Click its microphone button to speak. Turn on auto-start above if you want the shortcut to start listening immediately.
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Desktop dictation uses your chosen recognition engine for one request at a time.
-            Its transcript is shown for correction before a command runs. Continuous wake-word detection is not available.
-            Speech recognition in browser previews may depend on the browser's online speech service.
-          </p>
-
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-slate-800">Test Speech Recognition</p>
-                <p className="text-[11px] text-slate-600">Shows actual transcript, locale and confidence where supported</p>
-              </div>
-              <button type="button" onClick={handleRecognitionTest}
-                className="shrink-0 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white hover:bg-zinc-800">
-                {testingRecognition ? 'Stop' : 'Try Dictation'}
-              </button>
-            </div>
-            <p role="status" aria-live="polite" className="min-h-5 text-xs text-slate-700 break-words">
-              {recognitionFeedback || 'Speak a simple command, such as “Open YouTube”. Nothing will run.'}
-            </p>
-            {recognitionAlternatives.length > 0 && (
-              <div className="text-[11px] text-slate-600">
-                <span className="font-semibold">Other possible matches: </span>
-                {recognitionAlternatives.join(' · ')}
-              </div>
-            )}
-          </div>
-
-          {/* Test Live Microphone Meter */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">Test Live Microphone</span>
-              <button
-                type="button"
-                onClick={handleToggleTestMic}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  testingMic
-                    ? 'bg-rose-500 text-white shadow-sm'
-                    : 'bg-zinc-900 text-white shadow-sm hover:bg-zinc-800'
-                }`}
-              >
-                {testingMic ? 'Stop Mic Test' : 'Test Mic'}
-              </button>
-            </div>
-
-            {micError && (
-              <p role="alert" className="text-xs text-rose-700">{micError}</p>
-            )}
-            {testingMic && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] text-slate-600 font-mono">
-                  <span>Speak into mic:</span>
-                  <span className="font-bold text-zinc-900">{micLevel}%</span>
+          <div className="divide-y divide-[var(--studio-border)] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)]">
+            <div className="p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--studio-ink)]">Test Speech Recognition</p>
+                  <p className="text-[11px] text-[var(--studio-muted)]">Shortcut: <span className="font-mono">{settings.activationShortcut}</span></p>
                 </div>
-                <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-zinc-800 transition-all duration-75 rounded-full"
-                    style={{ width: `${micLevel}%` }}
-                  />
-                </div>
+                <ActionButton variant="secondary" size="sm" onClick={handleRecognitionTest}>
+                  {testingRecognition ? 'Stop' : 'Try Dictation'}
+                </ActionButton>
               </div>
-            )}
+              <p role="status" aria-live="polite" className="text-xs text-[var(--studio-muted)] break-words">
+                {recognitionFeedback || 'Speak a short command such as “Open YouTube”. Nothing executes during test.'}
+              </p>
+              {recognitionAlternatives.length > 0 && (
+                <p className="text-[11px] text-[var(--studio-muted-2)]">Alternatives: {recognitionAlternatives.join(' · ')}</p>
+              )}
+            </div>
+
+            <div className="p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--studio-ink)]">Live Microphone Level</span>
+                <ActionButton variant={testingMic ? 'danger' : 'secondary'} size="sm" onClick={handleToggleTestMic}>
+                  {testingMic ? 'Stop Mic Test' : 'Test Mic'}
+                </ActionButton>
+              </div>
+              {micError && <p role="alert" className="text-xs text-[var(--studio-vermilion)]">{micError}</p>}
+              {testingMic && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--studio-muted)] font-mono">
+                    <span>Level</span>
+                    <span>{micLevel}%</span>
+                  </div>
+                  <div className="w-full h-2 bg-[var(--studio-surface-3)] rounded-full overflow-hidden">
+                    <div className="h-full bg-[var(--studio-accent)] transition-all duration-75" style={{ width: `${micLevel}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </SectionCard>
 
         {/* Output: Text-To-Speech Synthesis */}
-        <div className="acrylic-card rounded-2xl p-6 space-y-5 border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-zinc-800" />
-            <span>Spoken Replies (Text-to-Speech)</span>
-          </h3>
-
-          {/* Mute Toggle */}
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div>
-              <p className="text-sm font-bold text-slate-800">Enable Audible Spoken Replies</p>
-              <p className="text-xs text-slate-500">Speaks replies aloud when completing tasks</p>
-            </div>
+        <SectionCard title="Spoken Replies" icon={<Volume2 className="w-4 h-4" />} bodyClassName="space-y-4">
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3.5 py-2.5 cursor-pointer">
+            <span>
+              <span className="block text-sm font-medium text-[var(--studio-ink)]">Enable Spoken Replies</span>
+              <span className="block text-xs text-[var(--studio-muted)]">Speak responses aloud using the active companion voice.</span>
+            </span>
             <input
               type="checkbox"
               checked={!settings.voice.muted}
               onChange={(e) => onUpdateSettings({
                 voice: { ...settings.voice, muted: !e.target.checked }
               })}
-              className="w-5 h-5 accent-zinc-900 rounded cursor-pointer"
+              className="w-4 h-4 accent-[var(--studio-accent)] cursor-pointer shrink-0"
             />
-          </div>
+          </label>
 
-          {/* Character Voice Profile & Windows Voice Coverage */}
-          <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+          <div className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-zinc-800" />
-                <span>Auto-Matched for {settings.characterName || 'Companion'}</span>
+              <span className="text-xs font-semibold text-[var(--studio-ink)]">
+                Voice profile · {settings.characterName || 'Companion'}
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-900">
-                {settings.characterId} profile
-              </span>
+              <span className="text-[11px] text-[var(--studio-muted)] capitalize">{settings.characterId}</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-[var(--studio-muted)] leading-relaxed">
               {describeInstalledTtsCoverage(availableVoices).summary}
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -814,10 +747,10 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                       onEnd: () => setPreviewCharId((prev) => prev === charPreview.id ? null : prev)
                     });
                   }}
-                  className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                     previewCharId === charPreview.id
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      ? 'border-[var(--studio-accent)] bg-[var(--studio-accent)] text-white'
+                      : 'border-[var(--studio-border)] bg-[var(--studio-surface)] text-[var(--studio-ink)] hover:border-[var(--studio-border-strong)]'
                   }`}
                 >
                   Preview {charPreview.name}
@@ -826,17 +759,16 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
             </div>
           </div>
 
-          {/* Voice Selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Specific Windows System Voice (Optional Override)
+            <label className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
+              Windows System Voice Override (Optional)
             </label>
             <select
               value={settings.voice.ttsVoice}
               onChange={(e) => onUpdateSettings({
                 voice: { ...settings.voice, ttsVoice: e.target.value }
               })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold focus:outline-none focus:border-zinc-700"
+              className="w-full px-3 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-[var(--studio-ink)] text-xs"
             >
               <option value="">Auto-Match Character Profile (Recommended)</option>
               {availableVoices
@@ -849,16 +781,11 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
             </select>
           </div>
 
-          {/* Test Voice Button */}
-          <button
-            onClick={handleTestVoice}
-            disabled={testingVoice}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 text-xs font-bold transition-all disabled:opacity-50"
-          >
+          <ActionButton variant="primary" onClick={handleTestVoice} disabled={testingVoice} className="w-full">
             <Play className={`w-3.5 h-3.5 fill-current ${testingVoice ? 'animate-spin' : ''}`} />
             <span>{testingVoice ? 'Speaking...' : 'Test Voice Audio'}</span>
-          </button>
-        </div>
+          </ActionButton>
+        </SectionCard>
       </div>
     </div>
   );

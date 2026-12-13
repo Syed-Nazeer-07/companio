@@ -83,13 +83,13 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
 
   const aiModeLabel =
     settings.ai.provider === 'mock'
-      ? 'Built-in Mode'
+      ? 'Basic'
       : settings.ai.provider === 'auto' || settings.ai.provider === 'managed_local'
         ? managedAi?.ready
-          ? `Local · ${managedAi.activeModel?.name || managedAi.activeModelId || 'Ready'}`
-          : 'Local AI Setup Pending'
+          ? `On-device AI · ${managedAi.activeModel?.name || managedAi.activeModelId || 'Ready'}`
+          : 'On-device AI not installed'
         : settings.ai.provider === 'local'
-          ? 'External Local Endpoint'
+          ? 'External Local'
           : `Cloud · ${settings.ai.provider}`;
 
   const aiTone =
@@ -110,33 +110,33 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
     <div className="space-y-5">
       <PageHeader
         title="Home"
-        description="Manage your companion, check AI readiness, and trigger desktop controls."
+        description="Manage your companion, AI status, and quick Windows actions."
         actions={
           <ActionButton variant="primary" onClick={onLaunchOverlay}>
             <ExternalLink className="w-3.5 h-3.5" />
-            <span>Open Floating Companion</span>
+            <span>Show companion</span>
           </ActionButton>
         }
       />
 
-      {/* Top Hero Row: Active Companion + AI Readiness */}
+      {/* Top Overview Row: Active Companion + AI */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <SectionCard className="lg:col-span-7" bodyClassName="flex flex-col sm:flex-row items-center gap-5">
-          <div className="flex h-36 w-32 shrink-0 items-center justify-center rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-2)]">
+          <div className="flex h-32 w-28 shrink-0 items-center justify-center rounded-xl bg-[var(--studio-surface-2)]">
             <StudioCharacter
               characterId={activeProfile.id}
               state="idle"
-              scale={0.72}
+              scale={0.7}
               paused={!isActive}
             />
           </div>
 
           <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <div>
               <h3 className="font-display text-lg font-semibold text-[var(--studio-ink)]">
                 {displayName}
               </h3>
-              <StatusPill tone="neutral">{activeProfile.species}</StatusPill>
+              <p className="text-xs text-[var(--studio-muted-2)]">{activeProfile.species}</p>
             </div>
             <p className="text-xs text-[var(--studio-muted)] leading-relaxed">
               {activeProfile.description}
@@ -155,7 +155,7 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
 
         <SectionCard
           className="lg:col-span-5"
-          title="Intelligence Engine"
+          title="AI"
           icon={<Bot className="w-4 h-4" />}
           action={<StatusPill tone={aiTone}>{aiModeLabel}</StatusPill>}
           bodyClassName="space-y-3"
@@ -180,19 +180,19 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
           ) : (
             <p className="text-xs text-[var(--studio-muted)] leading-relaxed">
               {settings.ai.provider === 'mock'
-                ? 'Deterministic built-in commands run offline with zero model download.'
+                ? 'Deterministic built-in commands run offline with zero download.'
                 : managedAi?.ready
-                  ? 'Local llama.cpp runtime and verified model are ready on this device.'
-                  : 'Install a verified local model or connect a cloud API key for natural dialogue.'}
+                  ? 'On-device llama.cpp runtime and verified model are ready.'
+                  : 'Install an on-device model or connect a cloud API key for natural dialogue.'}
             </p>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--studio-border)] pt-3">
             <div className="text-[11px] text-[var(--studio-muted)]">
-              {counts.messages} messages · {counts.logs} actions logged
+              {counts.messages} messages · {counts.logs} actions
             </div>
             <ActionButton variant="secondary" size="sm" onClick={() => onNavigate('ai')}>
-              <span>Configure AI</span>
+              <span>Manage AI</span>
               <ArrowRight className="w-3 h-3" />
             </ActionButton>
           </div>
@@ -201,20 +201,19 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
 
       {/* Quick Desktop Actions */}
       <SectionCard
-        title="Quick Desktop Controls"
-        description="Run verified local system controls or inspect every capability in Automation."
+        title="Quick Controls"
         icon={<Terminal className="w-4 h-4" />}
         action={
           <ActionButton variant="ghost" size="sm" onClick={() => onNavigate('automation')}>
-            <span>Browse All Tools</span>
+            <span>All Tools</span>
             <ArrowRight className="w-3 h-3" />
           </ActionButton>
         }
-        bodyClassName="space-y-3"
+        bodyClassName="space-y-3 !p-0"
       >
         {actionStatus && (
           <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+            className={`mx-5 mt-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
               actionStatus.kind === 'running'
                 ? 'border-[var(--studio-border)] bg-[var(--studio-surface-2)] text-[var(--studio-muted)]'
                 : actionStatus.kind === 'ok'
@@ -233,7 +232,7 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[var(--studio-border)]">
           {[
             { label: 'Volume +10%', sub: 'Louder audio', tool: 'win.volume.change', params: { delta: 10 }, icon: Volume2 },
             { label: 'Volume -10%', sub: 'Softer audio', tool: 'win.volume.change', params: { delta: -10 }, icon: Volume2 },
@@ -249,9 +248,9 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
                 type="button"
                 disabled={actionStatus?.kind === 'running'}
                 onClick={() => void runQuickAction(item.tool, item.params, item.label)}
-                className="flex flex-col items-start rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-2)] hover:bg-[var(--studio-surface-3)] hover:border-[var(--studio-border-strong)] p-3 text-left transition-colors cursor-pointer disabled:opacity-50"
+                className="flex flex-col items-start hover:bg-[var(--studio-surface-2)] px-4 py-3.5 text-left transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Icon className="w-4 h-4 text-[var(--studio-accent)] mb-2" />
+                <Icon className="w-4 h-4 text-[var(--studio-accent)] mb-1.5" />
                 <div className="text-xs font-semibold text-[var(--studio-ink)]">{item.label}</div>
                 <div className="text-[11px] text-[var(--studio-muted)] mt-0.5">{item.sub}</div>
               </button>

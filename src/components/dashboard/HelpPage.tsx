@@ -81,11 +81,11 @@ export const HelpPage: React.FC<Props> = ({ onStartOnboarding }) => {
           const Icon = sec.icon;
           return (
             <SectionCard key={sec.title} title={sec.title} icon={<Icon className="w-4 h-4" />}>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-[var(--studio-border)]">
                 {sec.examples.map((ex) => (
                   <li
                     key={ex}
-                    className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--studio-ink)]"
+                    className="py-2 first:pt-0 last:pb-0 font-mono text-[11px] text-[var(--studio-ink)]"
                   >
                     {ex}
                   </li>

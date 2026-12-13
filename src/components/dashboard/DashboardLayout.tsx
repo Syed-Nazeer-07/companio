@@ -26,7 +26,7 @@ export const DASHBOARD_NAV_ITEMS: Array<{
   { id: 'home', label: 'Home', section: 'Workspace', icon: Home },
   { id: 'automation', label: 'Automation & Tools', section: 'Workspace', icon: Terminal },
   { id: 'characters', label: 'Character Studio', section: 'Personalize', icon: Sparkles },
-  { id: 'ai', label: 'AI Intelligence', section: 'Personalize', icon: Bot },
+  { id: 'ai', label: 'AI', section: 'Personalize', icon: Bot },
   { id: 'voice', label: 'Voice Settings', section: 'Personalize', icon: Mic },
   { id: 'history', label: 'History & Logs', section: 'System', icon: History },
   { id: 'settings', label: 'Settings', section: 'System', icon: Sliders },
@@ -59,13 +59,15 @@ export const DashboardLayout: React.FC<Props> = ({
   const isDark = settings.theme === 'dark';
 
   const providerBadge =
-    settings.ai.provider === 'auto' || settings.ai.provider === 'managed_local'
-      ? 'Local AI'
-      : settings.ai.provider === 'mock'
-        ? 'Built-in Mode'
-        : settings.ai.provider === 'local'
-          ? 'External Local'
-          : `Cloud (${settings.ai.provider})`;
+    settings.ai.provider === 'auto'
+      ? 'Automatic'
+      : settings.ai.provider === 'managed_local'
+        ? 'On-device AI'
+        : settings.ai.provider === 'mock'
+          ? 'Basic'
+          : settings.ai.provider === 'local'
+            ? 'External Local'
+            : `Cloud (${settings.ai.provider})`;
 
   return (
     <div
@@ -128,8 +130,8 @@ export const DashboardLayout: React.FC<Props> = ({
         </nav>
 
         <div className="p-3 border-t border-[var(--studio-border)] space-y-2.5">
-          <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)]">
-            <span className="text-[11px] font-medium text-[var(--studio-muted)] truncate">
+          <div className="flex items-center justify-between px-1 text-[11px] text-[var(--studio-muted)]">
+            <span className="truncate font-medium">
               {providerBadge}
             </span>
             <span className="font-mono text-[10px] text-[var(--studio-muted-2)] shrink-0">
@@ -143,7 +145,7 @@ export const DashboardLayout: React.FC<Props> = ({
             className="desktop-btn-primary w-full"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            <span>Launch Overlay</span>
+            <span>Show companion</span>
           </button>
         </div>
       </aside>
