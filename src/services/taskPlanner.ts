@@ -3,6 +3,7 @@ import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
 import { parseWebCommand } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression } from './conversationContext';
+import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
@@ -16,11 +17,21 @@ import {
   getCharacterSystemPersona,
   hasExplicitDesktopActionCue,
   interpretBuiltInNaturalCommand,
-  tryOfflineContextualReply
+  tryOfflineContextualReply,
+  trySafeContextualReplay
 } from './hybridRouter';
 
 export class TaskPlanner {
   protected generateConversationalResponse = generateConversationalResponse;
+
+  private resolveResponseSource(aiConfig?: AiConfig): TaskPlan['source'] {
+    const p = aiConfig?.provider;
+    if (p && ['openai', 'gemini', 'anthropic', 'groq', 'openrouter', 'custom_openai'].includes(p)) {
+      return 'cloud';
+    }
+    if (p === 'local') return 'external_local';
+    return 'builtin';
+  }
 
   private async resolveScreenContextForPlan(
     query: string,
@@ -150,14 +161,15 @@ export class TaskPlanner {
     aiConfig?: AiConfig,
     planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
   ): Promise<TaskPlan> {
-    const command = query.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
+    const normalizedQuery = normalizeCommandInput(query).normalized;
+    const command = normalizedQuery.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
     const q = command.toLowerCase();
     const planId = 'plan_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const steps: TaskStep[] = [];
     let intent = 'conversation';
 
     // Always block prompt injection, shell execution scripts, mass deletion, or secret exfiltration first.
-    if (detectBlockedOrInjectedQuery(query)) {
+    if (detectBlockedOrInjectedQuery(query) || detectBlockedOrInjectedQuery(normalizedQuery)) {
       return {
         id: planId,
         query,
@@ -173,8 +185,8 @@ export class TaskPlanner {
     }
 
     // Enforce unsupported-capability and under-specified clarification boundaries independently of model behavior.
-    if (detectUnsupportedRequest(query)) {
-      const replyMeta = generateBuiltInCharacterReply(query, { characterId: aiConfig?.personality });
+    if (detectUnsupportedRequest(query) || detectUnsupportedRequest(normalizedQuery)) {
+      const replyMeta = generateBuiltInCharacterReply(normalizedQuery, { characterId: aiConfig?.personality });
       return {
         id: planId,
         query,
@@ -189,7 +201,40 @@ export class TaskPlanner {
       };
     }
 
-    const clarificationMessage = detectClarificationRequest(query);
+    const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
+
+    // Safe contextual replay ("open that again") runs before bare-verb clarification so valid referential requests resolve smoothly.
+    const replayHit = trySafeContextualReplay(query, recentMsgs);
+    if (replayHit) {
+      if (replayHit.steps.length > 0) {
+        return {
+          id: planId,
+          query,
+          intent: replayHit.intent,
+          steps: replayHit.steps,
+          currentStepIndex: 0,
+          status: 'planning',
+          reactionId: replayHit.reactionId,
+          source: 'builtin',
+          createdAt: Date.now()
+        };
+      }
+      return {
+        id: planId,
+        query,
+        intent: 'clarification',
+        steps: [],
+        currentStepIndex: 0,
+        status: 'completed',
+        clarificationNeeded: true,
+        reactionId: replayHit.reactionId,
+        source: 'builtin',
+        createdAt: Date.now(),
+        finalMessage: replayHit.finalMessageHint || "I couldn't find a recent safe app or website to reopen yet."
+      };
+    }
+
+    const clarificationMessage = detectClarificationRequest(normalizedQuery);
     if (clarificationMessage) {
       return {
         id: planId,
@@ -206,7 +251,6 @@ export class TaskPlanner {
       };
     }
 
-    const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
     const screenLookup = await this.resolveScreenContextForPlan(query, planId, planOptions);
     if (screenLookup.earlyReturnPlan) {
       return screenLookup.earlyReturnPlan;
@@ -217,8 +261,8 @@ export class TaskPlanner {
     // Safety boundary: questions and incidental app names are conversation,
     // unless natural paraphrased/Hinglish/follow-up intent matches cleanly, or
     // Managed Local AI is ready in 'auto'/'managed_local' mode.
-    if (!isCommandRequest(query) || isScreenAsk) {
-      const mathInstant = !isScreenAsk ? trySolveMathExpression(query) : null;
+    if (!isCommandRequest(normalizedQuery) || isScreenAsk) {
+      const mathInstant = !isScreenAsk ? trySolveMathExpression(normalizedQuery) : null;
       if (mathInstant) {
         return {
           id: planId,
@@ -233,7 +277,7 @@ export class TaskPlanner {
           finalMessage: mathInstant
         };
       }
-      const recapHit = !isScreenAsk ? tryOfflineContextualReply(query, recentMsgs) : null;
+      const recapHit = !isScreenAsk ? tryOfflineContextualReply(normalizedQuery, recentMsgs) : null;
       if (recapHit) {
         return {
           id: planId,
@@ -248,7 +292,7 @@ export class TaskPlanner {
           finalMessage: recapHit.reply
         };
       }
-      const naturalHit = !isScreenAsk ? interpretBuiltInNaturalCommand(query, recentMsgs) : null;
+      const naturalHit = !isScreenAsk ? interpretBuiltInNaturalCommand(normalizedQuery, recentMsgs) : null;
       if (naturalHit && naturalHit.steps.length > 0) {
         if (naturalHit.requiresConfirmation || naturalHit.steps.length > 1) {
           return this.buildApprovedActionPlan(
@@ -272,19 +316,39 @@ export class TaskPlanner {
         };
       }
       const managedResult = await this.planViaManagedAiWithStatus(
-        query,
+        normalizedQuery,
         aiConfig,
         planId,
         recentMsgs,
         { ...planOptions, screenContext: screenCtx }
       );
-      if (managedResult.plan) return managedResult.plan;
+      if (managedResult.plan) {
+        return { ...managedResult.plan, query };
+      }
 
-      const builtInMeta = generateBuiltInCharacterReply(query, {
+      const builtInMeta = generateBuiltInCharacterReply(normalizedQuery, {
         characterId: aiConfig?.personality,
         variantSeed: recentMsgs.length
       });
-      const replyText = await this.generateConversationalResponse(query, aiConfig, {
+      if (managedResult.attempted) {
+        return {
+          id: planId,
+          query,
+          intent: builtInMeta.requestType,
+          steps: [],
+          currentStepIndex: 0,
+          status: 'completed',
+          reactionId: builtInMeta.reactionId,
+          source: 'builtin',
+          recoveryHint: managedResult.error
+            ? `On-device AI unavailable (${managedResult.error}). Replied using Basic mode.`
+            : 'On-device AI unavailable. Replied using Basic mode.',
+          createdAt: Date.now(),
+          finalMessage: builtInMeta.reply
+        };
+      }
+
+      const replyText = await this.generateConversationalResponse(normalizedQuery, aiConfig, {
         screenContext: screenCtx,
         allowCloudScreen: screenLookup.allowCloudScreen
       });
@@ -296,7 +360,10 @@ export class TaskPlanner {
         currentStepIndex: 0,
         status: 'completed',
         reactionId: builtInMeta.reactionId,
-        source: 'builtin',
+        source: this.resolveResponseSource(aiConfig),
+        recoveryHint: aiConfig?.provider === 'managed_local'
+          ? (managedResult.error || 'On-device AI is not ready yet. Replied using Basic mode.')
+          : undefined,
         createdAt: Date.now(),
         finalMessage: replyText
       };
@@ -379,7 +446,7 @@ export class TaskPlanner {
 
     // Explicit chains must be recognized before a search parser can absorb the
     // second operation into a search term. Plain conjunctions remain valid text.
-    const explicitAction = /^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
+    const explicitAction = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|make|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
     const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
@@ -422,7 +489,7 @@ export class TaskPlanner {
     // Direct navigation needs no model, no guesswork, and no separate
     // controlled Edge profile: Windows opens the site in the user's default
     // browser. This handles explicit domains as well as general web searches.
-    const webCommand = parseWebCommand(query);
+    const webCommand = parseWebCommand(normalizedQuery);
     if (webCommand) {
       return {
         id: planId, query, intent: webCommand.tool,
@@ -773,14 +840,14 @@ export class TaskPlanner {
         description: `${up ? 'Increase' : 'Decrease'} Windows master volume by ${amount}%`,
         params: { delta }, status: 'pending'
       });
-    } else if (/\b(?:volume\s+up|turn\s+(?:the\s+)?volume\s+up|turn\s+up\s+(?:the\s+)?volume|increase\s+(?:the\s+)?volume|raise\s+(?:the\s+)?volume|louder)\b/.test(q)) {
+    } else if (/\b(?:volume\s+up|turn\s+(?:the\s+)?volume\s+up|turn\s+up\s+(?:the\s+)?volume|increase\s+(?:the\s+)?volume|raise\s+(?:the\s+)?volume|make\s+(?:the\s+)?volume\s+(?:a\s+)?(?:little\s+|bit\s+)?(?:higher|louder|up)|volume\s+(?:a\s+)?(?:little\s+|bit\s+)?(?:higher|louder)|louder)\b/.test(q)) {
       intent = 'win.volume.change';
       steps.push({
         id: 'step_1', tool: 'win.volume.change',
         description: 'Increase Windows master volume by 10%',
         params: { delta: 10 }, status: 'pending'
       });
-    } else if (/\b(?:volume\s+down|turn\s+(?:the\s+)?volume\s+down|turn\s+down\s+(?:the\s+)?volume|decrease\s+(?:the\s+)?volume|lower\s+(?:the\s+)?volume|softer)\b/.test(q)) {
+    } else if (/\b(?:volume\s+down|turn\s+(?:the\s+)?volume\s+down|turn\s+down\s+(?:the\s+)?volume|decrease\s+(?:the\s+)?volume|lower\s+(?:the\s+)?volume|reduce\s+(?:the\s+)?volume|make\s+(?:the\s+)?volume\s+(?:a\s+)?(?:little\s+|bit\s+)?(?:lower|softer|quieter|down)|volume\s+(?:a\s+)?(?:little\s+|bit\s+)?(?:lower|softer|quieter)|softer)\b/.test(q)) {
       intent = 'win.volume.change';
       steps.push({
         id: 'step_1', tool: 'win.volume.change',
@@ -963,6 +1030,24 @@ export class TaskPlanner {
         tool: 'win.vscode.launch',
         description: 'Launch Visual Studio Code',
         params: { path: '' },
+        status: 'pending'
+      });
+    } else if (/\b(?:cmd|command\s+prompt)\b/.test(q)) {
+      intent = 'win.cmd.launch';
+      steps.push({
+        id: 'step_1',
+        tool: 'win.cmd.launch',
+        description: 'Launch Windows Command Prompt',
+        params: {},
+        status: 'pending'
+      });
+    } else if (/\bwindows\s+terminal\b/.test(q) || /^(?:open|launch|start)\s+(?:the\s+)?terminal$/.test(q) || q === 'terminal') {
+      intent = 'win.terminal.launch';
+      steps.push({
+        id: 'step_1',
+        tool: 'win.terminal.launch',
+        description: 'Launch Windows Terminal',
+        params: {},
         status: 'pending'
       });
     } else if (q.includes('screenshot') || q.includes('screen shot') || /\b(?:capture|take|save)\s+(?:(?:a|the|my)\s+)?(?:screen|ss)\b/.test(q)) {
@@ -1300,8 +1385,9 @@ export class TaskPlanner {
       });
     }
 
+    let managedFallback: { attempted: boolean; error?: string } = { attempted: false };
     if (steps.length === 0) {
-      const naturalHit = interpretBuiltInNaturalCommand(query, recentMsgs);
+      const naturalHit = interpretBuiltInNaturalCommand(normalizedQuery, recentMsgs);
       if (naturalHit && naturalHit.steps.length > 0) {
         if (naturalHit.requiresConfirmation || naturalHit.steps.length > 1) {
           return this.buildApprovedActionPlan(
@@ -1324,8 +1410,9 @@ export class TaskPlanner {
           createdAt: Date.now()
         };
       }
-      const managedPlan = await this.planViaManagedAiIfReady(query, aiConfig, planId, recentMsgs);
-      if (managedPlan) return managedPlan;
+      const managedResult = await this.planViaManagedAiWithStatus(normalizedQuery, aiConfig, planId, recentMsgs, planOptions);
+      if (managedResult.plan) return { ...managedResult.plan, query };
+      managedFallback = { attempted: managedResult.attempted, error: managedResult.error };
     }
 
     if (aiConfig?.provider === 'local' && explicitAction && steps.length === 0) {
@@ -1335,15 +1422,33 @@ export class TaskPlanner {
       return this.planSafeCloudActions(query, aiConfig, planId);
     }
 
+    const builtInMeta = steps.length === 0
+      ? generateBuiltInCharacterReply(normalizedQuery, { characterId: aiConfig?.personality, variantSeed: recentMsgs.length })
+      : null;
+    if (steps.length === 0 && managedFallback.attempted) {
+      return {
+        id: planId,
+        query,
+        intent: builtInMeta?.requestType || intent,
+        steps: [],
+        currentStepIndex: 0,
+        status: 'completed',
+        reactionId: builtInMeta?.reactionId || 'happy',
+        source: 'builtin',
+        recoveryHint: managedFallback.error
+          ? `On-device AI unavailable (${managedFallback.error}). Replied using Basic mode.`
+          : 'On-device AI unavailable. Replied using Basic mode.',
+        createdAt: Date.now(),
+        finalMessage: builtInMeta?.reply
+      };
+    }
+
     const conversationalReply = steps.length === 0
-      ? await this.generateConversationalResponse(query, aiConfig, {
+      ? await this.generateConversationalResponse(normalizedQuery, aiConfig, {
           screenContext: screenCtx,
           allowCloudScreen: screenLookup.allowCloudScreen
         })
       : undefined;
-    const builtInMeta = steps.length === 0
-      ? generateBuiltInCharacterReply(query, { characterId: aiConfig?.personality })
-      : null;
 
     return {
       id: planId,
@@ -1353,7 +1458,10 @@ export class TaskPlanner {
       currentStepIndex: 0,
       status: steps.length > 0 ? 'planning' : 'completed',
       reactionId: builtInMeta?.reactionId || 'happy',
-      source: 'builtin',
+      source: steps.length > 0 ? 'builtin' : this.resolveResponseSource(aiConfig),
+      recoveryHint: steps.length === 0 && aiConfig?.provider === 'managed_local'
+        ? (managedFallback.error || 'On-device AI is not ready yet. Replied using Basic mode.')
+        : undefined,
       createdAt: Date.now(),
       finalMessage: conversationalReply
     };
@@ -1376,17 +1484,19 @@ export class TaskPlanner {
     planId: string,
     recentMsgs: any[],
     planOptions?: { requestId?: string; stream?: boolean; screenContext?: any }
-  ): Promise<{ plan: TaskPlan | null; attempted: boolean }> {
+  ): Promise<{ plan: TaskPlan | null; attempted: boolean; error?: string }> {
     const provider = aiConfig?.provider || 'auto';
     if (provider !== 'auto' && provider !== 'managed_local') {
       return { plan: null, attempted: false };
     }
     if (typeof desktopBridge.getManagedAiStatus !== 'function') {
-      return { plan: null, attempted: false };
+      return { plan: null, attempted: false, error: 'Managed AI bridge is unavailable.' };
     }
     try {
       const status = await desktopBridge.getManagedAiStatus();
-      if (!status?.ready) return { plan: null, attempted: false };
+      if (!status?.ready) {
+        return { plan: null, attempted: false, error: status?.error || 'On-device AI runtime or model is not ready yet.' };
+      }
 
       const cachedMemories = aiConfig?.useLongTermMemory === false || typeof dbService?.getCachedMemories !== 'function'
         ? []
@@ -1447,10 +1557,13 @@ export class TaskPlanner {
             }
           };
         }
-        const rawReply = chatRes?.success ? String(chatRes.reply || '') : '';
+        if (!chatRes?.success) {
+          return { plan: null, attempted: true, error: chatRes?.error || 'On-device AI did not respond.' };
+        }
+        const rawReply = String(chatRes.reply || '');
         const cleanedReply = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
         if (!cleanedReply) {
-          return { plan: null, attempted: true };
+          return { plan: null, attempted: true, error: 'On-device AI returned an empty response.' };
         }
         const builtInMeta = generateBuiltInCharacterReply(query, {
           characterId: aiConfig?.personality,
@@ -1474,7 +1587,7 @@ export class TaskPlanner {
       }
 
       if (typeof desktopBridge.planManagedAiStructured !== 'function') {
-        return { plan: null, attempted: false };
+        return { plan: null, attempted: false, error: 'Managed AI structured planner is unavailable.' };
       }
       const proposal = await desktopBridge.planManagedAiStructured({
         prompt: query,
@@ -1484,7 +1597,9 @@ export class TaskPlanner {
         characterPersonality: characterPersona,
         memoryBlock
       });
-      if (!proposal?.success) return { plan: null, attempted: true };
+      if (!proposal?.success) {
+        return { plan: null, attempted: true, error: proposal?.error || 'On-device AI could not plan this request.' };
+      }
 
       // Zero-hallucination guard: never allow pure emotional/conversational prompts
       // lacking an explicit desktop action cue to trigger desktop/browser automation.
@@ -1521,8 +1636,12 @@ export class TaskPlanner {
           finalMessage: proposal.clarification || proposal.conversationResponse || 'Got it!'
         }
       };
-    } catch {
-      return { plan: null, attempted: true };
+    } catch (err) {
+      return {
+        plan: null,
+        attempted: true,
+        error: err instanceof Error ? err.message : 'On-device AI connection failed.'
+      };
     }
   }
 
@@ -1574,7 +1693,7 @@ export class TaskPlanner {
     if (!proposal.success || !proposal.steps?.length || proposal.requiresConfirmation !== true) {
       throw new Error(proposal.error || 'No safe actions could be planned. Try a simpler request.');
     }
-    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps);
+    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps, 'happy', 'external_local');
   }
 
   private async planSafeCloudActions(query: string, aiConfig: AiConfig, planId: string): Promise<TaskPlan> {
@@ -1594,7 +1713,7 @@ export class TaskPlanner {
     if (!proposal.success || !proposal.steps?.length || proposal.requiresConfirmation !== true) {
       throw new Error(proposal.error || 'No safe actions could be planned with cloud AI. Try a simpler request.');
     }
-    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps);
+    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps, 'happy', 'cloud');
   }
 
 

@@ -42,12 +42,15 @@ const {
   RECOGNITION_LANGUAGE_OPTIONS
 } = loadTsModule('src/services/languageSupport.ts');
 
+const { normalizeCommandInput, canonicalizeSuggestionKey } = loadTsModule('src/services/commandNormalizer.ts');
 const {
   detectUserLanguage,
   buildMultilingualPromptHint,
   interpretBuiltInNaturalCommand,
   generateBuiltInCharacterReply
-} = loadTsModule('src/services/hybridRouter.ts');
+} = loadTsModule('src/services/hybridRouter.ts', {
+  require: (name) => (name === './commandNormalizer' ? { normalizeCommandInput, canonicalizeSuggestionKey } : (() => { throw new Error('Unexpected ' + name); })())
+});
 
 test('prepareTextForSpeech strips markdown formatting and URL clutter naturally', () => {
   const clean = prepareTextForSpeech('**Done!** Check `Settings` at https://example.com/docs/long-path\n- Ready now');

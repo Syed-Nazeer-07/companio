@@ -33,6 +33,13 @@ export const SpeechBubble: React.FC<Props> = ({
   const isHandoff = !!(isCompleted && activePlan?.steps.length && activePlan.steps.some(step => step.result?.handoffOnly === true));
   const isListening = state === 'listening';
   const isThinking = state === 'thinking';
+  const sourceLabel = activePlan?.source === 'managed_local' || activePlan?.source === 'external_local'
+    ? 'Local AI'
+    : activePlan?.source === 'cloud'
+      ? 'Cloud AI'
+      : activePlan?.source === 'builtin'
+        ? 'Basic'
+        : null;
 
   const cardClass = isDark
     ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] shadow-[0_8px_28px_rgba(0,0,0,0.48)] backdrop-blur-md'
@@ -70,6 +77,11 @@ export const SpeechBubble: React.FC<Props> = ({
             ) : <span className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>Companio</span>}
           </div>
           <div className="flex items-center gap-2">
+            {sourceLabel && !isListening && state !== 'sleeping' && (
+              <span className={`text-[10px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                {sourceLabel}
+              </span>
+            )}
             {(state === 'talking' || isListening) && <AudioVisualizer active={true} color={isDark ? 'bg-zinc-200' : 'bg-zinc-900'} />}
             {isExecuting && onCancel && (
               <button type="button" onClick={onCancel} title="Stop the current task"
@@ -99,11 +111,11 @@ export const SpeechBubble: React.FC<Props> = ({
           {bodyText}
           {isStreaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-zinc-500 animate-pulse" aria-hidden="true" />}
         </p>
-        {isFailed && activePlan?.recoveryHint && (
+        {activePlan?.recoveryHint && (
           <p className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
-            isDark
-              ? 'border-amber-800/80 bg-amber-950/50 text-amber-200'
-              : 'border-amber-200 bg-amber-50/70 text-amber-900'
+            isFailed
+              ? (isDark ? 'border-amber-800/80 bg-amber-950/50 text-amber-200' : 'border-amber-200 bg-amber-50/70 text-amber-900')
+              : (isDark ? 'border-zinc-800 bg-zinc-900/60 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-700')
           }`}>
             {activePlan.recoveryHint}
           </p>

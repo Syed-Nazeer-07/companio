@@ -6,13 +6,23 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-const original = fs.readFileSync(path.join(__dirname,'../src/services/intentSafety.ts'),'utf8');
-const output={};
-vm.runInNewContext(
-  ts.transpileModule(original,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,
-  {exports:output}
-);
-const {isCommandRequest} = output;
+function transpileFile(rel) {
+  return ts.transpileModule(fs.readFileSync(path.join(__dirname, '..', rel), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+}
+const normalizer = {};
+vm.runInNewContext(transpileFile('src/services/commandNormalizer.ts'), {
+  exports: normalizer,
+  RegExp, Set, Math, Number, String, Array, Object, Error
+});
+const output = {};
+vm.runInNewContext(transpileFile('src/services/intentSafety.ts'), {
+  exports: output,
+  require: (name) => (name === './commandNormalizer' ? normalizer : (() => { throw Error('Unexpected ' + name); })()),
+  RegExp, Set, Math, Number, String, Array, Object, Error
+});
+const { isCommandRequest } = output;
 
 test('natural requests trigger explicit actions',()=>{
   for (const query of [

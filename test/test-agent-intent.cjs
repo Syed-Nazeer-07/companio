@@ -12,8 +12,10 @@ function transpile(relative) {
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
   }).outputText;
 }
+const normalizer={};
+vm.runInNewContext(transpile('src/services/commandNormalizer.ts'),{exports:normalizer,RegExp,Set,Math,Number,String,Array,Object,Error});
 const safe={};
-vm.runInNewContext(transpile('src/services/intentSafety.ts'),{exports:safe});
+vm.runInNewContext(transpile('src/services/intentSafety.ts'),{exports:safe,require:(n)=>n==='./commandNormalizer'?normalizer:(()=>{throw Error(n);})(),RegExp,Set,Math,Number,String,Array,Object,Error});
 const webCommands={};
 vm.runInNewContext(transpile('src/services/webCommandParser.ts'),{exports:webCommands});
 const arithmetic={};
@@ -30,6 +32,7 @@ vm.runInNewContext(transpile('src/services/agentEngine.ts'),{
       vm.runInNewContext(compiled,{exports:moduleExports,require:load,Date,Math,Number,Array,Error,AbortController,Promise,RegExp,Map,Set,Object,JSON,setTimeout,clearTimeout,console});
       return moduleExports;
     }
+    if(name==='./commandNormalizer') return normalizer;
     if(name==='./intentSafety') return safe;
     if(name==='./webCommandParser') return webCommands;
     if(name==='./arithmetic') return arithmetic;
@@ -204,11 +207,12 @@ test('search terms about the Recycle Bin remain harmless search queries',async()
 });
 test('context contains complete chat pairs, not commands or tool outcomes',()=>{
  const exports={};
- vm.runInNewContext(transpile('src/services/conversationContext.ts'),{exports,require(name){
+ vm.runInNewContext(transpile('src/services/conversationContext.ts'),{exports,require:function inner(name){
+  if(name==='./commandNormalizer')return normalizer;
   if(name==='./intentSafety')return safe;
   if(name==='./arithmetic')return arithmetic;
   if(name==='./memoryRetrieval'){const m={};vm.runInNewContext(transpile('src/services/memoryRetrieval.ts'),{exports:m});return m;}
-  if(name==='./hybridRouter'){const h={};vm.runInNewContext(transpile('src/services/hybridRouter.ts'),{exports:h,RegExp,Map,Set,Array,Object,Date,Math,Number});return h;}
+  if(name==='./hybridRouter'){const h={};vm.runInNewContext(transpile('src/services/hybridRouter.ts'),{exports:h,require:inner,RegExp,Map,Set,Array,Object,Date,Math,Number});return h;}
   if(name==='./desktopBridge')return {desktopBridge:{}};
   if(name==='./dbService')return {dbService:{}};
   throw Error(name);
@@ -229,11 +233,12 @@ test('math calculations stay conversational rather than launching Calculator and
   const ctxExports = {};
   vm.runInNewContext(transpile('src/services/conversationContext.ts'), {
     exports: ctxExports,
-    require(name) {
+    require: function inner2(name) {
+      if (name === './commandNormalizer') return normalizer;
       if (name === './intentSafety') return safe;
       if (name === './arithmetic') return arithmetic;
       if (name === './memoryRetrieval') { const m = {}; vm.runInNewContext(transpile('src/services/memoryRetrieval.ts'), { exports: m }); return m; }
-      if (name === './hybridRouter') { const h = {}; vm.runInNewContext(transpile('src/services/hybridRouter.ts'), { exports: h, RegExp, Map, Set, Array, Object, Date, Math, Number }); return h; }
+      if (name === './hybridRouter') { const h = {}; vm.runInNewContext(transpile('src/services/hybridRouter.ts'), { exports: h, require: inner2, RegExp, Map, Set, Array, Object, Date, Math, Number }); return h; }
       if (name === './desktopBridge') return { desktopBridge: {} };
       if (name === './dbService') return { dbService: {} };
       throw Error(name);

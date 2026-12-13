@@ -17,8 +17,17 @@ function transpile(relative) {
 
 const mockMessages = [];
 function createPlanner(managedPlanFn = null, managedChatFn = null) {
+  const normalizer = {};
+  vm.runInNewContext(transpile('src/services/commandNormalizer.ts'), {
+    exports: normalizer,
+    RegExp, Set, Math, Number, String, Array, Object, Error
+  });
   const safe = {};
-  vm.runInNewContext(transpile('src/services/intentSafety.ts'), { exports: safe });
+  vm.runInNewContext(transpile('src/services/intentSafety.ts'), {
+    exports: safe,
+    require: (name) => (name === './commandNormalizer' ? normalizer : (() => { throw new Error('Unexpected import ' + name); })()),
+    RegExp, Set, Math, Number, String, Array, Object, Error
+  });
   const webCommands = {};
   vm.runInNewContext(transpile('src/services/webCommandParser.ts'), { exports: webCommands });
   const arithmetic = {};
@@ -34,6 +43,7 @@ function createPlanner(managedPlanFn = null, managedChatFn = null) {
         vm.runInNewContext(compiled, { exports: moduleExports, require: load, Date, Math, Number, Array, Error, AbortController, Promise, RegExp, Map, Set, Object, JSON, setTimeout, clearTimeout, console });
         return moduleExports;
       }
+      if (name === './commandNormalizer') return normalizer;
       if (name === './intentSafety') return safe;
       if (name === './webCommandParser') return webCommands;
       if (name === './arithmetic') return arithmetic;

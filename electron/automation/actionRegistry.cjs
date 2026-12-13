@@ -242,6 +242,8 @@ const ACTION_REGISTRY = Object.freeze({
   'win.steam.launch': { tool: 'win.steam.launch', category: 'apps', permission: 'safe_action', description: 'Launch Steam', validateParams: emptyParamsValidator },
   'win.spotify.launch': { tool: 'win.spotify.launch', category: 'apps', permission: 'safe_action', description: 'Launch Spotify', validateParams: emptyParamsValidator },
   'win.camera.launch': { tool: 'win.camera.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Camera', validateParams: emptyParamsValidator },
+  'win.cmd.launch': { tool: 'win.cmd.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Command Prompt', validateParams: emptyParamsValidator },
+  'win.terminal.launch': { tool: 'win.terminal.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Terminal', validateParams: emptyParamsValidator },
   'win.vscode.launch': {
     tool: 'win.vscode.launch',
     category: 'apps',

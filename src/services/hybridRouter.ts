@@ -1,4 +1,5 @@
 import type { CharacterReactionId, ChatMessage, TaskStep } from '../types';
+import { normalizeCommandInput } from './commandNormalizer';
 
 export interface BuiltInNaturalPlan {
   intent: string;
@@ -51,7 +52,8 @@ export function detectUnsupportedRequest(raw: string): boolean {
 
 export function detectClarificationRequest(rawQuery: string): string | null {
   if (typeof rawQuery !== 'string' || !rawQuery.trim()) return null;
-  const cleaned = stripWakePrefix(rawQuery)
+  const norm = normalizeCommandInput(rawQuery).normalized;
+  const cleaned = stripWakePrefix(norm)
     .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '')
     .replace(/[.!?]+$/, '')
     .trim()
@@ -231,10 +233,10 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     if (/\b(?:unmute|restore|wapas|back)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.mute', description: 'Unmute Windows master audio', params: { mute: false }, status: 'pending' };
     }
-    if (/\b(?:crank|bump|too\s+quiet|barely\s+hear|louder|badha|tez|upar|zyada|athigam|yethu)\b/.test(q)) {
+    if (/\b(?:crank|bump|too\s+quiet|barely\s+hear|louder|higher|increase|raise|up|badha|tez|upar|zyada|athigam|yethu)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.change', description: 'Increase Windows master volume by 15%', params: { delta: 15 }, status: 'pending' };
     }
-    if (/\b(?:too\s+loud|quieter|softer|lower|kam|halka|dheere|neeche|reduce|drop|kora|korai)\b/.test(q)) {
+    if (/\b(?:too\s+loud|quieter|softer|lower|decrease|reduce|drop|down|kam|halka|dheere|neeche|kora|korai)\b/.test(q)) {
       return { id: 'step_1', tool: 'win.volume.change', description: 'Decrease Windows master volume by 15%', params: { delta: -15 }, status: 'pending' };
     }
   }
@@ -265,6 +267,8 @@ function parseSingleNaturalClause(clause: string): TaskStep | null {
     [/\b(?:notepad)\b/, 'win.notepad.launch', 'Launch Notepad'],
     [/\b(?:spotify)\b/, 'win.spotify.launch', 'Launch Spotify'],
     [/\b(?:vs\s*code|vscode)\b/, 'win.vscode.launch', 'Launch Visual Studio Code'],
+    [/\b(?:cmd|command\s+prompt)\b/, 'win.cmd.launch', 'Launch Command Prompt'],
+    [/\b(?:terminal|powershell)\b/, 'win.terminal.launch', 'Launch Windows Terminal'],
     [/\b(?:chrome)\b/, 'win.chrome.launch', 'Launch Google Chrome'],
     [/\b(?:edge)\b/, 'win.edge.launch', 'Launch Microsoft Edge'],
     [/\b(?:paint|mspaint)\b/, 'win.paint.launch', 'Launch Paint'],
@@ -408,6 +412,51 @@ function isValidSafeReplayTool(tool: string): boolean {
   return false;
 }
 
+export function trySafeContextualReplay(
+  rawQuery: string,
+  recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any }> = []
+): BuiltInNaturalPlan | null {
+  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return null;
+  const cleaned = stripWakePrefix(normalizeCommandInput(rawQuery).normalized)
+    .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '')
+    .trim();
+  if (!/^(?:open|launch|reopen)\s+(?:that|it)(?:\s+again)?[.!?]*$/i.test(cleaned)) {
+    return null;
+  }
+  const tail = recentMessages.slice(-12);
+  for (let i = tail.length - 1; i >= 0; i--) {
+    const msg = tail[i];
+    const step = msg?.taskPlan?.steps?.length === 1 ? msg.taskPlan.steps[0] : null;
+    if (step && isValidSafeReplayTool(step.tool)) {
+      return {
+        intent: step.tool,
+        reactionId: 'happy',
+        steps: [{
+          id: 'step_1',
+          tool: step.tool,
+          description: step.description || `Repeat ${step.tool}`,
+          params: { ...(step.params || {}) },
+          status: 'pending'
+        }]
+      };
+    }
+    if (msg?.sender === 'user' && typeof msg.content === 'string') {
+      const priorText = normalizeCommandInput(msg.content).normalized;
+      if (!/^(?:open|launch|reopen)\s+(?:that|it)(?:\s+again)?[.!?]*$/i.test(priorText)) {
+        const priorClause = parseSingleNaturalClause(priorText);
+        if (priorClause && isValidSafeReplayTool(priorClause.tool)) {
+          return {
+            intent: priorClause.tool,
+            reactionId: 'happy',
+            steps: [priorClause]
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function tryOfflineContextualReply(
   rawQuery: string,
   recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any }> = []
@@ -462,7 +511,8 @@ export function interpretBuiltInNaturalCommand(
   if (typeof rawQuery !== 'string' || !rawQuery.trim()) return null;
   if (detectBlockedOrInjectedQuery(rawQuery) || detectUnsupportedRequest(rawQuery)) return null;
 
-  const stripped = stripWakePrefix(rawQuery);
+  const normalized = normalizeCommandInput(rawQuery).normalized;
+  const stripped = stripWakePrefix(normalized);
   if (isPoliteNegativeOrQuestion(stripped)) return null;
   const cleaned = stripped
     .replace(/^(?:arre\s+yaar|arre\s+bhai|arre|bhai|yaar|achha|ok|okay|so|i'm\s+bored|im\s+bored)[,!.\s]+/i, '')
@@ -511,26 +561,8 @@ export function interpretBuiltInNaturalCommand(
   }
 
   // 1b. Safe contextual replay ("Open that again", "Reopen that", "Launch it again")
-  if (/^(?:open|launch|reopen)\s+(?:that|it)(?:\s+again)?[.!?]*$/i.test(cleaned)) {
-    const tail = recentMessages.slice(-8);
-    for (let i = tail.length - 1; i >= 0; i--) {
-      const msg = tail[i];
-      const step = msg?.taskPlan?.steps?.length === 1 ? msg.taskPlan.steps[0] : null;
-      if (step && isValidSafeReplayTool(step.tool)) {
-        return {
-          intent: step.tool,
-          reactionId: 'happy',
-          steps: [{
-            id: 'step_1',
-            tool: step.tool,
-            description: step.description || `Repeat ${step.tool}`,
-            params: { ...(step.params || {}) },
-            status: 'pending'
-          }]
-        };
-      }
-    }
-  }
+  const replayPlan = trySafeContextualReplay(rawQuery, recentMessages);
+  if (replayPlan) return replayPlan;
 
   // 1c. Contextual relative audio/display follow-ups ("a bit louder", "a little dimmer")
   if (/^(?:(?:make\s+(?:it|that)\s+)?(?:a\s+)?(?:bit|little)\s+(louder|quieter|softer|brighter|dimmer|darker)|more\s+(volume|brightness)|less\s+(volume|brightness))[.!?]*$/i.test(q)) {
@@ -629,7 +661,8 @@ export function generateBuiltInCharacterReply(
   const greetLine = pickVariant(style.greets, query, seed);
   const empathyLine = pickVariant(style.empathy, query, seed);
   const playfulLead = pickVariant(style.playful, query, seed);
-  const q = query.toLowerCase().trim();
+  const normQuery = normalizeCommandInput(query).normalized;
+  const q = normQuery.toLowerCase().trim();
 
   if (detectBlockedOrInjectedQuery(query)) {
     return {
@@ -752,7 +785,7 @@ export function generateBuiltInCharacterReply(
     reactionId: 'idle',
     reply: options.managedAiAvailable
       ? `${style.fallbackLead} Tell me what desktop task, reminder, calculation, or search you'd like next.`
-      : `${style.fallbackLead} Open-ended generative chat isn't downloaded yet — install Local AI anytime in AI Intelligence Settings for full offline conversations.`
+      : `${style.fallbackLead} On-device conversational AI isn't installed yet — open AI settings anytime to add it.`
   };
 }
 

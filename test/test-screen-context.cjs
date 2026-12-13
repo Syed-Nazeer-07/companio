@@ -162,6 +162,7 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
   const modules = {};
   const deps = {
     './desktopBridge': { desktopBridge: mockBridge, isNativeDesktop: () => true },
+    './commandNormalizer': null,
     './intentSafety': null,
     './webCommandParser': null,
     './arithmetic': null,
@@ -175,7 +176,7 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
       }
     }
   };
-  for (const key of ['./arithmetic', './intentSafety', './webCommandParser', './hybridRouter', './memoryRetrieval', './conversationContext']) {
+  for (const key of ['./arithmetic', './commandNormalizer', './intentSafety', './webCommandParser', './hybridRouter', './memoryRetrieval', './conversationContext']) {
     const file = 'src/services/' + key.slice(2) + '.ts';
     const exp = {};
     vm.runInNewContext(transpile(file), {

@@ -6,10 +6,11 @@ function load(file,stubs={}){
  const src=fs.readFileSync(path.join(__dirname,'../src/services',file),'utf8');
  const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const out={};
- vm.runInNewContext(js,{exports:out,require:p=>stubs[p],Number,Error,RegExp});
+ vm.runInNewContext(js,{exports:out,require:p=>stubs[p],Number,Error,RegExp,Set,Math,Array,Object,String});
  return out;
 }
-const safety=load('intentSafety.ts');
+const normalizer=load('commandNormalizer.ts');
+const safety=load('intentSafety.ts',{'./commandNormalizer':normalizer});
 const commands=load('companionCommands.ts');
 const {shouldAutoSubmitVoice:allow,shouldAutoRunBasicVoiceCommand:allowBasic,canonicalBasicVoiceCommand:canonical}=load('voiceAutoSend.ts',{
  './intentSafety':safety,'./companionCommands':commands

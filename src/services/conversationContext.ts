@@ -3,6 +3,7 @@ import { desktopBridge } from './desktopBridge';
 import { dbService } from './dbService';
 import { evaluateArithmetic } from './arithmetic';
 import { isCommandRequest } from './intentSafety';
+import { normalizeCommandInput } from './commandNormalizer';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
   getCharacterSystemPersona,
@@ -141,7 +142,8 @@ export async function generateConversationalResponse(
       .filter(Boolean)
       .join('\n\n')
       .slice(0, 2600);
-    const promptWithScreen = screenBlock ? `${query}\n\n${screenBlock}` : query;
+    const normalizedQuery = normalizeCommandInput(query).normalized;
+    const promptWithScreen = screenBlock ? `${normalizedQuery}\n\n${screenBlock}` : normalizedQuery;
     const convHistory = aiConfig?.useConversationContext === false
       ? undefined
       : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);
@@ -236,7 +238,7 @@ export async function generateConversationalResponse(
     }
 
     // Built-in Level 1 character conversation & truthful fallback (zero Ollama/LM Studio errors).
-    const builtIn = generateBuiltInCharacterReply(query, {
+    const builtIn = generateBuiltInCharacterReply(normalizedQuery, {
       characterId: aiConfig?.personality,
       managedAiAvailable: false,
       variantSeed: typeof dbService?.getMessages === 'function' ? dbService.getMessages().length : 0
