@@ -486,7 +486,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                         disabled={choosingWhisper || downloadingWhisper || !isNativeDesktop()}
                         onClick={() => void installOfflineWhisper(true)}
                       >
-                        {whisperCorrupted ? 'Repair' : 'Reinstall'}
+                        {whisperCorrupted ? 'Repair offline Whisper' : 'Reinstall'}
                       </ActionButton>
                     )}
                     {installingOfflineWhisper && (
