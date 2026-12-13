@@ -1057,8 +1057,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
               : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto cursor-grab'
           } ${
             isDark
-              ? 'border-slate-700 bg-slate-900/95 text-slate-300'
-              : 'border-slate-200 bg-white/95 text-slate-500 shadow-sm'
+              ? 'border-[#272b34] bg-[#17191e]/95 text-[#d3d8e2]'
+              : 'border-black/10 bg-white/95 text-[#454c59] shadow-sm'
           }`}
           data-companio-interactive={isCharHovered || isDragging ? 'true' : undefined}
         >

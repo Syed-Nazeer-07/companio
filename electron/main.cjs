@@ -1167,8 +1167,8 @@ secureHandle('overlay-drag-move', (event) => {
   const dy = cursor.y - overlayDragOrigin.cursorY;
   const area = screen.getDisplayNearestPoint(cursor).workArea;
   const { width, height, x: startX, y: startY } = overlayDragOrigin.bounds;
-  const nextX = Math.round(Math.min(Math.max(area.x - Math.floor(width * 0.25), startX + dx), area.x + area.width - Math.floor(width * 0.75)));
-  const nextY = Math.round(Math.min(Math.max(area.y, startY + dy), area.y + area.height - Math.floor(height * 0.5)));
+  const nextX = Math.round(Math.min(Math.max(area.x, startX + dx), area.x + Math.max(0, area.width - width)));
+  const nextY = Math.round(Math.min(Math.max(area.y, startY + dy), area.y + Math.max(0, area.height - height)));
   overlayWindow.setBounds({ x: nextX, y: nextY, width, height });
   return { success: true, bounds: overlayWindow.getBounds() };
 });
@@ -1182,15 +1182,17 @@ secureHandle('overlay-drag-end', (event) => {
   overlayDragging = false;
   overlayDragOrigin = null;
   const bounds = overlayWindow.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  let clampedX = Math.min(Math.max(bounds.x, area.x), area.x + Math.max(0, area.width - bounds.width));
+  let clampedY = Math.min(Math.max(bounds.y, area.y), area.y + Math.max(0, area.height - bounds.height));
   if (overlayPreferences.snapToEdge) {
-    const area = screen.getDisplayMatching(bounds).workArea;
     const snap = (value, low, high) =>
       Math.abs(value - low) <= 24 ? low : Math.abs(value - high) <= 24 ? high : value;
-    const snappedX = snap(bounds.x, area.x, area.x + area.width - bounds.width);
-    const snappedY = snap(bounds.y, area.y, area.y + area.height - bounds.height);
-    if (snappedX !== bounds.x || snappedY !== bounds.y) {
-      overlayWindow.setBounds({ x: snappedX, y: snappedY, width: bounds.width, height: bounds.height });
-    }
+    clampedX = snap(clampedX, area.x, area.x + Math.max(0, area.width - bounds.width));
+    clampedY = snap(clampedY, area.y, area.y + Math.max(0, area.height - bounds.height));
+  }
+  if (clampedX !== bounds.x || clampedY !== bounds.y) {
+    overlayWindow.setBounds({ x: Math.round(clampedX), y: Math.round(clampedY), width: bounds.width, height: bounds.height });
   }
   const finalBounds = overlayWindow.getBounds();
   savePosition(finalBounds.x, finalBounds.y);

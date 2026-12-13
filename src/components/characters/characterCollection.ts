@@ -6,7 +6,7 @@ export type OpticsStyle =
   | 'mint-sprite'
   | 'rose-bunny'
   | 'cobalt-owl'
-  | 'violet-cat';
+  | 'ginger-cat';
 
 export interface CompanionProfile {
   id: CharacterId;
@@ -181,29 +181,29 @@ export const characterCollection: CompanionProfile[] = [
   {
     id: 'kiko',
     name: 'Kiko',
-    species: 'Midnight Cat',
-    role: 'Minimal & Tactile',
-    tagline: 'Quiet, sharp, effortless focus',
-    description: 'Sleek charcoal night cat made for late-evening workflows and distraction-free execution.',
-    silhouetteLabel: 'Midnight Cat',
-    opticsStyle: 'violet-cat',
+    species: 'Cream Ginger Cat',
+    role: 'Warm & Attentive',
+    tagline: 'Calm, friendly, focused company',
+    description: 'Warm cream-and-ginger tabby companion crafted for calm focus and steady everyday workflows.',
+    silhouetteLabel: 'Cream Cat',
+    opticsStyle: 'ginger-cat',
     palette: {
-      primary: '#7c3aed',
-      secondary: '#e2e8f0',
-      accent: '#a78bfa',
-      surface: '#f5f3ff'
+      primary: '#d97736',
+      secondary: '#fff9f0',
+      accent: '#f6c8a8',
+      surface: '#fff7ed'
     },
     personality: {
-      tone: 'Composed, tactile, subtly dry humor',
+      tone: 'Warm, composed, quietly perceptive',
       energy: 'balanced',
-      systemPromptHint: 'Be Kiko (Midnight Cat): composed, observant, economical phrasing.',
-      greetingStyle: 'Brief nod',
+      systemPromptHint: 'Be Kiko (Cream Ginger Cat): calm, observant, friendly phrasing.',
+      greetingStyle: 'Gentle purr',
       speechRate: 0.99,
       speechPitch: 0.98,
       voiceRoleHint: 'female',
       preferredVoiceNames: ['Michelle', 'Jenny', 'Ravi', 'Aria', 'Zira'],
       reactionIntensity: 'measured',
-      idleAffirmation: 'Quietly standing by.'
+      idleAffirmation: 'Right beside you when you need me.'
     }
   }
 ];

@@ -13,8 +13,12 @@ function loadTs(relPath) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText;
   const mod = { exports: {} };
+  const customRequire = (id) => {
+    if (id === './commandNormalizer') return loadTs('src/services/commandNormalizer.ts');
+    return require(id);
+  };
   const fn = new Function('exports', 'require', 'module', compiled);
-  fn(mod.exports, require, mod);
+  fn(mod.exports, customRequire, mod);
   return mod.exports;
 }
 
@@ -51,4 +55,15 @@ test('derives deduplicated recency-ordered suggestions and filters sensitive/fai
     'Check battery status',
     'open notepad'
   ]);
+});
+
+test('deduplicates equivalent command aliases and typos such as open yt and open youtube', () => {
+  const now = 1_700_000_000_000;
+  const result = deriveHistorySuggestions([
+    { id: '1', sender: 'user', content: 'open yt', timestamp: now + 100 },
+    { id: '2', sender: 'user', content: 'opn youtub', timestamp: now + 200 },
+    { id: '3', sender: 'user', content: 'can u open youtube', timestamp: now + 300 },
+    { id: '4', sender: 'user', content: 'open cmd', timestamp: now + 400 }
+  ], 5);
+  assert.deepEqual(result, ['open cmd', 'open youtube']);
 });

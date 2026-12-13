@@ -137,7 +137,7 @@ export const CompactInput: React.FC<Props> = ({
           autoComplete="off"
           placeholder={isListening ? 'Listening...' : 'Ask Companio...'}
           className={`min-w-0 flex-1 bg-transparent border-0 text-[13px] focus:outline-none px-1.5 font-normal ${
-            isDark ? 'placeholder-slate-400 text-slate-100' : 'placeholder-slate-400 text-slate-800'
+            isDark ? 'placeholder-[#8c94a3] text-[#f1f3f7]' : 'placeholder-[#6f7785] text-[#111318]'
           }`}
         />
 
@@ -200,8 +200,8 @@ export const CompactInput: React.FC<Props> = ({
           aria-label="Hide Companio"
           className={`shrink-0 p-2 rounded-lg transition-colors ${
             isDark
-              ? 'bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300'
-              : 'bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600'
+              ? 'bg-[#21252e] hover:bg-rose-950/60 text-[#d3d8e2] hover:text-rose-300'
+              : 'bg-[#f0f2f5] hover:bg-rose-50 text-[#454c59] hover:text-rose-600'
           }`}
         >
           <X className="w-3.5 h-3.5 stroke-[2.25]" />
@@ -286,7 +286,7 @@ export const CompactInput: React.FC<Props> = ({
       {suggestions.length > 0 && !text.trim() && !isListening && (
         <div
           aria-label="Recent command suggestions"
-          className={`flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'}`}
+          className={`flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t ${isDark ? 'border-[#272b34]' : 'border-black/10'}`}
         >
           {suggestions.slice(0, 3).map((s, idx) => (
             <button
@@ -296,8 +296,8 @@ export const CompactInput: React.FC<Props> = ({
               title={s}
               className={`max-w-[290px] truncate text-[11px] px-2.5 py-1 rounded-lg border transition-colors font-medium ${
                 isDark
-                  ? 'bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 hover:text-white border-zinc-700'
-                  : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-600 hover:text-zinc-900 border-zinc-200/90'
+                  ? 'bg-[#21252e] hover:bg-[#2a2f3a] text-[#d3d8e2] hover:text-white border-[#2e3440]'
+                  : 'bg-[#f6f7f9] hover:bg-[#edf0f5] text-[#454c59] hover:text-[#111318] border-black/10'
               }`}
             >
               {s}

@@ -27,7 +27,7 @@ const getFaceGeometry = (id: CharacterId) => {
       return { lx: 62, rx: 98, eyeY: 75, mouthY: 96, iris: '#1e293b', blush: '#93c5fd', isCatMouth: false };
     case 'kiko':
     default:
-      return { lx: 64, rx: 96, eyeY: 77, mouthY: 102, iris: '#c4b5fd', blush: '#a78bfa', isCatMouth: true };
+      return { lx: 64, rx: 96, eyeY: 79, mouthY: 102, iris: '#4a3222', blush: '#f5a98b', isCatMouth: true };
   }
 };
 

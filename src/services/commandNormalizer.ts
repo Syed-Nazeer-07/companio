@@ -116,6 +116,7 @@ function normalizeToken(tok: string, isCommandLeadVerb: boolean): string {
   if (DESTRUCTIVE_WORDS.has(lower)) return tok;
 
   if (SAFE_VERB_TYPOS[lower]) {
+    if (lower === SAFE_VERB_TYPOS[lower]) return tok;
     return SAFE_VERB_TYPOS[lower];
   }
   if (isCommandLeadVerb && lower.length >= 3) {

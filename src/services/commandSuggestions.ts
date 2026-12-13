@@ -1,10 +1,12 @@
 import { ChatMessage } from '../types';
+import { canonicalizeSuggestionKey, normalizeCommandInput } from './commandNormalizer';
 
 const SENSITIVE_OR_NOISY_RE = /\b(?:recycle\s+bin|trash|empty|clear\s+(?:notes|memor|history|clipboard)|forget|delete|remove|lock\s+(?:pc|computer|workstation)|shutdown|restart|api\s*key|password|secret|token)\b/i;
 
 /**
  * Derives quick-command suggestions strictly from actual past user commands.
- * Never returns fabricated defaults or sensitive operations.
+ * Collapses equivalent variants (e.g., "open yt", "opn youtub", "open youtube")
+ * via canonical normalization and never returns fabricated defaults.
  */
 export function deriveHistorySuggestions(
   messages: ChatMessage[],
@@ -28,26 +30,30 @@ export function deriveHistorySuggestions(
     if (clean.length < 3 || clean.length > 48) continue;
     if (SENSITIVE_OR_NOISY_RE.test(clean)) continue;
 
+    const normalizedLabel = normalizeCommandInput(clean).normalized || clean;
+    if (SENSITIVE_OR_NOISY_RE.test(normalizedLabel)) continue;
+
     // Prefer genuine action/command entries or recorded task receipts
     const hadTaskExecution =
       next && next.sender !== 'user' && Boolean(next.taskReceipt || next.taskPlan);
     const looksLikeCommand =
-      /^(?:open|launch|start|set|change|increase|decrease|mute|unmute|play|pause|resume|skip|search|find|check|show|take|minimize|remind|timer)\b/i.test(
-        clean
+      /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|set|change|make|increase|decrease|mute|unmute|play|pause|resume|skip|search|find|check|show|take|minimize|remind|timer)\b/i.test(
+        normalizedLabel
       );
     if (!hadTaskExecution && !looksLikeCommand) continue;
 
-    const key = clean.toLowerCase();
+    const key = canonicalizeSuggestionKey(normalizedLabel) || normalizedLabel.toLowerCase();
+    const label = normalizedLabel.replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim() || normalizedLabel;
     const ts = Number.isFinite(msg.timestamp) ? msg.timestamp : i;
     const prev = byKey.get(key);
     if (prev) {
       prev.count += 1;
       if (ts >= prev.lastSeen) {
         prev.lastSeen = ts;
-        prev.label = clean;
+        prev.label = label;
       }
     } else {
-      byKey.set(key, { label: clean, count: 1, lastSeen: ts });
+      byKey.set(key, { label, count: 1, lastSeen: ts });
     }
   }
 
