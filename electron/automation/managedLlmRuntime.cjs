@@ -424,7 +424,10 @@ class ManagedLlmRuntime {
 
   async chat(options = {}, onToken = null) {
     const attemptChat = async () => {
-      if (!this.child || this.child.exitCode !== null || !this.port || !this.token) {
+      // Always reconcile an explicitly requested model, even when another worker is running.
+      if (options.runtimeConfig) {
+        await this.ensureStarted(options.runtimeConfig);
+      } else if (!this.child || this.child.exitCode !== null || !this.port || !this.token) {
         const startConfig = options.runtimeConfig || (!this.disposed ? this.recoverableConfig : null);
         if (startConfig) {
           await this.ensureStarted(startConfig);

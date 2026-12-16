@@ -19,16 +19,17 @@ export function recentConversation(messages: ChatMessage[], currentQuery: string
   // Keep only complete recent conversational pairs. A command, failed reply,
   // cancelled action or unrelated system entry must never become model context.
   const turns = messages.slice(-24);
-  if (turns.at(-1)?.sender === 'user' && turns.at(-1)?.content === currentQuery) turns.pop();
+  if (turns.at(-1)?.sender === 'user' && normalizeCommandInput(turns.at(-1)!.content).normalized === normalizeCommandInput(currentQuery).normalized) turns.pop();
   const history: { role: 'user' | 'assistant'; content: string }[] = [];
-  let budget = 1800;
-  for (let index = turns.length - 1; index >= 1 && history.length < 8; index--) {
+  let budget = 1200;
+  for (let index = turns.length - 1; index >= 1 && history.length < 4; index--) {
     const answer = turns[index];
     const question = turns[index - 1];
     if (!['companio', 'aura'].includes(answer.sender) || question.sender !== 'user'
       || answer.taskPlan || question.taskPlan || answer.taskReceipt || question.taskReceipt || answer.status !== 'info'
       || isCommandRequest(question.content)) continue;
     const userText = question.content.trim().slice(0, 600);
+    if (/^(?:hi+|hello+|hey+|yo+)[.!\s]*$/i.test(userText) && !/^(?:hi+|hello+|hey+|yo+)[.!\s]*$/i.test(currentQuery.trim())) continue;
     const assistantText = answer.content.trim().slice(0, 600);
     if (!userText || !assistantText || userText.length + assistantText.length > budget) continue;
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(userText + assistantText)) continue;
@@ -207,7 +208,7 @@ export async function generateConversationalResponse(
           history: convHistory,
           systemPrompt: systemWithMemory,
           temperature: aiConfig.temperature,
-          imageDataUrl: (managedStatus?.multimodal && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
+          imageDataUrl: ((managedStatus?.visionAvailable || managedStatus?.multimodal) && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
         }).catch(() => null);
         if (res?.success && res.reply) {
           return res.reply;

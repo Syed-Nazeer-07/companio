@@ -589,7 +589,7 @@ class ManagedModelManager {
     const runtimeExecutable = this.getRuntimeExecutablePath(defaultVariant.id);
     const models = this.listModels();
     const activeModel =
-      models.find((m) => m.id === cfg.activeModelId && m.installed) ||
+      models.find((m) => m.id === cfg.activeModelId && m.installed && !m.multimodal) ||
       models.find((m) => m.installed && !m.multimodal) ||
       null;
     const anyModelInstalled = models.some((m) => m.installed);
@@ -604,6 +604,7 @@ class ManagedModelManager {
       activeModelId: activeModel ? activeModel.id : null,
       activeModel,
       multimodal: Boolean(activeModel?.multimodal),
+      visionAvailable: models.some((m) => m.installed && m.multimodal),
       anyModelInstalled,
       models,
       hardware,
@@ -623,7 +624,7 @@ class ManagedModelManager {
     };
   }
 
-  getActiveRuntimeConfig() {
+  getActiveRuntimeConfig({ vision = false } = {}) {
     const cfg = this.readConfig();
     const hardware = this.detectHardware();
     const variantId =
@@ -632,7 +633,9 @@ class ManagedModelManager {
         : hardware.defaultRuntimeVariantId;
     const executablePath = this.getRuntimeExecutablePath(variantId);
     const models = this.listModels();
-    const active = models.find((m) => m.id === cfg.activeModelId && m.installed) || models.find((m) => m.installed);
+    const active = vision
+      ? models.find((m) => m.installed && m.multimodal)
+      : models.find((m) => m.id === cfg.activeModelId && m.installed && !m.multimodal) || models.find((m) => m.installed && !m.multimodal);
     if (!executablePath || !active) return null;
     const variant = this.runtimeVariantFor(variantId);
     return {
@@ -652,6 +655,9 @@ class ManagedModelManager {
     }
     if (!this.isModelInstalled(modelId)) {
       return { success: false, error: `Model "${modelId}" is not installed or failed integrity check.` };
+    }
+    if (this.catalog[modelId]?.multimodal) {
+      return { success: false, error: 'Vision is optional and cannot replace the conversational model.' };
     }
     this.writeConfig({ activeModelId: modelId });
     this.appendLog(`Activated local model: ${modelId}`);
@@ -1119,7 +1125,7 @@ class ManagedModelManager {
 
     const targetPath = path.join(this.modelsDir, meta.filename);
     if (!forceReinstall && this.isModelInstalled(modelId)) {
-      this.setActiveModel(modelId, { allowDuringOperation: true });
+      if (!meta.multimodal) this.setActiveModel(modelId, { allowDuringOperation: true });
       return { success: true, reused: true, model: meta, filePath: targetPath };
     }
 
@@ -1185,7 +1191,7 @@ class ManagedModelManager {
         mmprojSize = mmDl.fileSize || 0;
       }
 
-      this.setActiveModel(meta.id, { allowDuringOperation: true });
+      if (!meta.multimodal) this.setActiveModel(meta.id, { allowDuringOperation: true });
       return { success: true, reused: false, model: meta, filePath: targetPath, fileSize: dl.fileSize + mmprojSize };
     } catch (err) {
       return {
@@ -1283,7 +1289,7 @@ class ManagedModelManager {
         message: 'Testing local AI response…'
       }, this.lastBundleRequest.onProgress);
 
-      const runtimeCfg = this.getActiveRuntimeConfig();
+      const runtimeCfg = this.getActiveRuntimeConfig({ vision: Boolean(this.catalog[modelId]?.multimodal) });
       health = await this.runtime.verifyHealth(runtimeCfg);
       this.writeConfig({
         verifiedRuntimeVariant: runtimeResult.variant.id,
@@ -1362,7 +1368,7 @@ class ManagedModelManager {
       }
       const patch = {};
       if (cfg.activeModelId === modelId) {
-        const remaining = this.listModels().find((m) => m.id !== modelId && m.installed);
+        const remaining = this.listModels().find((m) => m.id !== modelId && m.installed && !m.multimodal);
         patch.activeModelId = remaining ? remaining.id : null;
       }
       this.writeConfig(patch);
@@ -1375,7 +1381,7 @@ class ManagedModelManager {
       delete nextCustom[modelId];
       const patch = { customModels: nextCustom };
       if (cfg.activeModelId === modelId) {
-        const remaining = this.listModels().find((m) => m.id !== modelId && m.installed);
+        const remaining = this.listModels().find((m) => m.id !== modelId && m.installed && !m.multimodal);
         patch.activeModelId = remaining ? remaining.id : null;
       }
       this.writeConfig(patch);

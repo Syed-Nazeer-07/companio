@@ -1494,7 +1494,7 @@ export class TaskPlanner {
     }
     try {
       const status = await desktopBridge.getManagedAiStatus();
-      if (!status?.ready) {
+      if (!status?.ready && !(planOptions?.screenContext?.imageDataUrl && status?.visionAvailable)) {
         return { plan: null, attempted: false, error: status?.error || 'On-device AI runtime or model is not ready yet.' };
       }
 
@@ -1525,7 +1525,8 @@ export class TaskPlanner {
       if (!allowActions && typeof desktopBridge.chatManagedAi === 'function') {
         const customPrompt = aiConfig?.systemPrompt?.trim();
         const systemPrompt = [
-          customPrompt || `You are ${characterPersona} Reply naturally in 1-2 short sentences without markdown clutter or tool calls.`,
+          customPrompt || `You are ${characterPersona}.`,
+          'Answer the latest user request directly. Use earlier turns only when relevant. Do not repeat greetings or add decorative emoji. Do not claim you executed tools.',
           langHint,
           memoryBlock ? `Relevant user context:\n${memoryBlock}` : ''
         ].filter(Boolean).join('\n\n');
@@ -1538,7 +1539,7 @@ export class TaskPlanner {
           maxTokens: screenBlock ? 220 : 140,
           stream: Boolean(planOptions?.stream),
           requestId: planOptions?.requestId,
-          imageDataUrl: (status?.multimodal && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
+          imageDataUrl: ((status?.visionAvailable || status?.multimodal) && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
         });
         if (chatRes?.cancelled) {
           return {

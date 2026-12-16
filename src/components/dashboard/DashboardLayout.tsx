@@ -7,7 +7,7 @@ import {
   History,
   Terminal,
   HelpCircle,
-  Sparkles,
+  UserRound,
   Sun,
   Moon,
   ExternalLink
@@ -25,7 +25,7 @@ export const DASHBOARD_NAV_ITEMS: Array<{
 }> = [
   { id: 'home', label: 'Home', section: 'Workspace', icon: Home },
   { id: 'automation', label: 'Automation & Tools', section: 'Workspace', icon: Terminal },
-  { id: 'characters', label: 'Character Studio', section: 'Personalize', icon: Sparkles },
+  { id: 'characters', label: 'Character Studio', section: 'Personalize', icon: UserRound },
   { id: 'ai', label: 'AI', section: 'Personalize', icon: Bot },
   { id: 'voice', label: 'Voice Settings', section: 'Personalize', icon: Mic },
   { id: 'history', label: 'History & Logs', section: 'System', icon: History },
@@ -78,13 +78,7 @@ export const DashboardLayout: React.FC<Props> = ({
       <aside className="control-sidebar w-56 shrink-0 flex flex-col">
         <div className="px-4 py-4 border-b border-[var(--studio-border)]">
           <div className="flex items-center gap-2.5">
-            <div
-              className="h-7 w-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 text-white"
-              style={{ background: activeProfile.palette.primary }}
-              aria-hidden="true"
-            >
-              C
-            </div>
+            <img src={`${import.meta.env.BASE_URL}companio-icon.svg`} alt="" className="h-7 w-7 shrink-0" />
             <div className="min-w-0">
               <div className="font-display text-sm font-semibold tracking-tight text-[var(--studio-ink)] leading-none">
                 Companio
@@ -92,7 +86,7 @@ export const DashboardLayout: React.FC<Props> = ({
               <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--studio-muted)] truncate">
                 <span
                   className="inline-block h-1.5 w-1.5 rounded-full shrink-0"
-                  style={{ background: activeProfile.palette.primary }}
+                  style={{ background: "var(--studio-accent)" }}
                 />
                 <span className="truncate">{displayName}</span>
               </div>

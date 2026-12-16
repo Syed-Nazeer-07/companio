@@ -18,7 +18,6 @@ import {
   HardDrive,
   FolderOpen,
   BatteryCharging,
-  Sparkles,
   Wrench
 } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
@@ -197,7 +196,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
       setManagedProgress(null);
       await refreshManagedStatus();
       if (res?.success) {
-        onUpdateSettings({ ai: { ...settings.ai, managedModelId: targetId } });
+        if (targetId !== 'smolvlm-500m') onUpdateSettings({ ai: { ...settings.ai, managedModelId: targetId } });
         setManagedFeedback({ kind: 'success', text: `Local AI ready (${targetId}). Inference works completely offline.` });
       } else if (res?.paused) {
         setManagedFeedback({ kind: 'info', text: 'Download paused safely. Click Resume anytime to continue.' });
@@ -222,6 +221,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
       setManagedProgress(null);
       await refreshManagedStatus();
       if (res?.success) {
+        if (modelId !== 'smolvlm-500m') onUpdateSettings({ ai: { ...settings.ai, managedModelId: modelId } });
         setManagedFeedback({ kind: 'success', text: `Model ${modelId} verified and ready.` });
       } else if (res?.paused) {
         setManagedFeedback({ kind: 'info', text: 'Download paused safely.' });
@@ -452,7 +452,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
   );
 
   const renderModelRow = (model: any) => {
-    const isActive = (managedStatus?.activeModelId || settings.ai.managedModelId) === model.id;
+    const isActive = !model.multimodal && (managedStatus?.activeModelId || settings.ai.managedModelId) === model.id;
     return (
       <div
         key={model.id}
@@ -490,7 +490,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
             </ActionButton>
           ) : (
             <>
-              {!isActive && (
+              {!isActive && !model.multimodal && (
                 <ActionButton
                   variant="primary"
                   size="sm"
@@ -544,7 +544,6 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           }`}
         >
           <div className="flex items-center gap-2 mb-1">
-            <Sparkles className="w-4 h-4 text-[var(--studio-accent)] shrink-0" />
             <span className="text-xs font-semibold text-[var(--studio-ink)]">Automatic</span>
           </div>
           <p className="text-[11px] text-[var(--studio-muted)] leading-snug">

@@ -1,7 +1,7 @@
 // Dedicated, deterministic commands for Companio itself. Never infer
 // native side effects from conversational mentions of these words.
 export type CompanionCommand =
-  | { kind: 'sleep' | 'wake' | 'hide' | 'open' }
+  | { kind: 'sleep' | 'wake' | 'hide' | 'open' | 'chat' }
   | { kind: 'move'; direction: 'left' | 'right' | 'up' | 'down' };
 
 export function parseCompanionCommand(input: string): CompanionCommand | null {
@@ -19,6 +19,8 @@ export function parseCompanionCommand(input: string): CompanionCommand | null {
     return { kind: 'hide' };
   if (/^(?:(?:open|show|summon|activate)\s+(?:the\s+)?(?:companion|assistant|companio)|come\s+back)$/.test(action))
     return { kind: 'open' };
+
+  if (/^(?:open|show)\s+(?:(?:the|my)\s+)?(?:chat|chat panel|chat window|conversation)$/.test(action)) return { kind: 'chat' };
 
   const move = action.match(/^(?:move|slide)\s+(?:(?:companio|yourself|the\s+companion)\s+)?(?:(?:a\s+little|slightly)\s+)?(?:to\s+the\s+)?(left|right|up|down)(?:\s+(?:a\s+little|slightly))?$/);
   if (move) return { kind: 'move', direction: move[1] as 'left' | 'right' | 'up' | 'down' };

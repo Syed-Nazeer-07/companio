@@ -6,7 +6,6 @@ import { desktopBridge } from '../../services/desktopBridge';
 import { dbService } from '../../services/dbService';
 import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import {
-  Sparkles,
   Bot,
   Terminal,
   Volume2,
@@ -143,7 +142,6 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
             </p>
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
               <ActionButton variant="secondary" size="sm" onClick={() => onNavigate('characters')}>
-                <Sparkles className="w-3.5 h-3.5" />
                 <span>Switch Character</span>
               </ActionButton>
               <ActionButton variant="ghost" size="sm" onClick={() => onNavigate('voice')}>

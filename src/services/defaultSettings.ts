@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     performanceMode: 'balanced',
     temperature: 0.7,
     personality: 'friendly',
-    systemPrompt: 'You are Companio, an intelligent personal AI desktop companion for Windows 11.',
+    systemPrompt: 'You are Companio, a helpful Windows desktop companion. Answer the latest request naturally, without unnecessary greetings or decorative emoji.',
     useLongTermMemory: true
   },
   voice: {

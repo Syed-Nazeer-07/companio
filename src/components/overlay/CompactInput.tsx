@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, MicOff, Monitor, Send, Sliders, X } from 'lucide-react';
+import { Mic, Monitor, Send, Sliders, X } from 'lucide-react';
 
 interface Props {
   onSend: (text: string) => void;
@@ -9,6 +9,8 @@ interface Props {
   continuousConversation?: boolean;
   onToggleContinuous?: () => void;
   onStopVoice?: () => void;
+  onFinishVoice?: () => void;
+  onCancelVoice?: () => void;
   onOpenDashboard: () => void;
   onClose: () => void;
   suggestions?: string[];
@@ -32,6 +34,8 @@ export const CompactInput: React.FC<Props> = ({
   continuousConversation = false,
   onToggleContinuous,
   onStopVoice,
+  onFinishVoice,
+  onCancelVoice,
   onOpenDashboard,
   onClose,
   suggestions = [],
@@ -91,17 +95,17 @@ export const CompactInput: React.FC<Props> = ({
         {/* Push-to-Talk / Barge-in Mic Button */}
         <button
           type="button"
-          onClick={onVoiceToggle}
+          onClick={isListening && onFinishVoice ? onFinishVoice : onVoiceToggle}
           title={
             isListening
-              ? 'Pause or stop listening'
+              ? 'Finish recording and transcribe'
               : isSpeaking
                 ? 'Interrupt and speak'
                 : continuousConversation
                   ? 'Start hands-free voice conversation'
                   : 'Push to talk (Microphone)'
           }
-          aria-label={isListening ? 'Stop listening' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
+          aria-label={isListening ? 'Finish recording and transcribe' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
           aria-pressed={isListening}
           className={`shrink-0 p-2 rounded-lg transition-colors ${
             isListening
@@ -111,11 +115,14 @@ export const CompactInput: React.FC<Props> = ({
                 : subtleBtnClass
           }`}
         >
-          {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          {isListening ? <span className="text-[11px] font-semibold">Done</span> : <Mic className="w-4 h-4" />}
         </button>
 
         {/* Immediate Shutdown / Mute Voice Session when live or speaking */}
-        {(isListening || isSpeaking) && onStopVoice && (
+        {isListening && onCancelVoice && (
+          <button type="button" onClick={onCancelVoice} className="shrink-0 px-2 py-1.5 text-[11px] font-medium" aria-label="Cancel recording">Cancel</button>
+        )}
+        {isSpeaking && !isListening && onStopVoice && (
           <button
             type="button"
             onClick={onStopVoice}

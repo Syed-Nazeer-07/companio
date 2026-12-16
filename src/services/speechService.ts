@@ -290,6 +290,16 @@ export class SpeechService {
     }
   }
 
+  /** Finish a supported recording without invalidating its token or dropping audio. */
+  finishListening(): boolean {
+    if (!this.isListening) return false;
+    if (this.whisperCapture) return this.whisperCapture.finish();
+    if (this.recognition) {
+      try { this.recognition.stop(); return true; } catch { return false; }
+    }
+    return false;
+  }
+
   stopListening(cancelNative = true): void {
     const wasListening = this.isListening;
     this.listenToken++;

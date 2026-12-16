@@ -903,7 +903,8 @@ secureHandle('managed-ai-consume-installer-setup', () => {
   return managedModelManager.consumeInstallerSetupManifest();
 });
 secureHandle('managed-ai-chat', async (event, options) => {
-  const cfg = managedModelManager.getActiveRuntimeConfig();
+  const image = typeof options?.imageDataUrl === 'string' && options.imageDataUrl.length <= 750000 && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(options.imageDataUrl);
+  const cfg = (image ? managedModelManager.getActiveRuntimeConfig({ vision: true }) : null) || managedModelManager.getActiveRuntimeConfig();
   if (!cfg) {
     return { success: false, error: 'Managed local AI is not installed yet.' };
   }

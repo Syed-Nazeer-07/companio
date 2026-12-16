@@ -458,6 +458,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     }
     setIsListeningVoice(true);
     setCharacterState('listening');
+    setIsInputOpen(true);
     setBubbleText(
       settings.voice.continuousConversation
         ? 'Listening (hands-free live mode)… Speak naturally.'
@@ -594,6 +595,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     if (companion) {
       if (companion.kind === 'hide') { handleDismiss(); return; }
       if (companion.kind === 'sleep') { handleToggleSleep(); return; }
+      if (companion.kind === 'chat') { setIsInputOpen(true); setBubbleText(''); return; }
       if (companion.kind === 'wake' || companion.kind === 'open') { handleWakeAndActivate(); return; }
       if (companion.kind === 'move') {
         const result = await desktopBridge.moveCompanion(companion.direction);
@@ -610,7 +612,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setActivePlan(null);
     setCharacterState('thinking');
     setBubbleText('Working on your request…');
-    setIsInputOpen(false);
+    setIsInputOpen(true);
 
     dbService.addMessage({
       id: 'msg_' + crypto.randomUUID(),
@@ -675,7 +677,6 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         const reply = plan.finalMessage || 'Understood!';
         setBubbleText(reply);
         if (plan.clarificationNeeded) {
-          setIsInputOpen(true);
           setReactionId('confused');
         }
         const canSpeak = !settings.voice.muted && typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -1007,6 +1008,18 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             isSpeaking={characterState === 'talking'}
             continuousConversation={settings.voice.continuousConversation === true}
             onStopVoice={handleStopVoice}
+            onFinishVoice={() => {
+              if (speechService.finishListening()) setBubbleText('Transcribing…');
+              else setBubbleText('Windows dictation finishes automatically. Use offline Whisper in Voice Settings for manual Done.');
+            }}
+            onCancelVoice={() => {
+              continuousActiveRef.current = false;
+              speechService.stopListening();
+              setIsListeningVoice(false);
+              setAudioLevel(0);
+              setCharacterState('idle');
+              setBubbleText('Recording cancelled.');
+            }}
             onToggleContinuous={() => {
               const next = settings.voice.continuousConversation !== true;
               if (!next) {
