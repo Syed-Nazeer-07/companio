@@ -172,3 +172,21 @@ test('Windows grammar boosts common Companio commands without removing free dict
  assert.match(script,/\$builder.Culture = \$selected.Culture/);
  assert.match(script,/SPEECH_COMMAND_GRAMMAR_UNAVAILABLE/);
 });
+
+
+test('manual native speech finalization signals the recognizer without cancelling the transcript', async () => {
+  const { EventEmitter } = require('node:events');
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+  const signals = []; child.stdin = new EventEmitter(); child.stdin.writable = true;
+  child.stdin.write = signal => { signals.push(signal); return true; };
+  child.kill = () => { throw Error('finish must not kill the recognizer'); };
+  const recognizer = new NativeSpeechRecognizer(() => child);
+  const pending = recognizer.recognizeOnce(6);
+  assert.equal(recognizer.finish().finishing, true);
+  assert.equal(recognizer.finish().finishing, true);
+  assert.deepEqual(signals, ['FINISH\\n'.replace('\\n','\n')]);
+  child.stdout.emit('data', Buffer.from('SPEECH_RESULT_B64:' + Buffer.from('Hello there').toString('base64') + '\n'));
+  child.emit('close', 0);
+  assert.deepEqual(await pending, { success: true, text: 'Hello there' });
+});

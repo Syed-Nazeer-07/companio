@@ -139,7 +139,7 @@ export async function generateConversationalResponse(
     const langHint = buildMultilingualPromptHint(query);
     const screenCtx = convOptions?.screenContext;
     const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';
-    const systemWithMemory = [basePersona, langHint, memoryBlock]
+    const systemWithMemory = [basePersona, 'Answer the latest request directly. Avoid unnecessary greetings and decorative emoji. Use history only when relevant.', langHint, memoryBlock]
       .filter(Boolean)
       .join('\n\n')
       .slice(0, 2600);

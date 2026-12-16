@@ -82,6 +82,7 @@ export class SpeechService {
   private listenToken = 0;
   private activeSpeechFinish: (() => void) | null = null;
   private whisperCapture: LocalWhisperRecorder | null = null;
+  private nativeListening = false;
   private isSpeakingNow = false;
   private speechGeneration = 0;
   private speechQueue: { text: string; options: SpeakOptions }[] = [];
@@ -209,6 +210,7 @@ export class SpeechService {
         const nativeLang = (recognitionLanguage === 'auto' || recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN')
           ? 'en-IN'
           : recognitionLanguage;
+        this.nativeListening = true;
         const res = await desktopBridge.startNativeSpeech(9, nativeLang);
         if (!active()) return; // Discard transcripts from cancelled sessions.
         if (res.success && res.text?.trim()) {
@@ -294,6 +296,10 @@ export class SpeechService {
   finishListening(): boolean {
     if (!this.isListening) return false;
     if (this.whisperCapture) return this.whisperCapture.finish();
+    if (this.nativeListening) {
+      void desktopBridge.finishNativeSpeech().catch(() => {});
+      return true;
+    }
     if (this.recognition) {
       try { this.recognition.stop(); return true; } catch { return false; }
     }
@@ -304,6 +310,7 @@ export class SpeechService {
     const wasListening = this.isListening;
     this.listenToken++;
     this.isListening = false;
+    this.nativeListening = false;
     if (cancelNative) {
       this.whisperCapture?.cancel();
       this.whisperCapture = null;

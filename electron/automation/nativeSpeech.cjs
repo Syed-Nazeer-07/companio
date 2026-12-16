@@ -37,7 +37,28 @@ function buildRecognitionScript(timeoutSec, requestedLanguage = 'en-US') {
     '  } catch { Write-Output "SPEECH_COMMAND_GRAMMAR_UNAVAILABLE" }',
     '  $engine.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))',
     '  $engine.SetInputToDefaultAudioDevice()',
-    '  $result = $engine.Recognize([TimeSpan]::FromSeconds(' + timeoutSec + '))',
+    '  $engine.InitialSilenceTimeout = [TimeSpan]::FromSeconds(' + timeoutSec + ')',
+    '  $null = Register-ObjectEvent -InputObject $engine -EventName RecognizeCompleted -SourceIdentifier CompanioRecognitionCompleted',
+    '  $null = Register-ObjectEvent -InputObject $engine -EventName SpeechRecognized -SourceIdentifier CompanioSpeechRecognized',
+    '  $inputReader = [System.IO.StreamReader]::new([Console]::OpenStandardInput())',
+    '  $finishSignal = $inputReader.ReadLineAsync()',
+    '  $engine.RecognizeAsync([System.Speech.Recognition.RecognizeMode]::Single)',
+    '  $deadline = [DateTime]::UtcNow.AddSeconds(' + timeoutSec + ')',
+    '  $hardDeadline = $deadline.AddSeconds(5)',
+    '  $stopRequested = $false',
+    '  $result = $null',
+    '  while ([DateTime]::UtcNow -lt $hardDeadline) {',
+    '    $recognized = Get-Event -SourceIdentifier CompanioSpeechRecognized -ErrorAction SilentlyContinue | Select-Object -First 1',
+    '    if ($recognized) { $result = $recognized.SourceEventArgs.Result; Remove-Event -EventIdentifier $recognized.EventIdentifier }',
+    '    $completed = Get-Event -SourceIdentifier CompanioRecognitionCompleted -ErrorAction SilentlyContinue | Select-Object -First 1',
+    '    if ($completed) { if ($completed.SourceEventArgs.Result) { $result = $completed.SourceEventArgs.Result }; Remove-Event -EventIdentifier $completed.EventIdentifier; break }',
+    '    if (-not $stopRequested -and (($finishSignal.IsCompleted -and -not $finishSignal.IsFaulted -and $finishSignal.Result -eq "FINISH") -or [DateTime]::UtcNow -ge $deadline)) {',
+    '      $stopRequested = $true',
+    '      $engine.RecognizeAsyncStop()',
+    '      $hardDeadline = [DateTime]::UtcNow.AddSeconds(5)',
+    '    }',
+    '    Start-Sleep -Milliseconds 30',
+    '  }',
     '  if ($result -and $result.Text) {',
     '    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($result.Text))',
     '    Write-Output ("SPEECH_RESULT_B64:" + $encoded)',
@@ -56,6 +77,8 @@ function buildRecognitionScript(timeoutSec, requestedLanguage = 'en-US') {
     '  $reason = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.Exception.Message))',
     '  Write-Output ("SPEECH_ERROR_B64:" + $reason)',
     '} finally {',
+    '  Unregister-Event -SourceIdentifier CompanioRecognitionCompleted -ErrorAction SilentlyContinue',
+    '  Unregister-Event -SourceIdentifier CompanioSpeechRecognized -ErrorAction SilentlyContinue',
     '  if ($null -ne $engine) { $engine.Dispose() }',
     '}'
   ].join('\n');
@@ -126,7 +149,7 @@ class NativeSpeechRecognizer {
         child = this.spawnProcess('powershell.exe', [
           '-NoProfile', '-NonInteractive',
           '-EncodedCommand', encoded
-        ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
       } catch (error) {
         resolve({ success: false, error: 'Could not start Windows voice recognition: ' + error.message });
         return;
@@ -146,7 +169,8 @@ class NativeSpeechRecognizer {
       const terminate = () => {
         try { child.kill(); } catch {}
       };
-      this.activeRequest = { child, finish, terminate };
+      this.activeRequest = { child, finish, terminate, finishRequested: false };
+      child.stdin?.on('error', () => {});
 
       child.stdout.on('data', data => {
         stdout += data.toString();
@@ -179,6 +203,19 @@ class NativeSpeechRecognizer {
         finish({ success: false, error: 'Microphone recognition timed out. Check the default recording device.' });
       }, timeoutSec * 1000 + 8000);
     });
+  }
+
+  finish() {
+    const active = this.activeRequest;
+    if (!active || !active.child.stdin?.writable) return { success: false, finishing: false };
+    if (active.finishRequested) return { success: true, finishing: true };
+    try {
+      active.child.stdin.write('FINISH\n');
+      active.finishRequested = true;
+      return { success: true, finishing: true };
+    } catch {
+      return { success: false, finishing: false };
+    }
   }
 
   cancel() {

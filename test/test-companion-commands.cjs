@@ -49,3 +49,10 @@ test('spoken companion name alias supports safe local controls',()=>{
   assert.equal(parse('Hey companion, do not go to sleep'),null);
   assert.equal(parse('Who is my companion?'),null);
 });
+
+
+test('open chat commands are distinct from desktop actions', () => {
+  assert.equal(parse('open chat')?.kind, 'chat');
+  assert.equal(parse('show the chat panel')?.kind, 'chat');
+  assert.equal(parse('do not open chat'), null);
+});

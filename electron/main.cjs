@@ -1233,6 +1233,8 @@ secureHandle('start-native-speech', async (_, { timeoutSec = 5, language = 'en-I
   }
 });
 
+secureHandle('finish-native-speech', () => nativeSpeech.finish());
+
 secureHandle('cancel-native-speech', () => {
   nativeSpeech.cancel();
   whisperSpeech.cancel();

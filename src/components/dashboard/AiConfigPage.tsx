@@ -66,6 +66,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
   // Live test chat
   const [testPrompt, setTestPrompt] = useState<string>('Give me one short productivity tip.');
   const [testReply, setTestReply] = useState<string | null>(null);
+  const [testedModel, setTestedModel] = useState<string | null>(null);
   const [isTestingPrompt, setIsTestingPrompt] = useState<boolean>(false);
   const activeStreamIdRef = useRef<string | null>(null);
 
@@ -330,6 +331,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
     }
     setIsTestingPrompt(true);
     setTestReply(null);
+    setTestedModel(null);
     const reqId = 'test_' + Date.now();
     activeStreamIdRef.current = reqId;
     try {
@@ -357,6 +359,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
               temperature: settings.ai.temperature,
               systemPrompt: settings.ai.systemPrompt
             });
+      if (isManagedMode && 'modelId' in result && typeof result.modelId === 'string') setTestedModel(result.modelId);
       setTestReply(result.success && result.reply
         ? result.reply
         : 'AI status: ' + (result.error || 'No reply received.'));
@@ -841,7 +844,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 {testReply && (
                   <div className="p-3 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]">
                     <span className="font-semibold block mb-1">
-                      Companio ({managedStatus?.activeModelId || settings.ai.managedModelId || 'On-device AI'}):
+                      Companio ({testedModel || 'model not reported'}):
                     </span>
                     <p className="leading-relaxed whitespace-pre-wrap text-[var(--studio-muted)]">{testReply}</p>
                   </div>

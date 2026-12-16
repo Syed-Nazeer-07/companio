@@ -141,6 +141,7 @@ export const DashboardLayout: React.FC<Props> = ({
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Show companion</span>
           </button>
+          <p className="px-1 text-[10px] text-[var(--studio-muted)]">1.1.0-rc.36 · Review build</p>
         </div>
       </aside>
 

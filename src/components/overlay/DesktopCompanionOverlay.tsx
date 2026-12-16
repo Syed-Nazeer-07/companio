@@ -56,6 +56,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const resetTimerRef = useRef<any>(null);
   const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const continuousActiveRef = useRef<boolean>(false);
+  const manualFinishRef = useRef(false);
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = isInputOpen;
   const silenceStreakRef = useRef<number>(0);
   const requestIdRef = useRef(0);
 
@@ -447,6 +450,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       setBubbleText('Listening paused.');
       return;
     }
+    manualFinishRef.current = false;
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
     if (speechService.isSpeaking()) {
@@ -478,7 +482,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setIsListeningVoice(false);
         setAudioLevel(0);
         setCharacterState('idle');
-        const autoSendEnabled = settings.voice.autoSendSafeSpeech === true || settings.voice.continuousConversation === true;
+        const autoSendEnabled = !manualFinishRef.current && (settings.voice.autoSendSafeSpeech === true || settings.voice.continuousConversation === true);
         const confirmedBasic = canonicalBasicVoiceCommand(
           final, details?.confidence, autoSendEnabled,
           details?.alternatives || []
@@ -638,7 +642,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           clearTimeout(resetTimerRef.current);
           resetTimerRef.current = setTimeout(() => {
             setReactionId('idle');
-            setBubbleText('');
+            if (!chatOpenRef.current) setBubbleText('');
           }, autoClearBubbleMs);
         }
       },
@@ -710,7 +714,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             resetTimerRef.current = setTimeout(() => {
               setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
               setReactionId('idle');
-              setBubbleText('');
+              if (!chatOpenRef.current) setBubbleText('');
             }, 10000);
           }
         }
@@ -808,7 +812,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
           setActivePlan(null);
-          setBubbleText('');
+          if (!chatOpenRef.current) setBubbleText('');
         }, 8000);
       } else if (finalPlan.status === 'cancelled') {
         setCharacterState('confused');
@@ -819,7 +823,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
           setActivePlan(null);
-          setBubbleText('');
+          if (!chatOpenRef.current) setBubbleText('');
         }, 4000);
       } else {
         setCharacterState('failure');
@@ -842,7 +846,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
           setActivePlan(null);
-          setBubbleText('');
+          if (!chatOpenRef.current) setBubbleText('');
         }, 10000);
       }
     } catch (err: unknown) {
@@ -864,7 +868,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
         setReactionId('idle');
         setActivePlan(null);
-        setBubbleText('');
+        if (!chatOpenRef.current) setBubbleText('');
       }, 10000);
     } finally {
       unbindStream();
@@ -889,7 +893,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           clearTimeout(resetTimerRef.current);
           resetTimerRef.current = setTimeout(() => {
             setReactionId('idle');
-            setBubbleText('');
+            if (!chatOpenRef.current) setBubbleText('');
           }, autoClearBubbleMs);
         }
       },
@@ -1007,10 +1011,17 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             isListening={isListeningVoice}
             isSpeaking={characterState === 'talking'}
             continuousConversation={settings.voice.continuousConversation === true}
-            onStopVoice={handleStopVoice}
+            onStopVoice={() => {
+              continuousActiveRef.current = false;
+              if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
+              speechService.stopSpeaking();
+              setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+              setAudioLevel(0);
+            }}
             onFinishVoice={() => {
-              if (speechService.finishListening()) setBubbleText('Transcribing…');
-              else setBubbleText('Windows dictation finishes automatically. Use offline Whisper in Voice Settings for manual Done.');
+              manualFinishRef.current = true;
+              if (speechService.finishListening()) setBubbleText('Finishing speech recognition…');
+              else setBubbleText('Microphone is starting or already finishing. Try again when ready.');
             }}
             onCancelVoice={() => {
               continuousActiveRef.current = false;
