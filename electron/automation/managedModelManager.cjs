@@ -567,7 +567,12 @@ class ManagedModelManager {
       recommended: false
     }));
 
-    return [...builtIn, ...customList];
+    const models = [...builtIn, ...customList];
+    // A legacy config can still point to vision or a removed model. Report the
+    // same conversational fallback in model cards and runtime configuration.
+    const activeId = models.find(m => m.id === cfg.activeModelId && m.installed && !m.multimodal)?.id
+      || models.find(m => m.installed && !m.multimodal)?.id || null;
+    return models.map(m => ({ ...m, active: m.id === activeId }));
   }
 
   getStorageUsage() {
@@ -1373,7 +1378,7 @@ class ManagedModelManager {
       }
       this.writeConfig(patch);
       this.appendLog(`Deleted model: ${modelId}`);
-      return { success: true, activeModelId: patch.activeModelId ?? cfg.activeModelId };
+      return { success: true, activeModelId: this.listModels().find(m => m.active)?.id ?? null };
     }
 
     if (cfg.customModels?.[modelId]) {
@@ -1386,7 +1391,7 @@ class ManagedModelManager {
       }
       this.writeConfig(patch);
       this.appendLog(`Removed custom model registration: ${modelId}`);
-      return { success: true, activeModelId: patch.activeModelId ?? cfg.activeModelId };
+      return { success: true, activeModelId: this.listModels().find(m => m.active)?.id ?? null };
     }
 
     return { success: false, error: 'Model not found.' };
@@ -1428,8 +1433,8 @@ class ManagedModelManager {
   restoreRecommendedDefaults() {
     const hw = this.detectHardware();
     const models = this.listModels();
-    const targetId = models.find((m) => m.id === hw.recommendedModelId && m.installed)?.id
-      || models.find((m) => m.installed)?.id
+    const targetId = models.find((m) => m.id === hw.recommendedModelId && m.installed && !m.multimodal)?.id
+      || models.find((m) => m.installed && !m.multimodal)?.id
       || null;
     this.writeConfig({
       preferredBackend: 'cpu',

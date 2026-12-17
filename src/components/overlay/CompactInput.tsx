@@ -5,6 +5,7 @@ interface Props {
   onSend: (text: string) => void;
   onVoiceToggle: () => void;
   isListening: boolean;
+  isFinishing?: boolean;
   isSpeaking?: boolean;
   continuousConversation?: boolean;
   onToggleContinuous?: () => void;
@@ -30,6 +31,7 @@ export const CompactInput: React.FC<Props> = ({
   onSend,
   onVoiceToggle,
   isListening,
+  isFinishing = false,
   isSpeaking = false,
   continuousConversation = false,
   onToggleContinuous,
@@ -96,6 +98,7 @@ export const CompactInput: React.FC<Props> = ({
         <button
           type="button"
           onClick={isListening && onFinishVoice ? onFinishVoice : onVoiceToggle}
+          disabled={isFinishing}
           title={
             isListening
               ? 'Finish recording and transcribe'
@@ -105,9 +108,9 @@ export const CompactInput: React.FC<Props> = ({
                   ? 'Start hands-free voice conversation'
                   : 'Push to talk (Microphone)'
           }
-          aria-label={isListening ? 'Finish recording and transcribe' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
+          aria-label={isFinishing ? 'Finishing speech recognition' : isListening ? 'Finish recording and transcribe' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
           aria-pressed={isListening}
-          className={`shrink-0 p-2 rounded-lg transition-colors ${
+          className={`shrink-0 p-2 rounded-lg transition-colors disabled:opacity-60 ${
             isListening
               ? 'bg-rose-600 text-white'
               : continuousConversation
@@ -115,7 +118,7 @@ export const CompactInput: React.FC<Props> = ({
                 : subtleBtnClass
           }`}
         >
-          {isListening ? <span className="text-[11px] font-semibold">Done</span> : <Mic className="w-4 h-4" />}
+          {isListening ? <span className="text-[11px] font-semibold">{isFinishing ? 'Finishing…' : 'Done'}</span> : <Mic className="w-4 h-4" />}
         </button>
 
         {/* Immediate Shutdown / Mute Voice Session when live or speaking */}

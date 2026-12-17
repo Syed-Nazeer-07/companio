@@ -34,6 +34,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const approvalResolverRef = useRef<((approved: boolean) => void) | null>(null);
   const [isInputOpen, setIsInputOpen] = useState<boolean>(false);
   const [isListeningVoice, setIsListeningVoice] = useState<boolean>(false);
+  const [isFinishingVoice, setIsFinishingVoice] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
   const [voiceAlternatives, setVoiceAlternatives] = useState<string[]>([]);
   const [audioLevel, setAudioLevel] = useState<number>(0);
@@ -451,6 +452,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       return;
     }
     manualFinishRef.current = false;
+    setIsFinishingVoice(false);
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
     if (speechService.isSpeaking()) {
@@ -1009,6 +1011,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onSend={handleExecuteQuery}
             onVoiceToggle={() => handleVoiceToggle()}
             isListening={isListeningVoice}
+            isFinishing={isListeningVoice && isFinishingVoice}
             isSpeaking={characterState === 'talking'}
             continuousConversation={settings.voice.continuousConversation === true}
             onStopVoice={() => {
@@ -1019,9 +1022,15 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
               setAudioLevel(0);
             }}
             onFinishVoice={() => {
+              if (isFinishingVoice) return;
               manualFinishRef.current = true;
-              if (speechService.finishListening()) setBubbleText('Finishing speech recognition…');
-              else setBubbleText('Microphone is starting or already finishing. Try again when ready.');
+              setIsFinishingVoice(true);
+              setBubbleText('Finishing speech recognition…');
+              void speechService.finishListening().then(accepted => {
+                if (accepted !== false) return; // Completed or accepted; do not overwrite the transcript.
+                setIsFinishingVoice(false);
+                setBubbleText('Microphone is starting or could not finish. Try Done again or Cancel.');
+              });
             }}
             onCancelVoice={() => {
               continuousActiveRef.current = false;

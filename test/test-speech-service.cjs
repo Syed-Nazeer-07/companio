@@ -12,10 +12,11 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText;
 
-function setup({native = false, listen, browserRecognition = false, recorderClass} = {}) {
+function setup({native = false, listen, finish, browserRecognition = false, recorderClass} = {}) {
   const api = {
     cancels: 0,
     startNativeSpeech: listen || (async () => ({success:true,silence:true})),
+    finishNativeSpeech: finish || (async () => ({success:true,finishing:true})),
     cancelNativeSpeech: async () => { api.cancels++; return {success:true}; },
     transcribeWithWhisper: async () => ({success:true,text:'Open Notepad',language:'en'}),
     getWhisperStatus: async () => ({supported:true,configured:true,message:'Ready'})
@@ -282,4 +283,55 @@ test('distinct character voice profiles select separate Windows OneCore voices, 
   assert.ok(h.speechSynthesis.cancelCount > beforeCancels, 'Expected startListening to interrupt active TTS speech');
   assert.deepEqual(results, [], 'Expected speaker echo within settle window to be suppressed cleanly');
   assert.equal(stopped, 1);
+});
+
+
+test('manual Windows finish waits for the actual IPC acknowledgement and preserves the transcript', async () => {
+  let answer;
+  const h=setup({native:true,listen:()=>new Promise(resolve=>{answer=resolve;})});
+  const seen=[];
+  const running=h.service.startListening(()=>{},text=>seen.push(text),()=>{});
+  assert.equal(await h.service.finishListening(),true);
+  assert.equal(h.api.cancels,0);
+  answer({success:true,text:'A complete sentence'});
+  await running;
+  assert.deepEqual(seen,['A complete sentence']);
+  assert.equal(await h.service.finishListening(),undefined);
+});
+
+test('failed native finish acknowledgement can be retried, but a stale acknowledgement is ignored',async()=>{
+  let answer,finishAnswer;
+  const h=setup({native:true,listen:()=>new Promise(resolve=>{answer=resolve;}),finish:()=>new Promise(resolve=>{finishAnswer=resolve;})});
+  const running=h.service.startListening(()=>{},()=>{},()=>{});
+  const failed=h.service.finishListening();
+  finishAnswer({success:false,finishing:false});
+  assert.equal(await failed,false);
+  const stale=h.service.finishListening();
+  h.service.stopListening();
+  finishAnswer({success:true,finishing:true});
+  assert.equal(await stale,undefined);
+  answer({success:true,text:'late'});
+  await running;
+});
+
+
+test('manual Whisper finish preserves captured audio and recognizes in-flight transcription',async()=>{
+  let finishCapture,transcribeAnswer;
+  class Recorder {
+    capture(){return new Promise(resolve=>{finishCapture=resolve;});}
+    finish(){finishCapture(new Uint8Array(32044));return true;}
+    cancel(){}
+  }
+  const h=setup({native:true,recorderClass:Recorder});
+  h.api.transcribeWithWhisper=()=>new Promise(resolve=>{transcribeAnswer=resolve;});
+  const seen=[];
+  const running=h.service.startListening(()=>{},text=>seen.push(text),()=>{},undefined,undefined,'en-IN',false,'whisper');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(await h.service.finishListening(),true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(await h.service.finishListening(),true);
+  transcribeAnswer({success:true,text:'Recorded question'});
+  await running;
+  assert.deepEqual(seen,['Recorded question']);
+  assert.equal(await h.service.finishListening(),undefined);
 });
