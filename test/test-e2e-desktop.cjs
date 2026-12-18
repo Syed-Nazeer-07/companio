@@ -103,6 +103,7 @@ async function run() {
     await overlay.waitForSelector('[data-companio-ready="true"]', { timeout: 15000 });
     const dashboard = await findPageByView(browser, 'dashboard', 15000);
     await dashboard.waitForLoadState('domcontentloaded');
+    await dashboard.getByText(require('../package.json').version + ' · Preview build', { exact: true }).waitFor({ state: 'visible', timeout: 5000 });
     report.startupMs = Date.now() - startedAt;
     report.steps.push('startup_ready');
 

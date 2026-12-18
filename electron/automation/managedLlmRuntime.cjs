@@ -139,6 +139,7 @@ class ManagedLlmRuntime {
     this.startingPromise = null;
     this.stoppingPromise = null;
     this.activeRequestAbort = null;
+    this.chatOperation = null;
     this.inactivityTimer = null;
     this.stderrTail = '';
     this.lastUsedAt = null;
@@ -197,7 +198,7 @@ class ManagedLlmRuntime {
     }
     if (!this.child || this.inactivityUnloadMs <= 0) return;
     this.inactivityTimer = setTimeout(() => {
-      if (!this.activeRequestAbort) {
+      if (!this.chatOperation && !this.activeRequestAbort) {
         void this.stop('inactivity');
       } else {
         this.#resetInactivityTimer();
@@ -228,6 +229,11 @@ class ManagedLlmRuntime {
       throw new Error(`Managed multimodal projector file not found: ${mmprojPath}`);
     }
 
+    if (this.startingPromise) {
+      await this.startingPromise;
+      return this.ensureStarted(config);
+    }
+
     if (
       this.child &&
       this.child.exitCode === null &&
@@ -240,11 +246,6 @@ class ManagedLlmRuntime {
     ) {
       this.#resetInactivityTimer();
       return this.getStatus();
-    }
-
-    if (this.startingPromise) {
-      await this.startingPromise;
-      return this.ensureStarted(config);
     }
 
     this.startingPromise = (async () => {
@@ -352,6 +353,7 @@ class ManagedLlmRuntime {
         const res = await this.fetchImpl(`http://127.0.0.1:${port}/health`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(Math.max(1, Math.min(2000, deadline - Date.now()))),
           redirect: 'error'
         });
         if (res.ok) {
@@ -379,8 +381,8 @@ class ManagedLlmRuntime {
   async verifyHealth(config) {
     const start = Date.now();
     try {
-      await this.ensureStarted(config);
       const res = await this.chat({
+        runtimeConfig: config,
         prompt: 'Reply with the single word OK.',
         systemPrompt: 'Respond tersely with OK.',
         maxTokens: 16,
@@ -397,8 +399,8 @@ class ManagedLlmRuntime {
       return {
         ok: true,
         verified: true,
-        modelId: this.activeConfig?.modelId,
-        backend: this.activeConfig?.backend,
+        modelId: res.modelId,
+        backend: res.backend,
         latencyMs: Date.now() - start,
         ttftMs: res.ttftMs,
         tokensPerSec: res.tokensPerSec,
@@ -415,6 +417,11 @@ class ManagedLlmRuntime {
   }
 
   cancelActiveRequest() {
+    const operation = this.chatOperation;
+    if (operation && !operation.controller.signal.aborted) {
+      operation.controller.abort();
+      return true;
+    }
     if (this.activeRequestAbort && !this.activeRequestAbort.signal.aborted) {
       this.activeRequestAbort.abort();
       return true;
@@ -423,7 +430,37 @@ class ManagedLlmRuntime {
   }
 
   async chat(options = {}, onToken = null) {
+    // llama-server uses a single request slot. A second request must not
+    // overwrite the first AbortController or stop the wrong worker on timeout.
+    const prior = this.chatOperation;
+    if (prior && !prior.controller.signal.aborted) {
+      return { success: false, busy: true, error: 'Local AI is already responding. Stop that response or try again shortly.' };
+    }
+    const operation = { controller: new AbortController(), done: null };
+    this.chatOperation = operation;
+    operation.done = (async () => {
+      if (prior) await prior.done.catch(() => {});
+      if (operation.controller.signal.aborted) return { success: false, cancelled: true, error: 'Local AI generation cancelled.' };
+      return this.#performChat(options, onToken, operation.controller.signal);
+    })();
+    try {
+      return await operation.done;
+    } finally {
+      if (this.chatOperation === operation) this.chatOperation = null;
+      this.#resetInactivityTimer();
+    }
+  }
+
+  async #performChat(options, onToken, operationSignal) {
+    const checkCancelled = () => {
+      if (operationSignal.aborted) {
+        const error = new Error('Local AI generation cancelled.');
+        error.cancelled = true;
+        throw error;
+      }
+    };
     const attemptChat = async () => {
+      checkCancelled();
       // Always reconcile an explicitly requested model, even when another worker is running.
       if (options.runtimeConfig) {
         await this.ensureStarted(options.runtimeConfig);
@@ -436,6 +473,8 @@ class ManagedLlmRuntime {
         }
       }
 
+      // Cancellation requested during cold startup must prevent inference.
+      checkCancelled();
       this.#resetInactivityTimer();
       this.lastUsedAt = Date.now();
 
@@ -498,6 +537,9 @@ class ManagedLlmRuntime {
       const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : this.requestTimeoutMs;
       const controller = new AbortController();
       this.activeRequestAbort = controller;
+      const abortRequest = () => controller.abort();
+      operationSignal.addEventListener('abort', abortRequest, { once: true });
+      if (operationSignal.aborted) abortRequest();
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
@@ -635,6 +677,7 @@ class ManagedLlmRuntime {
         throw err;
       } finally {
         clearTimeout(timer);
+        operationSignal.removeEventListener('abort', abortRequest);
         if (this.activeRequestAbort === controller) {
           this.activeRequestAbort = null;
         }
@@ -648,6 +691,7 @@ class ManagedLlmRuntime {
       // One clean crash-recovery restart if llama-server died unexpectedly mid-session
       const recoveryConfig = options.runtimeConfig || (!this.disposed ? this.recoverableConfig : null);
       if (
+        !operationSignal.aborted &&
         !error.cancelled &&
         !error.timedOut &&
         recoveryConfig &&
@@ -669,8 +713,8 @@ class ManagedLlmRuntime {
       }
       return {
         success: false,
-        cancelled: Boolean(error.cancelled),
-        error: error.message || 'Local AI inference failed.'
+        cancelled: Boolean(error.cancelled || operationSignal.aborted),
+        error: operationSignal.aborted ? 'Local AI generation cancelled.' : (error.message || 'Local AI inference failed.')
       };
     }
   }
@@ -682,7 +726,10 @@ class ManagedLlmRuntime {
     }
     if (this.stoppingPromise) return this.stoppingPromise;
     this.stoppingPromise = (async () => {
-      this.cancelActiveRequest();
+      // Internal reconfiguration and timeout cleanup must not invalidate a
+      // replacement chat queued behind the current operation.
+      if (['manual', 'dispose'].includes(reason)) this.cancelActiveRequest();
+      else if (this.activeRequestAbort && !this.activeRequestAbort.signal.aborted) this.activeRequestAbort.abort();
       if (this.inactivityTimer) {
         clearTimeout(this.inactivityTimer);
         this.inactivityTimer = null;

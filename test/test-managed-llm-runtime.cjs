@@ -368,3 +368,49 @@ test('setInactivityUnloadMinutes overrides mode default cleanly and supports man
   assert.equal(runtime.getStatus().customInactivityUnload, false);
   assert.equal(runtime.getStatus().inactivityUnloadMs, 300000);
 });
+
+
+test('cold-start cancellation prevents obsolete inference and serializes its replacement', async () => {
+  let releaseStartup;
+  const startup = new Promise(resolve => { releaseStartup = resolve; });
+  const prompts = [];
+  const runtime = new ManagedLlmRuntime({fetchImpl:async (url,init)=>{
+    prompts.push(JSON.parse(init.body).messages.at(-1).content);
+    return {ok:true,json:async()=>({choices:[{message:{content:'New response'}}]})};
+  }});
+  let starts=0;
+  runtime.ensureStarted=async()=>{
+    starts++;
+    if(starts===1) await startup;
+    runtime.port=12345;
+    runtime.token='test';
+  };
+  const old=runtime.chat({prompt:'Obsolete',runtimeConfig:{},stream:false});
+  const overlap=await runtime.chat({prompt:'Concurrent',runtimeConfig:{},stream:false});
+  assert.equal(overlap.busy,true);
+  assert.equal(runtime.cancelActiveRequest(),true);
+  const replacement=runtime.chat({prompt:'Replacement',runtimeConfig:{},stream:false});
+  releaseStartup();
+  assert.equal((await old).cancelled,true);
+  assert.equal((await replacement).reply,'New response');
+  assert.deepEqual(prompts,['Replacement']);
+  assert.equal(runtime.chatOperation,null);
+  await runtime.dispose();
+});
+
+test('cancelled queued chat cannot send inference after the previous request drains', async()=>{
+  let release;
+  const startup=new Promise(resolve=>{release=resolve;});
+  let sent=0;
+  const runtime=new ManagedLlmRuntime({fetchImpl:async()=>{sent++;throw Error('Unexpected inference');}});
+  runtime.ensureStarted=async()=>{await startup;};
+  const first=runtime.chat({prompt:'First',runtimeConfig:{}});
+  assert.equal(runtime.cancelActiveRequest(),true);
+  const queued=runtime.chat({prompt:'Second',runtimeConfig:{}});
+  assert.equal(runtime.cancelActiveRequest(),true);
+  release();
+  assert.equal((await first).cancelled,true);
+  assert.equal((await queued).cancelled,true);
+  assert.equal(sent,0);
+  await runtime.dispose();
+});

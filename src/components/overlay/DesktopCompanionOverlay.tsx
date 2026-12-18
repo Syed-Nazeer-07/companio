@@ -62,6 +62,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   chatOpenRef.current = isInputOpen;
   const silenceStreakRef = useRef<number>(0);
   const requestIdRef = useRef(0);
+  const mutedRequestRef = useRef<number | null>(null);
 
   // Native hit-test click-through & pointer drag refs
   const lastRectsSigRef = useRef<string>('');
@@ -455,9 +456,13 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsFinishingVoice(false);
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
-    if (speechService.isSpeaking()) {
-      void desktopBridge.cancelManagedAiChat();
+    if (speechService.isSpeaking() || characterState === 'thinking' || characterState === 'talking') {
+      // Barge-in invalidates the old request so late tokens cannot overwrite the mic UI.
+      requestIdRef.current++;
+      continuousActiveRef.current = false;
+      void desktopBridge.cancelManagedAiChat().catch(() => {});
       speechService.stopSpeaking();
+      setActivePlan(null);
     }
     if (settings.voice.continuousConversation === true) {
       continuousActiveRef.current = true;
@@ -587,6 +592,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   };
 
   const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean } = {}) => {
+    const requestId = ++requestIdRef.current;
+    void desktopBridge.cancelManagedAiChat().catch(() => {});
     if (followUpTimerRef.current) {
       clearTimeout(followUpTimerRef.current);
       followUpTimerRef.current = null;
@@ -605,15 +612,16 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       if (companion.kind === 'wake' || companion.kind === 'open') { handleWakeAndActivate(); return; }
       if (companion.kind === 'move') {
         const result = await desktopBridge.moveCompanion(companion.direction);
+        if (requestId !== requestIdRef.current) return;
         setActivePlan(null);
         setCharacterState(result.success ? 'idle' : 'confused');
         setBubbleText(result.success ? (result.message || 'Moved Companio.') : (result.error || 'Could not move the companion.'));
       }
       return;
     }
-    const requestId = ++requestIdRef.current;
     const streamReqId = 'overlay_' + requestId + '_' + Date.now();
     const speechBuffer = createSentenceSpeechBuffer();
+    let responseFinalized = false;
     const keepVoiceLoop = execOptions.fromVoice === true && settings.voice.continuousConversation === true;
     setActivePlan(null);
     setCharacterState('thinking');
@@ -634,8 +642,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       pitch: settings.voice.ttsPitch,
       volume: settings.voice.ttsVolume,
       characterId: settings.characterId,
-      onStart: () => setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'),
+      onStart: () => { if (requestId === requestIdRef.current) setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'); },
       onEnd: () => {
+        if (requestId !== requestIdRef.current || !responseFinalized) return;
         setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
         if (allowFollowUp && !speechService.isSpeaking()) {
           scheduleContinuousFollowUp();
@@ -648,7 +657,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           }, autoClearBubbleMs);
         }
       },
-      onAudioLevel: (lvl: number) => setAudioLevel(lvl)
+      onAudioLevel: (lvl: number) => { if (requestId === requestIdRef.current) setAudioLevel(lvl); }
     });
 
     const unbindStream = typeof desktopBridge.onManagedAiToken === 'function'
@@ -656,9 +665,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           if (requestId !== requestIdRef.current) return;
           if (chunk?.requestId === streamReqId && chunk.full) {
             if (!chunk.full.trimStart().startsWith('{')) {
-              setCharacterState((prev) => prev === 'sleeping' ? prev : 'talking');
               setBubbleText(chunk.full);
-              if (!settings.voice.muted) {
+              if (!settings.voice.muted && mutedRequestRef.current !== requestId) {
+                setCharacterState((prev) => prev === 'sleeping' ? prev : 'talking');
                 const readySentences = speechBuffer.pushFull(chunk.full);
                 for (const sentence of readySentences) {
                   speechService.enqueueSpeak(sentence, makeTtsCallbacks(8000, keepVoiceLoop));
@@ -680,12 +689,20 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       if (plan.reactionId) setReactionId(plan.reactionId);
 
       if (plan.steps.length === 0) {
-        const reply = plan.finalMessage || 'Understood!';
+        const reply = plan.finalMessage || 'No answer was returned.';
+        // If streamed inference failed or was cancelled, discard its partial
+        // speech buffer rather than splicing the fallback onto a stale reply.
+        if (plan.status !== 'completed' || plan.recoveryHint) {
+          continuousActiveRef.current = false;
+          speechService.stopSpeaking();
+          speechBuffer.reset();
+        }
+        responseFinalized = true;
         setBubbleText(reply);
         if (plan.clarificationNeeded) {
           setReactionId('confused');
         }
-        const canSpeak = !settings.voice.muted && typeof window !== 'undefined' && 'speechSynthesis' in window;
+        const canSpeak = !settings.voice.muted && mutedRequestRef.current !== requestId && typeof window !== 'undefined' && 'speechSynthesis' in window;
         if (canSpeak) {
           if (speechBuffer.hasSpokenAny()) {
             const tail = speechBuffer.flushRemaining(reply);
@@ -725,7 +742,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           sender: 'companio',
           content: reply,
           timestamp: Date.now(),
-          status: 'info'
+          status: plan.status === 'completed' && !plan.recoveryHint ? 'info' : 'error'
         });
         return;
       }
@@ -853,6 +870,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       }
     } catch (err: unknown) {
       if (requestId !== requestIdRef.current) return;
+      continuousActiveRef.current = false;
+      speechService.stopSpeaking();
       const message = err instanceof Error ? err.message : 'Could not process this request.';
       const text = 'Error: ' + message;
       setCharacterState('failure');
@@ -878,15 +897,17 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   };
 
   const speakReply = (text: string, autoClearBubbleMs?: number) => {
-    if (settings.voice.muted) return;
+    const requestId = requestIdRef.current;
+    if (settings.voice.muted || mutedRequestRef.current === requestId) return;
     speechService.speak(text, {
       voiceName: settings.voice.ttsVoice,
       rate: settings.voice.ttsRate,
       pitch: settings.voice.ttsPitch,
       volume: settings.voice.ttsVolume,
       characterId: settings.characterId,
-      onStart: () => setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'),
+      onStart: () => { if (requestId === requestIdRef.current) setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'); },
       onEnd: () => {
+        if (requestId !== requestIdRef.current) return;
         setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
         if (continuousActiveRef.current) {
           scheduleContinuousFollowUp();
@@ -899,7 +920,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           }, autoClearBubbleMs);
         }
       },
-      onAudioLevel: (lvl) => setAudioLevel(lvl)
+      onAudioLevel: (lvl) => { if (requestId === requestIdRef.current) setAudioLevel(lvl); }
     });
   };
 
@@ -1015,6 +1036,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             isSpeaking={characterState === 'talking'}
             continuousConversation={settings.voice.continuousConversation === true}
             onStopVoice={() => {
+              // Stop applies to the whole current answer, including future streamed sentences.
+              mutedRequestRef.current = requestIdRef.current;
               continuousActiveRef.current = false;
               if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
               speechService.stopSpeaking();
@@ -1024,6 +1047,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onFinishVoice={() => {
               if (isFinishingVoice) return;
               manualFinishRef.current = true;
+              continuousActiveRef.current = false;
               setIsFinishingVoice(true);
               setBubbleText('Finishing speech recognition…');
               void speechService.finishListening().then(accepted => {

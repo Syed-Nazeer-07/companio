@@ -48,3 +48,10 @@ test('icon generator works from repository build folder, not one PC user profile
 test('unused Tauri scaffolding is removed from this Electron-only repository',()=>{
   assert.equal(fs.existsSync(path.join(root,'src-tauri')),false);
 });
+
+test('dashboard build identifier is derived from package version',()=>{
+  const layout=read('src/components/dashboard/DashboardLayout.tsx');
+  assert.match(layout,/import \{ version as appVersion \} from '\.\.\/\.\.\/\.\.\/package\.json'/);
+  assert.match(layout,/\{appVersion\} · Preview build/);
+  assert.doesNotMatch(layout,/\d+\.\d+\.\d+-rc\.\d+ ·/);
+});

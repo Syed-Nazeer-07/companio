@@ -1010,9 +1010,9 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           <label className="flex items-start justify-between gap-4 px-5 py-3.5 cursor-pointer">
             <span>
               <strong className="text-xs font-semibold text-[var(--studio-ink)]">Conversation continuity</strong>
-              <span className="block mt-0.5 text-xs text-[var(--studio-muted)]">Send up to 8 recent chat turns for follow-up understanding.</span>
+              <span className="block mt-0.5 text-xs text-[var(--studio-muted)]">Include up to 2 recent question-and-answer pairs for follow-up understanding. Cloud and external providers use history only when enabled.</span>
             </span>
-            <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" checked={settings.ai.useConversationContext === true} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useConversationContext: e.target.checked } })} />
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" checked={settings.ai.useConversationContext ?? (settings.ai.provider === 'auto' || settings.ai.provider === 'managed_local')} onChange={e => onUpdateSettings({ ai: { ...settings.ai, useConversationContext: e.target.checked } })} />
           </label>
           <label className="flex items-start justify-between gap-4 px-5 py-3.5 cursor-pointer">
             <span>

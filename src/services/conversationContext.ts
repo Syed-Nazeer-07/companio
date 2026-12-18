@@ -10,9 +10,41 @@ import {
   generateBuiltInCharacterReply,
   buildMultilingualPromptHint,
   detectScreenContextQuery,
+  detectBlockedOrInjectedQuery,
+  detectUnsupportedRequest,
+  detectClarificationRequest,
   buildSafeScreenPromptBlock,
   ScreenContextForPrompt
 } from './hybridRouter';
+
+// Reject only unmistakably empty/greeting-only responses to substantive prompts.
+// A meaningful short answer (e.g. “Yes”, “No”, or a number) remains valid.
+const GREETING_ONLY = /^(?:hi+|hello+|hey+|yo+|namaste|vanakkam|good (?:morning|afternoon|evening|night))(?: there| companio| friend)?[.!?\s]*$/i;
+const GENERIC_NONANSWER = /^(?:i (?:can(?:not|'t)|do(?: not|n't)) understand(?: your (?:question|request))?|i(?:'m| am) not sure what you mean|sorry[, ]+i (?:can't|cannot|don't) understand)[.!?\s]*$/i;
+export function conversationPrompt(query: string): string {
+  const trimmed = query.trim();
+  // Normalize only an entire unmistakable social shorthand, never arbitrary code or prose.
+  return /^(?:hw|how)\s+r\s+u[.!?]*$/i.test(trimmed) ? 'How are you?' : trimmed;
+}
+export function isUnhelpfulConversationReply(query: string, reply: string): boolean {
+  const clean = reply.trim();
+  if (!clean) return true;
+  if (GENERIC_NONANSWER.test(clean)) return true;
+  const social = GREETING_ONLY.test(conversationPrompt(query)) || /^(?:(?:hey|hi|hello)[, !]+)?(?:how are you|how r u|how's it going|what's up|thanks|thank you)[.!?\s]*$/i.test(conversationPrompt(query));
+  return !social && GREETING_ONLY.test(clean);
+}
+
+export function buildConversationSystemPrompt(query: string, aiConfig?: AiConfig, memoryBlock = ''): string {
+  // Put core response instructions before custom persona text so the backend's
+  // bounded system prompt cannot truncate the reliability instructions.
+  return [
+    'You are Companio, an AI desktop companion. Answer the latest user message directly, accurately and naturally. If asked a question, give the answer, not a greeting. Use earlier conversation only when relevant. Preserve exact code, names and numbers. Ask a specific clarifying question only if necessary. Say when unsure; never claim you executed tools. Avoid decorative emoji.',
+    getCharacterSystemPersona(aiConfig?.personality),
+    buildMultilingualPromptHint(query),
+    aiConfig?.systemPrompt?.trim()?.slice(0, 850),
+    memoryBlock
+  ].filter(Boolean).join('\n\n').slice(0, 2600);
+}
 
 // Only recent plain conversation is eligible; never feed action logs or notes into planning.
 export function recentConversation(messages: ChatMessage[], currentQuery: string) {
@@ -27,11 +59,12 @@ export function recentConversation(messages: ChatMessage[], currentQuery: string
     const question = turns[index - 1];
     if (!['companio', 'aura'].includes(answer.sender) || question.sender !== 'user'
       || answer.taskPlan || question.taskPlan || answer.taskReceipt || question.taskReceipt || answer.status !== 'info'
-      || isCommandRequest(question.content)) continue;
+      || isCommandRequest(question.content) || detectBlockedOrInjectedQuery(question.content)
+      || detectUnsupportedRequest(question.content) || detectClarificationRequest(question.content)) continue;
     const userText = question.content.trim().slice(0, 600);
     if (/^(?:hi+|hello+|hey+|yo+)[.!\s]*$/i.test(userText) && !/^(?:hi+|hello+|hey+|yo+)[.!\s]*$/i.test(currentQuery.trim())) continue;
     const assistantText = answer.content.trim().slice(0, 600);
-    if (!userText || !assistantText || userText.length + assistantText.length > budget) continue;
+    if (!userText || !assistantText || isUnhelpfulConversationReply(userText, assistantText) || userText.length + assistantText.length > budget) continue;
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(userText + assistantText)) continue;
     history.unshift({role:'user',content:userText},{role:'assistant',content:assistantText});
     budget -= userText.length + assistantText.length;
@@ -93,6 +126,7 @@ export function trySolveMathExpression(query: string): string | null {
 export interface ConversationOptions {
   screenContext?: ScreenContextForPrompt & { imageDataUrl?: string };
   allowCloudScreen?: boolean;
+  skipManagedAi?: boolean;
 }
 
 export async function generateConversationalResponse(
@@ -135,16 +169,12 @@ export async function generateConversationalResponse(
     if (relevantMemories.length > 0 && typeof desktopBridge.touchMemories === 'function') {
       void desktopBridge.touchMemories(relevantMemories.map((m) => m.item.id)).catch(() => {});
     }
-    const basePersona = aiConfig?.systemPrompt?.trim() || getCharacterSystemPersona(aiConfig?.personality);
-    const langHint = buildMultilingualPromptHint(query);
     const screenCtx = convOptions?.screenContext;
     const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';
-    const systemWithMemory = [basePersona, 'Answer the latest request directly. Avoid unnecessary greetings and decorative emoji. Use history only when relevant.', langHint, memoryBlock]
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 2600);
+    const systemWithMemory = buildConversationSystemPrompt(query, aiConfig, memoryBlock);
     const normalizedQuery = normalizeCommandInput(query).normalized;
-    const promptWithScreen = screenBlock ? `${normalizedQuery}\n\n${screenBlock}` : normalizedQuery;
+    const originalPrompt = conversationPrompt(query);
+    const promptWithScreen = screenBlock ? `${originalPrompt}\n\n${screenBlock}` : originalPrompt;
     const convHistory = aiConfig?.useConversationContext === false
       ? undefined
       : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);
@@ -173,8 +203,8 @@ export async function generateConversationalResponse(
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
       });
-      if (!result.success || !result.reply) {
-        throw new Error((result.error || 'The local model did not reply.') + ' Local AI is optional. Start Ollama / LM Studio or switch AI Settings to Built-in for offline commands.');
+      if (!result.success || !result.reply || isUnhelpfulConversationReply(query, result.reply)) {
+        throw new Error((result.error || 'The local model did not provide a useful answer.') + ' Local AI is optional. Start Ollama / LM Studio or switch AI Settings to Built-in for offline commands.');
       }
       return result.reply;
     }
@@ -192,13 +222,13 @@ export async function generateConversationalResponse(
         systemPrompt: systemWithMemory,
         temperature: aiConfig.temperature
       });
-      if (!result.success || !result.reply) {
-        throw new Error((result.error || 'The cloud AI provider did not reply.') + ' Check your encrypted API key in AI Intelligence or switch to Built-in mode.');
+      if (!result.success || !result.reply || isUnhelpfulConversationReply(query, result.reply)) {
+        throw new Error((result.error || 'The cloud AI provider did not provide a useful answer.') + ' Check your encrypted API key in AI Intelligence or switch to Built-in mode.');
       }
       return result.reply;
     }
 
-    if (aiConfig?.provider === 'auto' || aiConfig?.provider === 'managed_local') {
+    if (!convOptions?.skipManagedAi && (aiConfig?.provider === 'auto' || aiConfig?.provider === 'managed_local')) {
       const managedStatus = typeof desktopBridge.getManagedAiStatus === 'function'
         ? await desktopBridge.getManagedAiStatus().catch(() => null)
         : null;
@@ -210,7 +240,7 @@ export async function generateConversationalResponse(
           temperature: aiConfig.temperature,
           imageDataUrl: ((managedStatus?.visionAvailable || managedStatus?.multimodal) && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
         }).catch(() => null);
-        if (res?.success && res.reply) {
+        if (res?.success && res.reply && !isUnhelpfulConversationReply(query, res.reply)) {
           return res.reply;
         }
         if (aiConfig?.provider === 'managed_local') {
