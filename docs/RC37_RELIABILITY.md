@@ -1,6 +1,6 @@
 # RC.37 reliability review
 
-RC.37 is a release candidate following the public RC.36 preview. Its source changes do not imply that an installer has been published.
+RC.37 was published as an unsigned Windows preview after the candidate and main-branch Windows release gates passed. [Release notes and installers](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.37).
 
 ## Changes
 - Keep original technical questions and code intact. Restrict shorthand normalization to whole-query social greetings and command routing; distinguish educational requests from desktop actions.
@@ -12,7 +12,7 @@ RC.37 is a release candidate following the public RC.36 preview. Its source chan
 - Address one moderate tooling advisory with a scoped semver override. The remaining 11 moderate advisories are in the packaging toolchain; do not force incompatible dependency downgrades.
 
 ## Verification
-The clean Linux dependency installation (Electron binary download skipped), 375 automated tests, TypeScript/Vite production build and high-severity dependency audit passed. Windows x64 and native ARM64 packaging, smoke tests and actual installer testing are mandatory release gates.
+The clean Linux dependency installation (Electron binary download skipped), 375 automated tests, TypeScript/Vite production build and high-severity dependency audit passed. Both the [candidate run](https://github.com/Syed-Nazeer-07/companio/actions/runs/50342222875) and [main release run](https://github.com/Syed-Nazeer-07/companio/actions/runs/50343588469) passed Windows x64 packaging and smoke testing, native Windows ARM64 smoke and end-to-end testing, and actual installer validation. The main release publication succeeded. Both direct asset URLs returned HTTP 200, and GitHub’s asset digests match the SHA-256 values in the release notes.
 
 ## Physical-device acceptance (still required)
 On a Snapdragon Windows 11 laptop:
