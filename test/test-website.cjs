@@ -7,16 +7,16 @@ const html = fs.readFileSync(path.join(__dirname, '../website/index.html'), 'utf
 const js = fs.readFileSync(path.join(__dirname, '../website/script.js'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, '../website/styles.css'), 'utf8');
 
-test('website provides discoverable live v1.1.0-rc.35 ARM64/x64 installers and unsigned guidance', () => {
+test('website provides discoverable live v1.1.0-rc.36 ARM64/x64 installers and unsigned guidance', () => {
   assert.match(html, /Download ARM64/);
   assert.match(html, /Download x64/);
   assert.match(html, /Snapdragon\/Windows on ARM laptops/);
   assert.match(html, /Intel\/AMD PCs/);
   assert.match(html, /Other versions/);
   assert.match(html, /no ZIP or GitHub sign-in needed/i);
-  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.35/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.35\/Companio-Setup-1\.1\.0-rc\.35-arm64\.exe/);
-  assert.match(html, /releases\/download\/v1\.1\.0-rc\.35\/Companio-Setup-1\.1\.0-rc\.35-x64\.exe/);
+  assert.match(html, /releases\/tag\/v1\.1\.0-rc\.36/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.36\/Companio-Setup-1\.1\.0-rc\.36-arm64\.exe/);
+  assert.match(html, /releases\/download\/v1\.1\.0-rc\.36\/Companio-Setup-1\.1\.0-rc\.36-x64\.exe/);
 });
 
 test('landing page stays a clearly labeled demonstration, uses Studio design system, and avoids user data collection', () => {
@@ -74,4 +74,13 @@ test('scrollspy follows actual section bounds on desktop and mobile, in both scr
   // The section begins below the header, but above the reading line.
   scroll(1910,'intelligence');
   assert.match(css,/\.nav-links a\[aria-current="location"\]::after/);
+});
+
+
+test('README, user guide and landing page expose the same release installer URLs', () => {
+  const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+  const guide = fs.readFileSync(path.join(__dirname, '../docs/user-guide.md'), 'utf8');
+  const urls = [...html.matchAll(/href="(https:\/\/github\.com\/Syed-Nazeer-07\/companio\/releases\/download\/[^" ]+\.exe)"/g)].map(m => m[1]);
+  assert.equal(urls.length, 2);
+  for (const url of urls) { assert.ok(readme.includes(url)); assert.ok(guide.includes(url)); }
 });

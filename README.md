@@ -56,14 +56,14 @@ Character designs reflect the redesigned vector artwork rendered live in Compani
 
 ## Download
 
-**Current Windows preview: v1.1.0-rc.28**
+**Current Windows preview: v1.1.0-rc.36**
 
 | Device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-arm64.exe) (`205.58 MiB`) |
-| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-x64.exe) (`211.70 MiB`) |
+| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.36/Companio-Setup-1.1.0-rc.36-arm64.exe) |
+| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.36/Companio-Setup-1.1.0-rc.36-x64.exe) |
 
-Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.28). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
+Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.36). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
 
 After installing, press **Ctrl + Shift + Space** to summon Companio. Select a character and use the command bar or microphone.
 
@@ -75,7 +75,7 @@ After installing, press **Ctrl + Shift + Space** to summon Companio. Select a ch
 - Take a screenshot.
 - Open Notepad and set volume to 45% (review required).
 
-Basic supported commands work offline with no API key or download. In RC.28, you can also enable **managed on-device local AI** (`Qwen 2.5 1.5B` / `Qwen 3 0.6B` / `Llama 3.2 1B` via loopback `llama.cpp` with SHA-256 verification and automatic health checks) or connect **optional cloud AI** (`OpenAI`, `Gemini`, `Anthropic`, `Groq`, `OpenRouter`, or a custom OpenAI-compatible endpoint) directly from setup or Control Center.
+Basic supported commands work offline with no API key or download. In RC.36, you can also enable **managed on-device local AI** (`Qwen 2.5 1.5B` / `Qwen 3 0.6B` / `Qwen 3 1.7B` via loopback `llama.cpp` with SHA-256 verification and automatic health checks) or connect **optional cloud AI** (`OpenAI`, `Gemini`, `Anthropic`, `Groq`, `OpenRouter`, or a custom OpenAI-compatible endpoint) directly from setup or Control Center.
 
 ## Build from source
 

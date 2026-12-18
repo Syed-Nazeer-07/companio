@@ -6,7 +6,7 @@
 
 ### Install a Windows preview
 
-Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.28/Companio-Setup-1.1.0-rc.28-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [rc.28 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.28). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
+Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.36/Companio-Setup-1.1.0-rc.36-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.36/Companio-Setup-1.1.0-rc.36-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [RC.36 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.36). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
 
 Choose the setup executable for your processor:
 
@@ -20,9 +20,9 @@ Preview installers are **unsigned**, and Windows SmartScreen may show an unrecog
 
 ## Voice and local AI
 
-**v1.1.0-rc.28 Windows preview:** The Windows ARM64 and x64 installer builds bundle an English offline Whisper speech engine and quantized model (`ggml-base.en-q5_1.bin`), plus optional one-click managed local LLM setup (`Qwen 2.5 1.5B` default) and 6 optional DPAPI-encrypted cloud providers. Official archive and model SHA-256 hashes are checked before packaging and after download. On first launch, choose Built-in Engine, Managed Local AI, or Cloud AI; **no Ollama, LM Studio, API key, or manual speech-model download** is required for supported desktop commands. For source-only `npm start` runs without packaged assets, Automatic voice falls back to installed Windows dictation. Existing installations using the old default Windows recognizer migrate to Automatic unless the user explicitly selected a newer preference.
+**v1.1.0-rc.36 Windows preview:** The Windows ARM64 and x64 installer builds bundle an English offline Whisper speech engine and quantized model (`ggml-base.en-q5_1.bin`), plus optional one-click managed local LLM setup (`Qwen 2.5 1.5B` default) and 6 optional DPAPI-encrypted cloud providers. Official archive and model SHA-256 hashes are checked before packaging and after download. On first launch, choose Built-in Engine, Managed Local AI, or Cloud AI; **no Ollama, LM Studio, API key, or manual speech-model download** is required for supported desktop commands. For source-only `npm start` runs without packaged assets, Automatic voice falls back to installed Windows dictation. Existing installations using the old default Windows recognizer migrate to Automatic unless the user explicitly selected a newer preference.
 
-- **Push to talk:** activate Companio, tap the microphone, and speak. New packaged builds use offline Whisper by default when its bundled engine is present. Audio is processed locally; it is not recorded in the background.
+- **Push to talk:** activate Companio, tap the microphone, and speak. New packaged builds use offline Whisper by default when its bundled engine is present. Audio is processed locally; it is not recorded in the background. Use **Done** to finish dictation and review the transcript, **Cancel** to discard the recording, or **Stop** to interrupt spoken playback.
 - **Low-risk hands-free commands:** supported, exact one-step commands such as **Open YouTube**, **Open Calculator** and **Take a screenshot** can be sent directly after recognition. Unknown websites, searches, multi-step actions, and sensitive operations still show an editable transcript and may require approval.
 - **Accurate feedback:** screenshot success requires a verified saved PNG, while opening a website only verifies that Windows received the browser request.
 - **Voice settings:** Control Center → Voice Settings includes a microphone test, recognition-language setting, a Windows dictation override, optional manual Whisper file selection, and individually tuned character voices.
@@ -56,7 +56,7 @@ For voice or desktop problems, include your Windows version, processor architect
 
 ## Installation and troubleshooting
 
-This repository contains RC.28 source improvements; verify published GitHub release assets and checksums before comparing against older tags.
+This repository contains RC.36 source improvements; verify published GitHub release assets and checksums before comparing against older tags.
 
 - **Installer text sharpness & AI selection:** The NSIS setup wizard declares native DPI awareness (`ManifestDPIAware true`) and lets you choose *Install Local AI Now*, *Download AI Later*, or *Cloud AI* without bundling multi-gigabyte model weights inside the setup executable. Keep Windows protections enabled if SmartScreen prompts for an unsigned publisher.
 - **Windows says “protected your PC”:** the publicly distributed Windows preview is unsigned. SmartScreen reflects publisher reputation; verify the SHA-256 digest on the official GitHub Release before running. Never disable Microsoft Defender.
