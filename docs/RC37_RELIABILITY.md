@@ -8,10 +8,11 @@ RC.37 is a release candidate following the public RC.36 preview. Its source chan
 - Exclude failed, cancelled, blocked and unhelpful turns from conversational context.
 - Serialize managed-runtime requests and cancellation, including requests queued while the model is starting. Bound health polling and avoid changing the runtime config during an active chat.
 - Prevent outdated voice callbacks from changing the current interaction; suppress future speech chunks after Stop, and prevent continuous listening from rearming between parts of an unfinished response or after manual Done.
+- Derive the visible dashboard build identifier from the actual package version, with a packaged E2E assertion.
 - Address one moderate tooling advisory with a scoped semver override. The remaining 11 moderate advisories are in the packaging toolchain; do not force incompatible dependency downgrades.
 
 ## Verification
-The clean Linux dependency installation (Electron binary download skipped), 374 automated tests, TypeScript/Vite production build and high-severity dependency audit passed. Windows x64 and native ARM64 packaging, smoke tests and actual installer testing are mandatory release gates.
+The clean Linux dependency installation (Electron binary download skipped), 375 automated tests, TypeScript/Vite production build and high-severity dependency audit passed. Windows x64 and native ARM64 packaging, smoke tests and actual installer testing are mandatory release gates.
 
 ## Physical-device acceptance (still required)
 On a Snapdragon Windows 11 laptop:
