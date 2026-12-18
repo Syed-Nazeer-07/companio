@@ -56,6 +56,7 @@ const desktopAPI = {
 
   // Native Speech
   startNativeSpeech: (timeoutSec = 5, language = 'en-IN') => ipcRenderer.invoke('start-native-speech', { timeoutSec, language }),
+  finishNativeSpeech: () => ipcRenderer.invoke('finish-native-speech'),
   cancelNativeSpeech: () => ipcRenderer.invoke('cancel-native-speech'),
   getWhisperStatus: () => ipcRenderer.invoke('whisper-status'),
   chooseWhisperFile: (kind) => ipcRenderer.invoke('whisper-choose-file', kind),

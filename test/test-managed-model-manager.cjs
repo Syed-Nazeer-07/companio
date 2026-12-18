@@ -254,3 +254,28 @@ test('authoritative operation state blocks concurrent installs/switches and clea
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+
+test('legacy vision selection, recommended reset and deletion never select vision as the chat model', () => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'companio-model-routing-'));
+  try {
+    const mgr=new ManagedModelManager({userData:tmp,arch:'arm64'});
+    const installed=new Set(['smolvlm-500m','qwen2.5-1.5b']);
+    mgr.isModelInstalled=id=>installed.has(id);
+    mgr.isRuntimeInstalled=()=>true;
+    mgr.getRuntimeExecutablePath=()=>path.join(tmp,'llama-server.exe');
+    mgr.writeConfig({activeModelId:'smolvlm-500m'});
+    assert.equal(mgr.getStatus().activeModelId,'qwen2.5-1.5b');
+    assert.equal(mgr.listModels().find(m=>m.active)?.id,'qwen2.5-1.5b');
+    assert.equal(mgr.getActiveRuntimeConfig().modelId,'qwen2.5-1.5b');
+    assert.equal(mgr.getActiveRuntimeConfig({vision:true}).modelId,'smolvlm-500m');
+    assert.equal(mgr.setActiveModel('smolvlm-500m').success,false);
+    assert.equal(mgr.restoreRecommendedDefaults().activeModelId,'qwen2.5-1.5b');
+    installed.delete('qwen2.5-1.5b');
+    assert.equal(mgr.deleteModel('qwen2.5-1.5b').activeModelId,null);
+    assert.equal(mgr.restoreRecommendedDefaults().activeModelId,null);
+    assert.equal(mgr.getActiveRuntimeConfig(),null);
+    assert.equal(mgr.getActiveRuntimeConfig({vision:true}).modelId,'smolvlm-500m');
+    assert.equal(mgr.listModels().some(m=>m.active),false);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});

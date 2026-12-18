@@ -82,6 +82,8 @@ export class SpeechService {
   private listenToken = 0;
   private activeSpeechFinish: (() => void) | null = null;
   private whisperCapture: LocalWhisperRecorder | null = null;
+  private whisperTranscribing = false;
+  private nativeListening = false;
   private isSpeakingNow = false;
   private speechGeneration = 0;
   private speechQueue: { text: string; options: SpeakOptions }[] = [];
@@ -183,6 +185,7 @@ export class SpeechService {
         });
         if (!active()) return;
         if (this.whisperCapture === capture) this.whisperCapture = null;
+        this.whisperTranscribing = true;
         onInterim('Transcribing locally with Whisper…');
         const whisperLang = mapLocaleToWhisperLanguage(recognitionLanguage);
         const result = whisperLang === 'en'
@@ -209,6 +212,7 @@ export class SpeechService {
         const nativeLang = (recognitionLanguage === 'auto' || recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN')
           ? 'en-IN'
           : recognitionLanguage;
+        this.nativeListening = true;
         const res = await desktopBridge.startNativeSpeech(9, nativeLang);
         if (!active()) return; // Discard transcripts from cancelled sessions.
         if (res.success && res.text?.trim()) {
@@ -290,10 +294,33 @@ export class SpeechService {
     }
   }
 
+  /** Finish without dropping audio. Undefined means the session has already ended or changed. */
+  async finishListening(): Promise<boolean | undefined> {
+    if (!this.isListening) return undefined;
+    const token = this.listenToken;
+    if (this.whisperTranscribing) return true;
+    if (this.whisperCapture) return this.whisperCapture.finish();
+    if (this.nativeListening) {
+      let accepted = false;
+      try {
+        const result = await desktopBridge.finishNativeSpeech();
+        accepted = result.success && result.finishing === true;
+      } catch { /* A failed IPC must not be presented as successful finalization. */ }
+      if (!this.isListening || token !== this.listenToken) return undefined;
+      return accepted;
+    }
+    if (this.recognition && !isNativeDesktop()) {
+      try { this.recognition.stop(); return true; } catch { return false; }
+    }
+    return false;
+  }
+
   stopListening(cancelNative = true): void {
     const wasListening = this.isListening;
     this.listenToken++;
     this.isListening = false;
+    this.nativeListening = false;
+    this.whisperTranscribing = false;
     if (cancelNative) {
       this.whisperCapture?.cancel();
       this.whisperCapture = null;

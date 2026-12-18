@@ -400,7 +400,7 @@ export const StudioCharacter: React.FC<Props> = ({
       data-accent-color={customAccent || model.palette.accent}
       className={`studio-character ${animation}`}
     >
-      <image href={`${import.meta.env.BASE_URL}characters/${model.id}.svg`} width="160" height="180" />
+      <image href={`${import.meta.env.BASE_URL}characters/${model.id}.svg?v=rc35-ginger`} width="160" height="180" />
       {opticsNode}
     </svg>
   );

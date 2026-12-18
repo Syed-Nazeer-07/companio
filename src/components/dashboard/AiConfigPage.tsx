@@ -18,7 +18,6 @@ import {
   HardDrive,
   FolderOpen,
   BatteryCharging,
-  Sparkles,
   Wrench
 } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
@@ -67,6 +66,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
   // Live test chat
   const [testPrompt, setTestPrompt] = useState<string>('Give me one short productivity tip.');
   const [testReply, setTestReply] = useState<string | null>(null);
+  const [testedModel, setTestedModel] = useState<string | null>(null);
   const [isTestingPrompt, setIsTestingPrompt] = useState<boolean>(false);
   const activeStreamIdRef = useRef<string | null>(null);
 
@@ -197,7 +197,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
       setManagedProgress(null);
       await refreshManagedStatus();
       if (res?.success) {
-        onUpdateSettings({ ai: { ...settings.ai, managedModelId: targetId } });
+        if (targetId !== 'smolvlm-500m') onUpdateSettings({ ai: { ...settings.ai, managedModelId: targetId } });
         setManagedFeedback({ kind: 'success', text: `Local AI ready (${targetId}). Inference works completely offline.` });
       } else if (res?.paused) {
         setManagedFeedback({ kind: 'info', text: 'Download paused safely. Click Resume anytime to continue.' });
@@ -222,6 +222,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
       setManagedProgress(null);
       await refreshManagedStatus();
       if (res?.success) {
+        if (modelId !== 'smolvlm-500m') onUpdateSettings({ ai: { ...settings.ai, managedModelId: modelId } });
         setManagedFeedback({ kind: 'success', text: `Model ${modelId} verified and ready.` });
       } else if (res?.paused) {
         setManagedFeedback({ kind: 'info', text: 'Download paused safely.' });
@@ -330,6 +331,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
     }
     setIsTestingPrompt(true);
     setTestReply(null);
+    setTestedModel(null);
     const reqId = 'test_' + Date.now();
     activeStreamIdRef.current = reqId;
     try {
@@ -357,6 +359,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
               temperature: settings.ai.temperature,
               systemPrompt: settings.ai.systemPrompt
             });
+      if (isManagedMode && 'modelId' in result && typeof result.modelId === 'string') setTestedModel(result.modelId);
       setTestReply(result.success && result.reply
         ? result.reply
         : 'AI status: ' + (result.error || 'No reply received.'));
@@ -452,7 +455,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
   );
 
   const renderModelRow = (model: any) => {
-    const isActive = (managedStatus?.activeModelId || settings.ai.managedModelId) === model.id;
+    const isActive = !model.multimodal && (managedStatus?.activeModelId || settings.ai.managedModelId) === model.id;
     return (
       <div
         key={model.id}
@@ -490,7 +493,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
             </ActionButton>
           ) : (
             <>
-              {!isActive && (
+              {!isActive && !model.multimodal && (
                 <ActionButton
                   variant="primary"
                   size="sm"
@@ -544,7 +547,6 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           }`}
         >
           <div className="flex items-center gap-2 mb-1">
-            <Sparkles className="w-4 h-4 text-[var(--studio-accent)] shrink-0" />
             <span className="text-xs font-semibold text-[var(--studio-ink)]">Automatic</span>
           </div>
           <p className="text-[11px] text-[var(--studio-muted)] leading-snug">
@@ -842,7 +844,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 {testReply && (
                   <div className="p-3 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs text-[var(--studio-ink)]">
                     <span className="font-semibold block mb-1">
-                      Companio ({managedStatus?.activeModelId || settings.ai.managedModelId || 'On-device AI'}):
+                      Companio ({testedModel || 'model not reported'}):
                     </span>
                     <p className="leading-relaxed whitespace-pre-wrap text-[var(--studio-muted)]">{testReply}</p>
                   </div>

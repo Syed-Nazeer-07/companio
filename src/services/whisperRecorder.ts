@@ -44,9 +44,17 @@ export class LocalWhisperRecorder {
   private cancelled = false;
   private request = 0;
   private pendingCancellation: ((error: Error) => void) | null = null;
+  private finishCapture: (() => void) | null = null;
+
+  finish(): boolean {
+    if (!this.finishCapture || this.cancelled || this.stopping) return false;
+    this.finishCapture();
+    return true;
+  }
 
   cancel() {
     this.cancelled = true;
+    this.finishCapture = null;
     ++this.request;
     if(this.monitor){clearInterval(this.monitor);this.monitor=null;}
     if(this.recorder?.state === 'recording') {
@@ -106,7 +114,10 @@ export class LocalWhisperRecorder {
         const settle=async(error?:Error)=>{
           if(finished)return;finished=true;
           if (stopWatchdog) { clearTimeout(stopWatchdog); stopWatchdog = null; }
-          if (this.pendingCancellation === cancelPending) this.pendingCancellation = null;
+          if (this.pendingCancellation === cancelPending) {
+            this.pendingCancellation = null;
+            this.finishCapture = null;
+          }
           if(this.monitor)clearInterval(this.monitor);
           this.monitor=null;
           stream.getTracks().forEach(track=>track.stop());
@@ -147,6 +158,7 @@ export class LocalWhisperRecorder {
           }
         };
         this.pendingCancellation = cancelPending;
+        this.finishCapture = () => { heardSpeech = true; finishRecording(); };
         recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
         recorder.onerror=()=>{finishRecording();void settle(Error('Microphone recorder encountered an error.'));};
         recorder.onstop=()=>{void settle();};

@@ -603,3 +603,7 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Consistent accessible keyboard focus without an unrelated orange outline. */
+.control-center button:focus-visible, .control-center a:focus-visible, .setup-bootstrapper button:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.control-center button:focus:not(:focus-visible), .setup-bootstrapper button:focus:not(:focus-visible) { outline: none; }

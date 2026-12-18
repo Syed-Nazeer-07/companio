@@ -33,6 +33,7 @@ interface CompanioDesktopAPI {
   onGlobalShortcutToggle?: (callback: () => void) => () => void;
   onGlobalShortcutDismiss?: (callback: () => void) => () => void;
   startNativeSpeech?: (timeoutSec?: number, language?: string) => Promise<{ success: boolean; text?: string; confidence?: number; language?: string; alternatives?: string[]; silence?: boolean; cancelled?: boolean; error?: string }>;
+  finishNativeSpeech?: () => Promise<{ success: boolean; finishing?: boolean }>;
   cancelNativeSpeech?: () => Promise<any>;
   getWhisperStatus?: () => Promise<{supported:boolean; arch?:string; configured:boolean; multilingual?:boolean; busy:boolean; executable:string|null; model:string|null; message:string; models?:Array<{id:string;label:string;multilingual:boolean;languages:string[];file:string;minBytes:number;maxBytes:number;installed:boolean;bytes:number}>; binaryDownload?:{downloading:boolean;received:number;total:number};download?:{downloading:boolean;received:number;total:number;id?:string}}>;
   chooseWhisperFile?: (kind:'binary'|'model') => Promise<{success:boolean; cancelled?:boolean; configured?:boolean; error?:string}>;
@@ -427,6 +428,10 @@ export const desktopBridge = {
     return { success: false, error: 'Native speech only available in desktop Electron mode.' };
   },
 
+  async finishNativeSpeech() {
+    const api = getDesktopAPI();
+    return api?.finishNativeSpeech ? await api.finishNativeSpeech() : { success: false, finishing: false };
+  },
   async cancelNativeSpeech() {
     const api = getDesktopAPI();
     if (api?.cancelNativeSpeech) return await api.cancelNativeSpeech();

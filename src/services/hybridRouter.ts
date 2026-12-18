@@ -766,7 +766,7 @@ export function generateBuiltInCharacterReply(
       ], query, seed)
     };
   }
-  if (/^(?:hi+|hello+|hey+|yo+|hola|helo+)[!.\s]*$/i.test(q) || /\b(?:hello|hey there|hi there)\b/.test(q)) {
+  if (/^(?:hi+|hello+|hey+|yo+|hola|helo+)[!.\s]*$/i.test(q) || /^(?:hello|hey there|hi there)[!.\s]*$/.test(q)) {
     return { requestType: 'conversation', reactionId: 'happy', reply: `Hello! ${greetLine}` };
   }
   if (/^(?:give me |tell me |share )?(?:a )?(?:motivational|inspirational) quote[.!?]?$/i.test(q)) {
