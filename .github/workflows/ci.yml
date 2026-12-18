@@ -42,6 +42,8 @@ jobs:
         run: npm ci
       - name: Enforce no high or critical dependency advisories
         run: npm audit --audit-level=high
+      - name: Enforce clean production dependency audit
+        run: npm audit --omit=dev --audit-level=low
       - name: Validate IPC and shortcut tests
         run: npm run test:unit
       - name: Typecheck and production bundle
@@ -71,7 +73,7 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:'))
     needs: [verify, package-preview]
     runs-on: windows-11-arm
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.electron-builder-cache
     steps:
@@ -98,6 +100,12 @@ jobs:
       - name: Prepare verified ARM64 offline voice runtime
         shell: pwsh
         run: node scripts/prepare-bundled-voice.cjs arm64
+      - name: Run real offline speech transcription on ARM64
+        timeout-minutes: 5
+        run: node scripts/test-offline-inference.cjs voice
+      - name: Download, verify and exercise the recommended local AI model on ARM64
+        timeout-minutes: 18
+        run: node scripts/test-offline-inference.cjs model
       - name: Package native ARM64 app for smoke test
         shell: pwsh
         run: |
@@ -160,6 +168,10 @@ jobs:
       - name: Include verified offline voice engine and model
         shell: pwsh
         run: node scripts/prepare-bundled-voice.cjs ${{ matrix.arch }}
+      - name: Run real offline speech transcription on x64
+        if: matrix.arch == 'x64'
+        timeout-minutes: 5
+        run: node scripts/test-offline-inference.cjs voice
       - name: Package installer only
         shell: pwsh
         run: |
@@ -220,6 +232,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] || { echo "Only RC versions may use the unsigned preview publisher."; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           for arch in arm64 x64; do
             test -s "release-artifacts/Companio-$arch/Companio-Setup-$version-$arch.exe"
@@ -229,7 +242,7 @@ jobs:
           {
             echo "# Companio v$version — Windows preview"
             echo
-            echo "Unsigned pre-release for Windows 11. This build passed unit tests, packaged x64 verification and native Windows ARM64 smoke testing."
+            echo "Unsigned pre-release for Windows 11. This build passed unit tests, packaged x64 verification, native ARM64 end-to-end and exact installer tests, actual offline speech transcription on x64 and ARM64, and real CPU inference with the recommended local model on ARM64."
             echo "Choose **ARM64** for Snapdragon-based Windows laptops, or **x64** for Intel/AMD."
             echo "Downloads below are direct files; a GitHub account is not required."
             echo "Offline voice transcription is bundled for Windows ARM64 and x64; users do not need to set up Ollama or download a speech model for basic commands."

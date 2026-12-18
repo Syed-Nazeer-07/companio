@@ -72,7 +72,7 @@ Useful scripts:
 | `npm run dist:arm64` | Package an ARM64 Windows NSIS installer |
 | `npm run dist:portable` | Build an optional portable package |
 
-Windows installer output is written under `release/`. The GitHub Actions [CI workflow](../.github/workflows/ci.yml) runs the automated build/security checks; the [release workflow](../.github/workflows/release.yml) prepares architecture-specific installers. Passing CI does not guarantee that voice recognition, browser automation, or startup has been verified on every physical device.
+Windows installer output is written under `release/`. The GitHub Actions [CI workflow](../.github/workflows/ci.yml) runs the automated build/security checks; the [manual artifact workflow](../.github/workflows/release.yml) prepares architecture-specific installers without publishing them. Passing CI does not guarantee that voice recognition, browser automation, or startup has been verified on every physical device.
 
 ### Project structure
 
@@ -97,8 +97,8 @@ companio/
 
 ### Pre-release verification
 
-Before publishing updated installers, CI runs unit tests, a TypeScript build, packaged UI smoke checks, native ARM64 smoke checks, and bounded silent-install tests with setup timing on Windows runners. Real-world microphone accuracy, Defender scanning overhead, and laptop thermals still require real-device validation. Production code signing remains outstanding; a green CI run is not evidence that every Windows machine is supported.
+Before publishing updated installers, CI runs unit tests, a TypeScript build, packaged UI smoke checks, native ARM64 smoke checks, and bounded silent-install tests with setup timing on Windows runners, real bundled Whisper transcription on x64 and ARM64, and real recommended-model CPU inference on ARM64. Real-world microphone accuracy, Defender scanning overhead, and laptop thermals still require real-device validation. Production code signing remains outstanding; a green CI run is not evidence that every Windows machine is supported.
 
 ## Release process
 
-Keep application changes and release publication separate. The release workflow verifies that a version tag matches package.json, runs regression tests and dependency checks, packages both architectures, verifies checksums, and publishes preview installers for RC tags. Before updating the website or README download links, confirm the release assets actually exist. Do not delete releases referenced by current links. Preserve historical tags and a known-good rollback build.
+Keep application changes and release publication separate. A release commit on main (message beginning with `release:`) triggers the single verified preview publisher in CI; only package versions matching `X.Y.Z-rc.N` can be published there. The manual artifact workflow can build and checksum installers without publishing them. Stable publication needs a separately approved, signed and physically validated distribution process. Before updating the website or README download links, confirm the release assets actually exist. Do not delete releases referenced by current links. Preserve historical tags and a known-good rollback build.

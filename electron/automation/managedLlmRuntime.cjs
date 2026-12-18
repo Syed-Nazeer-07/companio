@@ -608,38 +608,60 @@ class ManagedLlmRuntime {
         let genStart = null;
         let finalTimings = null;
 
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split(/\r?\n/);
-          buffer = lines.pop() || '';
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line || !line.startsWith('data:')) continue;
-            const payload = line.slice(5).trim();
-            if (payload === '[DONE]') continue;
-            let parsed;
-            try { parsed = JSON.parse(payload); } catch { continue; }
-            if (parsed?.timings) finalTimings = parsed.timings;
-            const delta = parsed?.choices?.[0]?.delta?.content;
-            if (typeof delta === 'string' && delta.length > 0) {
-              completionTokens += 1;
-              fullText += delta;
-              const visible = stripThinkingContent(fullText, { streaming: true });
-              if (visible.length > emittedLen) {
-                if (ttftMs === null) {
-                  ttftMs = Date.now() - t0;
-                  genStart = Date.now();
-                }
-                const chunk = visible.slice(emittedLen);
-                emittedLen = visible.length;
-                if (typeof onToken === 'function') {
-                  try { onToken(chunk, visible); } catch {}
-                }
+        let completed = false;
+        const consumeLine = (rawLine) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') {
+            completed = true;
+            return;
+          }
+          let parsed;
+          try { parsed = JSON.parse(payload); }
+          catch { throw new Error('Local AI returned a malformed streaming event.'); }
+          if (parsed?.error) throw new Error('Local AI returned a streaming error.');
+          if (parsed?.timings) finalTimings = parsed.timings;
+          const choice = parsed?.choices?.[0];
+          const delta = choice?.delta?.content;
+          if (typeof delta === 'string' && delta.length > 0) {
+            completionTokens += 1;
+            fullText += delta;
+            if (fullText.length > 65536) throw new Error('Local AI response exceeded its size limit.');
+            const visible = stripThinkingContent(fullText, { streaming: true });
+            if (visible.length > emittedLen) {
+              if (ttftMs === null) {
+                ttftMs = Date.now() - t0;
+                genStart = Date.now();
+              }
+              const chunk = visible.slice(emittedLen);
+              emittedLen = visible.length;
+              if (typeof onToken === 'function') {
+                try { onToken(chunk, visible); } catch {}
               }
             }
           }
+          // A clean finish reason is also valid for servers that omit [DONE].
+          if (choice?.finish_reason === 'stop' || choice?.finish_reason === 'length') completed = true;
+        };
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) {
+              buffer += decoder.decode();
+              if (buffer.trim()) consumeLine(buffer);
+              break;
+            }
+            buffer += decoder.decode(value, { stream: true });
+            if (buffer.length > 262144) throw new Error('Local AI streaming event exceeded its size limit.');
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const line of lines) consumeLine(line);
+          }
+          if (!completed) throw new Error('Local AI connection closed before the response finished.');
+        } finally {
+          try { await reader.cancel(); } catch {}
+          try { reader.releaseLock(); } catch {}
         }
 
         const totalMs = Date.now() - t0;
