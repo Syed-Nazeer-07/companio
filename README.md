@@ -56,14 +56,14 @@ Character designs reflect the redesigned vector artwork rendered live in Compani
 
 ## Download
 
-**Current Windows preview: v1.1.0-rc.37**
+**Current Windows preview: v1.1.0-rc.38**
 
 | Device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-arm64.exe) |
-| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-x64.exe) |
+| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-arm64.exe) |
+| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-x64.exe) |
 
-Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.37). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
+Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.38). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
 
 After installing, press **Ctrl + Shift + Space** to summon Companio. Select a character and use the command bar or microphone.
 
