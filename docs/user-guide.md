@@ -6,7 +6,7 @@
 
 ### Install a Windows preview
 
-Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [RC.36 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.37). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
+Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.37/Companio-Setup-1.1.0-rc.37-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [RC.37 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.37). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
 
 Choose the setup executable for your processor:
 

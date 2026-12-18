@@ -47,6 +47,16 @@ function createMockLlamaServerScript(dir) {
             }, 4000);
             return;
           }
+          if (userMsg.includes('__TRUNCATED__')) {
+            res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+            res.end('data: {"choices":[{"delta":{"content":"Incomplete answer"}}]}\\n\\n');
+            return;
+          }
+          if (userMsg.includes('__FINISH_REASON__')) {
+            res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+            res.end('data: {"choices":[{"delta":{"content":"Complete"},"finish_reason":"stop"}]}');
+            return;
+          }
           if (parsed.stream) {
             res.writeHead(200, { 'Content-Type': 'text/event-stream' });
             res.write('data: {"choices":[{"delta":{"content":"Hello "}}]}\\n\\n');
@@ -122,6 +132,14 @@ test('ManagedLlmRuntime secures loopback server with Bearer token, streams token
     assert.equal(streamed.reply, 'Hello Companio!');
     assert.deepEqual(tokens, ['Hello ', 'Companio!']);
     assert.equal(streamed.tokensPerSec, 42.5);
+
+    const truncated = await runtime.chat({ prompt: '__TRUNCATED__', stream: true });
+    assert.equal(truncated.success, false);
+    assert.match(truncated.error, /closed before the response finished/);
+    const completedAtEof = await runtime.chat({ prompt: '__FINISH_REASON__', stream: true });
+    assert.equal(completedAtEof.success, true);
+    assert.equal(completedAtEof.reply, 'Complete');
+
 
     // Request cancellation aborts in-flight stream cleanly
     const slowPromise = runtime.chat({ prompt: '__SLOW_ABORT__', stream: true });
