@@ -219,3 +219,38 @@ test('SpeechBubble exposes subtle source label and fallback recovery hint even o
   assert.match(bubbleSrc, /Basic/);
   assert.match(bubbleSrc, /\{activePlan\?\.recoveryHint && \(/);
 });
+
+
+test('conversational inference preserves technical text and a bounded useful answer budget', async () => {
+  let opts;
+  const {planner} = createPlannerHarness({managedStatus:{ready:true},chatManagedAi:async payload=>{opts=payload;return {success:true,reply:'The variable u holds the input value.'};}});
+  const prompt='Explain why u = v + 1 in Python';
+  const plan=await planner.planTask(prompt,{provider:'managed_local',personality:'boba',systemPrompt:'Keep the tone calm.',temperature:0.4});
+  assert.equal(plan.source,'managed_local');
+  assert.equal(opts.prompt,prompt);
+  assert.equal(opts.maxTokens,320);
+  assert.match(opts.systemPrompt,/Answer the latest user message directly/);
+  assert.match(opts.systemPrompt,/Boba:/);
+  assert.match(opts.systemPrompt,/Keep the tone calm/);
+  assert.equal(plan.steps.length,0);
+});
+
+test('a greeting-only model answer to a factual question is surfaced as a fallback, not a successful AI reply',async()=>{
+  const h=createPlannerHarness({managedStatus:{ready:true},chatManagedAi:async()=>({success:true,reply:'Hi!'})});
+  const plan=await h.planner.planTask('Explain binary search',{provider:'managed_local',personality:'sparky'});
+  assert.equal(plan.source,'builtin');
+  assert.match(plan.recoveryHint,/did not answer the latest request/i);
+  assert.notEqual(plan.finalMessage,'Hi!');
+  assert.equal(h.getChatManagedCalls(),1);
+  const greeting=await h.planner.planTask('Hello',{provider:'managed_local'});
+  assert.equal(greeting.source,'managed_local');
+  assert.equal(greeting.finalMessage,'Hi!');
+});
+
+test('an unavailable explicitly selected managed model returns an honest Basic-mode response',async()=>{
+  const h=createPlannerHarness({managedStatus:{ready:false}});
+  const plan=await h.planner.planTask('Explain recursion',{provider:'managed_local'});
+  assert.equal(plan.source,'builtin');
+  assert.match(plan.recoveryHint,/not ready/i);
+  assert.equal(h.getChatManagedCalls(),0);
+});

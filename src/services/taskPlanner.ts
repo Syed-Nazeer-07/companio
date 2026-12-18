@@ -2,12 +2,11 @@ import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
 import { parseWebCommand } from './webCommandParser';
-import { generateConversationalResponse, recentConversation, trySolveMathExpression } from './conversationContext';
+import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
 import {
-  buildMultilingualPromptHint,
   buildSafeScreenPromptBlock,
   detectBlockedOrInjectedQuery,
   detectClarificationRequest,
@@ -15,7 +14,6 @@ import {
   detectUnsupportedRequest,
   generateBuiltInCharacterReply,
   getCharacterSystemPersona,
-  hasExplicitDesktopActionCue,
   interpretBuiltInNaturalCommand,
   tryOfflineContextualReply,
   trySafeContextualReplay
@@ -316,7 +314,7 @@ export class TaskPlanner {
         };
       }
       const managedResult = await this.planViaManagedAiWithStatus(
-        normalizedQuery,
+        query,
         aiConfig,
         planId,
         recentMsgs,
@@ -348,9 +346,10 @@ export class TaskPlanner {
         };
       }
 
-      const replyText = await this.generateConversationalResponse(normalizedQuery, aiConfig, {
+      const replyText = await this.generateConversationalResponse(query, aiConfig, {
         screenContext: screenCtx,
-        allowCloudScreen: screenLookup.allowCloudScreen
+        allowCloudScreen: screenLookup.allowCloudScreen,
+        skipManagedAi: aiConfig?.provider === 'auto' || aiConfig?.provider === 'managed_local'
       });
       return {
         id: planId,
@@ -1410,7 +1409,7 @@ export class TaskPlanner {
           createdAt: Date.now()
         };
       }
-      const managedResult = await this.planViaManagedAiWithStatus(normalizedQuery, aiConfig, planId, recentMsgs, planOptions);
+      const managedResult = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs, planOptions);
       if (managedResult.plan) return { ...managedResult.plan, query };
       managedFallback = { attempted: managedResult.attempted, error: managedResult.error };
     }
@@ -1444,9 +1443,10 @@ export class TaskPlanner {
     }
 
     const conversationalReply = steps.length === 0
-      ? await this.generateConversationalResponse(normalizedQuery, aiConfig, {
+      ? await this.generateConversationalResponse(query, aiConfig, {
           screenContext: screenCtx,
-          allowCloudScreen: screenLookup.allowCloudScreen
+          allowCloudScreen: screenLookup.allowCloudScreen,
+          skipManagedAi: aiConfig?.provider === 'auto' || aiConfig?.provider === 'managed_local'
         })
       : undefined;
 
@@ -1514,29 +1514,27 @@ export class TaskPlanner {
         ? (aiConfig.personality.charAt(0).toUpperCase() + aiConfig.personality.slice(1))
         : 'Sparky';
       const characterPersona = getCharacterSystemPersona(aiConfig?.personality);
-      const langHint = buildMultilingualPromptHint(query);
       const screenCtx = planOptions?.screenContext;
       const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';
-      const promptWithScreen = screenBlock ? `${query}\n\n${screenBlock}` : query;
-      const allowActions = !screenBlock && (isCommandRequest(query) || hasExplicitDesktopActionCue(query));
+      const originalPrompt = conversationPrompt(query);
+      const promptWithScreen = screenBlock ? `${originalPrompt}\n\n${screenBlock}` : originalPrompt;
+      const normalized = normalizeCommandInput(query).normalized;
+      // Broad keywords such as "search", "CPU", or "Python open" are not
+      // authorization to generate a desktop action. Natural commands already
+      // have a deterministic parser; only intentional command requests may plan tools.
+      const allowActions = !screenBlock && isCommandRequest(normalized);
 
       // Fast direct chat path for pure conversational & screen-understanding queries avoids GBNF action schema overhead
       // and guarantees untrusted screen text can never emit executable desktop tool calls.
       if (!allowActions && typeof desktopBridge.chatManagedAi === 'function') {
-        const customPrompt = aiConfig?.systemPrompt?.trim();
-        const systemPrompt = [
-          customPrompt || `You are ${characterPersona}.`,
-          'Answer the latest user request directly. Use earlier turns only when relevant. Do not repeat greetings or add decorative emoji. Do not claim you executed tools.',
-          langHint,
-          memoryBlock ? `Relevant user context:\n${memoryBlock}` : ''
-        ].filter(Boolean).join('\n\n');
+        const systemPrompt = buildConversationSystemPrompt(query, aiConfig, memoryBlock);
 
         const chatRes = await desktopBridge.chatManagedAi({
           prompt: promptWithScreen,
           history,
           systemPrompt,
           temperature: aiConfig?.temperature ?? 0.6,
-          maxTokens: screenBlock ? 220 : 140,
+          maxTokens: screenBlock || /\b(?:explain|compare|describe|why|how|steps|example|code|summari[sz]e)\b/i.test(query) ? 320 : 200,
           stream: Boolean(planOptions?.stream),
           requestId: planOptions?.requestId,
           imageDataUrl: ((status?.visionAvailable || status?.multimodal) && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
@@ -1563,8 +1561,8 @@ export class TaskPlanner {
         }
         const rawReply = String(chatRes.reply || '');
         const cleanedReply = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-        if (!cleanedReply) {
-          return { plan: null, attempted: true, error: 'On-device AI returned an empty response.' };
+        if (isUnhelpfulConversationReply(query, cleanedReply)) {
+          return { plan: null, attempted: true, error: 'On-device AI did not answer the latest request. Try again or choose a more capable model.' };
         }
         const builtInMeta = generateBuiltInCharacterReply(query, {
           characterId: aiConfig?.personality,
