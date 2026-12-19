@@ -6,7 +6,7 @@
 
 ### Install a Windows preview
 
-Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [RC.38 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.38). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
+Download [Companio ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-arm64.exe) for Snapdragon/Windows on ARM or [Companio x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-x64.exe) for Intel/AMD Windows. Both are direct GitHub Release installer files. For integrity, check the SHA-256 values on the [RC.39 release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.39). These are **unsigned preview builds** and Windows may show a publisher-reputation warning.
 
 Choose the setup executable for your processor:
 
@@ -18,12 +18,18 @@ Preview installers are **unsigned**, and Windows SmartScreen may show an unrecog
 > [!NOTE]
 > The browser-only Vite preview displays the interface but **cannot perform native Windows actions**. Use the Electron desktop app when testing automation.
 
+## Home shortcuts and automation tools
+
+The Control Center Home page has shortcuts for YouTube, ChatGPT, Gmail, GitHub, WhatsApp, Google Drive, Google Docs, Google Calendar, Outlook, OneDrive, Spotify and Calculator. The five productivity websites also support exact voice/text launch commands, such as **Open Google Calendar**. These commands only request the browser to open a fixed destination; they do not sign in, read, send or modify account data.
+
+Open **Automation & Tools**, search or filter the catalog, select a tool, and supply the requested parameters before selecting **Run action**. No sample input is executed by default. `Verified` means the supported result was confirmed; `Unverified` means the action was dispatched without confirmation of completion. Sensitive operations (including screenshot and clipboard access) and chat utilities use the companion's review flow instead of direct catalog execution.
+
 ## Voice and local AI
 
-**v1.1.0-rc.38 Windows preview:** The Windows ARM64 and x64 installer builds bundle an English offline Whisper speech engine and quantized model (`ggml-base.en-q5_1.bin`), plus optional one-click managed local LLM setup (`Qwen 2.5 1.5B` default) and 6 optional DPAPI-encrypted cloud providers. Official archive and model SHA-256 hashes are checked before packaging and after download. On first launch, choose Built-in Engine, Managed Local AI, or Cloud AI; **no Ollama, LM Studio, API key, or manual speech-model download** is required for supported desktop commands. For source-only `npm start` runs without packaged assets, Automatic voice falls back to installed Windows dictation. Existing installations using the old default Windows recognizer migrate to Automatic unless the user explicitly selected a newer preference.
+**v1.1.0-rc.39 Windows preview:** The Windows ARM64 and x64 installer builds bundle an English offline Whisper speech engine and quantized model (`ggml-base.en-q5_1.bin`), plus optional one-click managed local LLM setup (`Qwen 2.5 1.5B` default) and 6 optional DPAPI-encrypted cloud providers. Official archive and model SHA-256 hashes are checked before packaging and after download. On first launch, choose Built-in Engine, Managed Local AI, or Cloud AI; **no Ollama, LM Studio, API key, or manual speech-model download** is required for supported desktop commands. For source-only `npm start` runs without packaged assets, Automatic voice falls back to installed Windows dictation. Existing installations using the old default Windows recognizer migrate to Automatic unless the user explicitly selected a newer preference.
 
 - **Push to talk:** activate Companio, tap the microphone, and speak. New packaged builds use offline Whisper by default when its bundled engine is present. Audio is processed locally; it is not recorded in the background. Use **Done** to finish dictation and review the transcript, **Cancel** to discard the recording, or **Stop** to interrupt spoken playback.
-- **Low-risk hands-free commands:** supported, exact one-step commands such as **Open YouTube**, **Open Calculator** and **Take a screenshot** can be sent directly after recognition. Unknown websites, searches, multi-step actions, and sensitive operations still show an editable transcript and may require approval.
+- **Low-risk hands-free commands:** supported, exact one-step commands such as **Open YouTube** and **Open Calculator** can be sent directly after recognition. Screenshot requests remain reviewable because they capture the desktop. Unknown websites, searches, multi-step actions, and sensitive operations still show an editable transcript and may require approval.
 - **Accurate feedback:** screenshot success requires a verified saved PNG, while opening a website only verifies that Windows received the browser request.
 - **Voice settings:** Control Center → Voice Settings includes a microphone test, recognition-language setting, a Windows dictation override, optional manual Whisper file selection, and individually tuned character voices.
 - **Advanced AI remains optional:** the Built-in Engine handles supported commands without third-party servers. Choose local AI only when Ollama or LM Studio is already running.
@@ -49,14 +55,14 @@ Companio can interact with apps, web pages, audio settings, and local informatio
 - **Supported commands & click-through safety.** Electron IPC validates tools and inputs, enforces prompt-injection guards, requires approval for sensitive or multi-step actions, and enables `WS_EX_TRANSPARENT` hit-testing when the floating command bar is collapsed.
 - **Verification has limits.** Launching a process, pressing a media key, or handing off a URL is not always proof that the requested visual result occurred.
 - **Voice and browser integrations are environment-dependent.** Microphone accuracy, controlled Edge sessions, and third-party website interfaces vary by system.
-- **Hardware & CPU performance.** Managed ARM64 CPU inference typically runs at a few tokens per second and scales down automatically in `battery_saver` mode on battery power.
+- **Hardware & CPU performance.** Managed ARM64 inference speed depends on the model, hardware, context length and power mode. The RC.39 candidate native CI runner measured 33 generation tokens/s and 173 ms to the first visible token for a short test prompt; this is not a guarantee on a physical laptop. Battery Saver limits resource use.
 - **Unsigned preview status.** Preview installers are not commercially code-signed yet; verify published SHA-256 digests and keep Windows Security enabled.
 
 For voice or desktop problems, include your Windows version, processor architecture, the exact action attempted, and any visible error when [opening an issue](https://github.com/Syed-Nazeer-07/companio/issues). Avoid publishing personal history exports or logs containing private information.
 
 ## Installation and troubleshooting
 
-This repository contains RC.36 source improvements; verify published GitHub release assets and checksums before comparing against older tags.
+Check the installed build identifier in Control Center and verify the matching published release assets and SHA-256 checksums before comparing with older versions.
 
 - **Installer text sharpness & AI selection:** The NSIS setup wizard declares native DPI awareness (`ManifestDPIAware true`) and lets you choose *Install Local AI Now*, *Download AI Later*, or *Cloud AI* without bundling multi-gigabyte model weights inside the setup executable. Keep Windows protections enabled if SmartScreen prompts for an unsigned publisher.
 - **Windows says “protected your PC”:** the publicly distributed Windows preview is unsigned. SmartScreen reflects publisher reputation; verify the SHA-256 digest on the official GitHub Release before running. Never disable Microsoft Defender.

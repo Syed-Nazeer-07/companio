@@ -13,15 +13,15 @@
 
 ## Download
 
-**Windows preview v1.1.0-rc.38** — released December 18, 2026.
+**Windows preview v1.1.0-rc.39** — released December 19, 2026.
 
 | Your device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-arm64.exe) |
-| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-x64.exe) |
+| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-arm64.exe) |
+| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-x64.exe) |
 
 > [!IMPORTANT]
-> Preview installers are unsigned. Verify SHA-256 digests in the [RC.38 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.38), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
+> Preview installers are unsigned. Verify SHA-256 digests in the [RC.39 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.39), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
 
 After installation, press **Ctrl + Shift + Space** to summon the companion. Speak or type a request.
 
@@ -34,7 +34,8 @@ Companio provides a lightweight desktop interface for interacting with Windows w
 | Desktop overlay | Movable animated companion, click-through when collapsed, tray access and history suggestions |
 | Voice and text | Push-to-talk, bundled offline English Whisper recognition, editable transcripts, OneCore voices and interruption |
 | Windows actions | App and folder launches, audio/brightness controls, screenshots, timers and notes |
-| Web actions | Browser searches, arithmetic and bounded managed Edge automation |
+| Web actions | Browser searches, fixed productivity website launches and bounded managed Edge automation |
+| Control Center | Twelve popular app shortcuts and searchable tools with explicit inputs, review routing and honest verification feedback |
 | Personalization | Character Studio, light/dark appearance, performance modes and history backup/restore |
 | Action safeguards | Validated allowlisted tools, multi-step review, prompt-injection defenses and outcome reporting |
 
@@ -52,6 +53,8 @@ Local model downloads require disk space and sufficient memory. Cloud requests d
 ### Example requests
 
 - Open Calculator.
+- Open Google Drive.
+- Open Google Calendar.
 - Search YouTube for Python DSA.
 - Set the volume to 60%.
 - Take a screenshot.
@@ -68,7 +71,7 @@ Local model downloads require disk space and sufficient memory. Cloud requests d
 
 ## Release verification
 
-The [RC.38 acceptance report](docs/RC38_ACCEPTANCE.md) documents 377 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, and real managed-model inference on ARM64 CI. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
+The [RC.39 verification report](docs/RC39_VALIDATION.md) documents 382 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, and real managed-model inference on ARM64 CI. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
 
 Physical microphone, battery and unlocked-desktop interaction checks remain required before stable release.
 

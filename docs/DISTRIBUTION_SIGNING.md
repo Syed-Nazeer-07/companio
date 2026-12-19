@@ -25,7 +25,7 @@ Instead, Companio relies strictly on legitimate free/open-source distribution ch
 - Purchasing paid EV/OV certificates or bundling custom self-signed root CAs into installers is intentionally avoided — self-signed root installation lowers OS trust hygiene and triggers harsher security alerts.
 
 ## 2. Current Preview Mitigation (SHA-256 Checksums + Reproducible CI)
-For preview releases (e.g., `v1.1.0-rc.38`) built on GitHub Actions from public source:
+For preview releases (e.g., `v1.1.0-rc.39`) built on GitHub Actions from public source:
 - The two Windows executables are published as `Companio-Setup-<version>-arm64.exe` and `Companio-Setup-<version>-x64.exe`; their SHA-256 checksums are included in the GitHub release notes.
 - Downloaded managed runtimes (`llama.cpp`, `whisper.cpp`) and GGUF models use pinned HTTPS release URLs and strict **SHA-256 verification before activation** inside `%APPDATA%\companio\`.
 - Users verifying an unsigned preview build can inspect the SHA-256 digest via PowerShell (`Get-FileHash`) against the matching architecture’s checksum in the release notes before installing.
