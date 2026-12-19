@@ -70,7 +70,7 @@ test('dashboard lock prevents overlapping IPC and routes sensitive and utility a
 });
 
 test('new named websites are present in catalog, native dispatch and both model validation layers', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../electron/main.cjs'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../electron/main.cjs'), 'utf8').replace(/\r\n/g, '\n');
   for (const [key, url] of Object.entries({
     drive: 'https://drive.google.com', docs: 'https://docs.google.com',
     calendar: 'https://calendar.google.com', outlook: 'https://outlook.live.com/mail',
