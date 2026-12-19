@@ -254,3 +254,17 @@ test('an unavailable explicitly selected managed model returns an honest Basic-m
   assert.match(plan.recoveryHint,/not ready/i);
   assert.equal(h.getChatManagedCalls(),0);
 });
+
+test('fixed productivity web apps have exact offline launch commands without invented account actions', async () => {
+  const { planner } = createPlannerHarness();
+  for (const [name, key] of [['Google Drive', 'drive'], ['Google Docs', 'docs'], ['Google Calendar', 'calendar'], ['Outlook', 'outlook'], ['OneDrive', 'onedrive']]) {
+    for (const query of ['Open ' + name, 'Can you visit ' + name + '?']) {
+      const plan = await planner.planTask(query, { provider: 'mock' });
+      assert.equal(plan.steps.length, 1, query + ': ' + plan.finalMessage);
+      assert.equal(plan.steps[0].tool, 'browser.' + key + '.open');
+      assert.equal(Object.keys(plan.steps[0].params).length, 0);
+    }
+    const question = await planner.planTask('What is ' + name + '?', { provider: 'mock' });
+    assert.equal(question.steps.length, 0);
+  }
+});

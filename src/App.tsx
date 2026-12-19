@@ -394,7 +394,7 @@ export const App: React.FC = () => {
       )}
       {visitedTabs.includes('automation') && (
         <KeepAliveTabPane tab="automation" active={currentTab === 'automation'} label="Automation & Tools">
-          <AutomationPage isActive={currentTab === 'automation'} />
+          <AutomationPage isActive={currentTab === 'automation'} onLaunchOverlay={handleLaunchOverlay} />
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('ai') && (

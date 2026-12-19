@@ -199,6 +199,25 @@ export class TaskPlanner {
       };
     }
 
+    // Fixed web destinations are only launched for explicit, exact requests.
+    const namedWebApp = /^(?:open|launch|visit|go\s+to)\s+(google drive|google docs|google calendar|outlook|onedrive)[.!?]?$/i.exec(command);
+    if (namedWebApp) {
+      const destinations: Record<string, { tool: string; label: string }> = {
+        'google drive': { tool: 'browser.drive.open', label: 'Google Drive' },
+        'google docs': { tool: 'browser.docs.open', label: 'Google Docs' },
+        'google calendar': { tool: 'browser.calendar.open', label: 'Google Calendar' },
+        'outlook': { tool: 'browser.outlook.open', label: 'Outlook' },
+        'onedrive': { tool: 'browser.onedrive.open', label: 'OneDrive' },
+      };
+      const target = destinations[namedWebApp[1].toLowerCase()];
+      return {
+        id: planId, query, intent: target.tool, source: 'builtin', status: 'planning',
+        steps: [{ id: 'step_1', tool: target.tool, params: {}, description: 'Open ' + target.label,
+          status: 'pending', verification: 'Windows browser handoff only; page loading is unverified' }],
+        currentStepIndex: 0, createdAt: Date.now()
+      };
+    }
+
     const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
 
     // Safe contextual replay ("open that again") runs before bare-verb clarification so valid referential requests resolve smoothly.
