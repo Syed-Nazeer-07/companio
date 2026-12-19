@@ -1,71 +1,53 @@
 <div align="center">
-  <img src="website/assets/mark.svg" width="84" alt="Companio logo" />
+  <img src="website/assets/mark.svg" width="72" alt="Companio logo" />
 
-# Companio
-
-**A personal desktop companion for Windows.**
-
-Animated characters, voice and text interaction, and permission-aware desktop automation.
-
-[![CI](https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Windows](https://img.shields.io/badge/Windows%2011-x64%20%7C%20ARM64-0078D4)
-![Status](https://img.shields.io/badge/status-preview-orange)
-
-[Website](https://companio7.vercel.app) · [Download](#download) · [Documentation](#documentation) · [Report an issue](https://github.com/Syed-Nazeer-07/companio/issues/new/choose)
-
+  <h1>Companio</h1>
+  <p><strong>An AI companion for your Windows desktop.</strong></p>
+  <p>Voice, chat and supported desktop actions in a customizable floating overlay.</p>
+  <p><a href="https://companio7.vercel.app">Website</a> &nbsp;·&nbsp; <a href="#download">Download</a> &nbsp;·&nbsp; <a href="docs/user-guide.md">User guide</a> &nbsp;·&nbsp; <a href="https://github.com/Syed-Nazeer-07/companio/releases">Release notes</a></p>
+  <p><sub>Windows 11 (ARM64 / x64) · Electron · React · TypeScript · MIT</sub></p>
+  <a href="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml"><img alt="Main branch CI" src="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
 </div>
 
-## Overview
-
-Companio brings a customizable, animated assistant to the Windows desktop. Summon a character with a keyboard shortcut, speak or type a request, and let it handle supported everyday tasks without opening another dashboard.
-
-> **Active preview:** published installers are unsigned. The current release is not a production-certified application. Experimental features and future work are identified separately below.
-
-## Features
-
-| Capability | Current implementation |
-| --- | --- |
-| Desktop companion | Movable, click-through transparent overlay; 10 character states, genuine history suggestions, tray access |
-| Voice and text | Push-to-talk, bundled offline English Whisper recognition, distinct OneCore voice profiles, TTS interruption & echo guard |
-| Windows automation | Supported app and folder launches, volume/brightness/battery controls, screenshots, timers, notes |
-| Web actions | Default-browser searches, bare arithmetic evaluation, and bounded managed Edge automation |
-| Hybrid AI intelligence | Built-in offline command engine, managed on-device `llama.cpp` runtime (`Qwen 2.5 1.5B` default), optional Ollama/LM Studio, and 6 DPAPI-protected Cloud AI providers |
-| Safety | Allowlisted action registry, parameter validation, prompt-injection defense, multi-step approval dialog, verified outcome reporting |
-| Personalization | Redesigned Character Studio, Light Studio & Dark Obsidian themes, battery-aware performance modes, history backup/restore |
-
-### Meet the companions
-
-<div align="center">
-
-<img src="public/characters/sparky.svg" width="68" alt="Sparky" /> <img src="public/characters/pixel.svg" width="68" alt="Pixel" /> <img src="public/characters/mochi.svg" width="68" alt="Mochi" /> <img src="public/characters/cloudie.svg" width="68" alt="Cloudie" /> <img src="public/characters/kiko.svg" width="68" alt="Kiko" /> <img src="public/characters/boba.svg" width="68" alt="Boba" />
-
-Sparky · Pixel · Mochi · Cloudie · Kiko · Boba
-
-</div>
-
-Character designs reflect the redesigned vector artwork rendered live in Companio's overlay and Control Center.
-
-### Real desktop captures (RC.28 · Windows 11 ARM64)
-
-<p align="center">
-  <img src="website/assets/screens/overlay-live-ai.png" width="240" alt="Floating overlay running managed local Qwen 2.5 1.5B" />
-  <img src="website/assets/screens/ai-hub.png" width="320" alt="Companio AI Intelligence Hub" />
-  <img src="website/assets/screens/character-studio.png" width="320" alt="Companio Character Studio" />
-</p>
+---
 
 ## Download
 
-**Current Windows preview: v1.1.0-rc.38**
+**Windows preview v1.1.0-rc.38** — released December 18, 2026.
 
-| Device | Installer |
+| Your device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [ARM64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-arm64.exe) |
-| Intel / AMD Windows PC | [x64 installer](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-x64.exe) |
+| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-arm64.exe) |
+| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.38/Companio-Setup-1.1.0-rc.38-x64.exe) |
 
-Verify the SHA-256 checksum in the [release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.38). Windows may warn about the unsigned publisher. Keep system security protections enabled. See [installation and troubleshooting](docs/user-guide.md) or [all releases](https://github.com/Syed-Nazeer-07/companio/releases).
+> [!IMPORTANT]
+> Preview installers are unsigned. Verify SHA-256 digests in the [RC.38 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.38), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
 
-After installing, press **Ctrl + Shift + Space** to summon Companio. Select a character and use the command bar or microphone.
+After installation, press **Ctrl + Shift + Space** to summon the companion. Speak or type a request.
+
+## What Companio does
+
+Companio provides a lightweight desktop interface for interacting with Windows without opening a separate web dashboard. Its built-in command engine handles supported tasks offline. Optional local or cloud models extend conversational interaction and flexible command interpretation, while the action registry restricts what the application can execute.
+
+| Capability | Current implementation |
+| --- | --- |
+| Desktop overlay | Movable animated companion, click-through when collapsed, tray access and history suggestions |
+| Voice and text | Push-to-talk, bundled offline English Whisper recognition, editable transcripts, OneCore voices and interruption |
+| Windows actions | App and folder launches, audio/brightness controls, screenshots, timers and notes |
+| Web actions | Browser searches, arithmetic and bounded managed Edge automation |
+| Personalization | Character Studio, light/dark appearance, performance modes and history backup/restore |
+| Action safeguards | Validated allowlisted tools, multi-step review, prompt-injection defenses and outcome reporting |
+
+### Choose an intelligence mode
+
+| Mode | What it offers |
+| --- | --- |
+| Built-in engine | Supported commands offline without downloads or API keys |
+| Managed local AI | Checksum-verified `llama.cpp` runtime and on-device model; Qwen 2.5 1.5B is the default |
+| External local AI | Connect an existing Ollama or LM Studio loopback server |
+| Cloud AI | Optional OpenAI, Gemini, Anthropic, Groq, OpenRouter or custom OpenAI-compatible endpoint; keys encrypted using Windows DPAPI |
+
+Local model downloads require disk space and sufficient memory. Cloud requests depend on the configured provider. Neither mode bypasses action permissions.
 
 ### Example requests
 
@@ -75,7 +57,20 @@ After installing, press **Ctrl + Shift + Space** to summon Companio. Select a ch
 - Take a screenshot.
 - Open Notepad and set volume to 45% (review required).
 
-Basic supported commands work offline with no API key or download. In RC.36, you can also enable **managed on-device local AI** (`Qwen 2.5 1.5B` / `Qwen 3 0.6B` / `Qwen 3 1.7B` via loopback `llama.cpp` with SHA-256 verification and automatic health checks) or connect **optional cloud AI** (`OpenAI`, `Gemini`, `Anthropic`, `Groq`, `OpenRouter`, or a custom OpenAI-compatible endpoint) directly from setup or Control Center.
+## Interface
+
+<p align="center">
+  <img src="website/assets/screens/overlay-live-ai.png" width="255" alt="Historical Companio desktop overlay with local AI" />
+  <img src="website/assets/screens/ai-hub.png" width="390" alt="Historical Companio AI settings" />
+</p>
+
+<sub>Actual Windows 11 ARM64 captures from RC.28; the current preview has since evolved.</sub>
+
+## Release verification
+
+The [RC.38 acceptance report](docs/RC38_ACCEPTANCE.md) documents 377 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, and real managed-model inference on ARM64 CI. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
+
+Physical microphone, battery and unlocked-desktop interaction checks remain required before stable release.
 
 ## Build from source
 
@@ -117,7 +112,7 @@ Built with Electron, React 19, TypeScript, Vite, Tailwind CSS, Framer Motion and
 | [Security](SECURITY.md) | Security reporting, privacy and supported releases |
 | [Website](website/README.md) | Static site development and deployment |
 
-## Remaining roadmap
+## Before a stable release
 
 - Trusted code signing certificate setup for publisher verification.
 - Expanded physical microphone accuracy benchmarks and live unlocked-desktop pointer pass-through test automation.
