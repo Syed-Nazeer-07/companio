@@ -56,7 +56,7 @@ export const TOOL_CATALOG: ToolSchema[] = [
     id: 'browser.search_google',
     name: 'Google Search',
     category: 'Browser',
-    description: 'Performs a live Google search and displays verified search results.',
+    description: 'Requests a Google search in your default browser. Page loading is not verified.',
     permissionsRequired: ['Browser Control'],
     parameters: [
       { name: 'query', type: 'string', required: true, description: 'Search term or question' }
@@ -249,6 +249,51 @@ export const TOOL_CATALOG: ToolSchema[] = [
     permissionsRequired: ['Browser Control'],
     parameters: [],
     samplePrompts: ['Open WhatsApp', 'Launch WhatsApp']
+  },
+  {
+    id: 'browser.drive.open',
+    name: 'Open Google Drive',
+    category: 'Browser',
+    description: 'Requests Google Drive in your default browser. No account data is accessed.',
+    permissionsRequired: ['Browser Control'],
+    parameters: [],
+    samplePrompts: ['Open Google Drive', 'Go to Google Drive']
+  },
+  {
+    id: 'browser.docs.open',
+    name: 'Open Google Docs',
+    category: 'Browser',
+    description: 'Requests Google Docs in your default browser. No account data is accessed.',
+    permissionsRequired: ['Browser Control'],
+    parameters: [],
+    samplePrompts: ['Open Google Docs', 'Go to Google Docs']
+  },
+  {
+    id: 'browser.calendar.open',
+    name: 'Open Google Calendar',
+    category: 'Browser',
+    description: 'Requests Google Calendar in your default browser. No account data is accessed.',
+    permissionsRequired: ['Browser Control'],
+    parameters: [],
+    samplePrompts: ['Open Google Calendar', 'Go to Google Calendar']
+  },
+  {
+    id: 'browser.outlook.open',
+    name: 'Open Outlook',
+    category: 'Browser',
+    description: 'Requests Outlook in your default browser. No account data is accessed.',
+    permissionsRequired: ['Browser Control'],
+    parameters: [],
+    samplePrompts: ['Open Outlook', 'Go to Outlook']
+  },
+  {
+    id: 'browser.onedrive.open',
+    name: 'Open OneDrive',
+    category: 'Browser',
+    description: 'Requests OneDrive in your default browser. No account data is accessed.',
+    permissionsRequired: ['Browser Control'],
+    parameters: [],
+    samplePrompts: ['Open OneDrive', 'Go to OneDrive']
   },
   {
     id: 'browser.gmail.open',

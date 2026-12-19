@@ -634,6 +634,16 @@ secureHandle('execute-tool', async (event, payload) => {
       return await defaultBrowser.open('https://chat.deepseek.com', 'DeepSeek');
     case 'browser.github.open':
       return await defaultBrowser.open('https://github.com', 'GitHub');
+    case 'browser.drive.open':
+      return await defaultBrowser.open('https://drive.google.com', 'Google Drive');
+    case 'browser.docs.open':
+      return await defaultBrowser.open('https://docs.google.com', 'Google Docs');
+    case 'browser.calendar.open':
+      return await defaultBrowser.open('https://calendar.google.com', 'Google Calendar');
+    case 'browser.outlook.open':
+      return await defaultBrowser.open('https://outlook.live.com/mail', 'Outlook');
+    case 'browser.onedrive.open':
+      return await defaultBrowser.open('https://onedrive.live.com', 'OneDrive');
     case 'browser.gmail.open':
       return await defaultBrowser.open('https://mail.google.com', 'Gmail');
     case 'browser.whatsapp.open':

@@ -143,6 +143,30 @@ async function run() {
     await wizardHeading.waitFor({ state: 'hidden', timeout: 5000 });
     report.steps.push('onboarding_completed');
 
+    // Dashboard tools are configurable and do not execute hard-coded examples.
+    await dashboard.getByRole('button', { name: 'Home', exact: true }).click();
+    await dashboard.getByRole('button', { name: 'Google Drive', exact: true }).waitFor({ state: 'visible' });
+    await dashboard.getByRole('button', { name: 'Automation & Tools', exact: true }).click();
+    const filter = dashboard.getByRole('textbox', { name: 'Filter automation tools' });
+    await filter.fill('Set System Volume');
+    await dashboard.getByRole('button', { name: /Set System Volume/ }).click();
+    const level = dashboard.getByRole('spinbutton');
+    assert.equal(await level.inputValue(), '', 'No hard-coded volume input');
+    await level.fill('101');
+    assert.equal(await level.evaluate(el => el.checkValidity()), false);
+    await filter.fill('Take Screenshot');
+    await dashboard.getByRole('button', { name: /Take Screenshot/ }).click();
+    const details = dashboard.getByLabel('Tool details');
+    await details.getByRole('button', { name: 'Open companion' }).waitFor({ state: 'visible' });
+    assert.equal(await details.getByRole('button', { name: 'Run action' }).count(), 0);
+    await filter.fill('System Specs');
+    await dashboard.getByRole('button', { name: /System Specs/ }).click();
+    await details.getByRole('button', { name: 'Run action' }).click();
+    await details.getByText('Verified', { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    assert.match(await details.getByRole('status').innerText(), /GB RAM/);
+    report.steps.push('dashboard_tools_verified');
+
+
     // 3. Character Studio: selection-first gallery, collapsible expression preview, unified Preview Voice, overlay sync
     await dashboard.getByRole('button', { name: 'Character Studio' }).click();
     await dashboard.locator('[data-character-card="kiko"]').click();
