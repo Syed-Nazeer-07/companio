@@ -13,15 +13,15 @@
 
 ## Download
 
-**Windows preview v1.1.0-rc.39** — released December 19, 2026.
+**Windows preview v1.1.0-rc.40** — released December 20, 2026.
 
 | Your device | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-arm64.exe) |
-| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.39/Companio-Setup-1.1.0-rc.39-x64.exe) |
+| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe) |
+| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe) |
 
 > [!IMPORTANT]
-> Preview installers are unsigned. Verify SHA-256 digests in the [RC.39 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.39), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
+> Preview installers are unsigned. Verify SHA-256 digests in the [RC.40 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
 
 After installation, press **Ctrl + Shift + Space** to summon the companion. Speak or type a request.
 
@@ -37,6 +37,7 @@ Companio provides a lightweight desktop interface for interacting with Windows w
 | Web actions | Browser searches, fixed productivity website launches and bounded managed Edge automation |
 | Control Center | Twelve popular app shortcuts and searchable tools with explicit inputs, review routing and honest verification feedback |
 | Personalization | Character Studio, light/dark appearance, performance modes and history backup/restore |
+| App updates | Manual architecture-aware release discovery and SHA-256 details, with an explicit GitHub release-page handoff |
 | Action safeguards | Validated allowlisted tools, multi-step review, prompt-injection defenses and outcome reporting |
 
 ### Choose an intelligence mode
@@ -71,7 +72,7 @@ Local model downloads require disk space and sufficient memory. Cloud requests d
 
 ## Release verification
 
-The [RC.39 verification report](docs/RC39_VALIDATION.md) documents 382 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, and real managed-model inference on ARM64 CI. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
+The [RC.40 verification report](docs/RC40_VALIDATION.md) documents 390 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, real managed-model inference on ARM64 CI, and native dashboard captures and accessibility checks. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
 
 Physical microphone, battery and unlocked-desktop interaction checks remain required before stable release.
 
@@ -117,9 +118,9 @@ Built with Electron, React 19, TypeScript, Vite, Tailwind CSS, Framer Motion and
 
 ## Before a stable release
 
-- Trusted code signing certificate setup for publisher verification.
+- Trusted code signing certificate setup for publisher verification before any automatic installer support.
 - Expanded physical microphone accuracy benchmarks and live unlocked-desktop pointer pass-through test automation.
-- Additional optional local models and automated in-app self-updater support.
+- Physical battery, thermal and display validation.
 
 ## License
 

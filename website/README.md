@@ -19,7 +19,7 @@ Visit `http://localhost:4173`. No build step is required.
 
 ## Release links & captures
 
-- Direct ARM64 and x64 download buttons target the `v1.1.0-rc.39` Windows installers (`Companio-Setup-1.1.0-rc.39-arm64.exe` and `Companio-Setup-1.1.0-rc.39-x64.exe`) alongside published SHA-256 checksums on GitHub Releases.
+- Direct ARM64 and x64 download buttons target the `v1.1.0-rc.40` Windows installers (`Companio-Setup-1.1.0-rc.40-arm64.exe` and `Companio-Setup-1.1.0-rc.40-x64.exe`) alongside published SHA-256 checksums on GitHub Releases.
 - `assets/screens/` contains real, unretouched Windows 11 ARM64 captures of the floating companion overlay, dedicated `--installer-setup` Setup Bootstrapper, AI Intelligence Hub, and Character Studio.
 - `assets/companions/` contains the redesigned industrial Obsidian, Titanium, and Pearl companion SVG silhouettes.
 
