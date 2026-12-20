@@ -136,6 +136,8 @@ const desktopAPI = {
   validateHistoryImport: (content) => ipcRenderer.invoke('history-validate-import', content),
   loadHistoryStore: () => ipcRenderer.invoke('history-store-load'),
   getDesktopDiagnostics: () => ipcRenderer.invoke('desktop-diagnostics'),
+  checkReleaseUpdate: () => ipcRenderer.invoke('check-release-update'),
+  openCheckedRelease: () => ipcRenderer.invoke('open-checked-release'),
   mutateHistoryStore: (operation) => ipcRenderer.invoke('history-store-mutate', operation),
 
   // Long-term memory (structured, secret-filtered, locally stored)

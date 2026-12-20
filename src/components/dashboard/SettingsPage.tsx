@@ -5,6 +5,7 @@ import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { DEFAULT_SETTINGS } from '../../services/defaultSettings';
 import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
+import { ReleaseUpdateCard } from './ReleaseUpdateCard';
 
 interface Props {
   settings: AppSettings;
@@ -188,18 +189,21 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
     <div className="space-y-5 max-w-5xl">
       <PageHeader
         title="Settings"
-        description="Configure keyboard activation, desktop behavior, screen awareness, and theme."
+        description="Manage updates, keyboard activation, desktop behavior, and privacy."
       />
+
+      <ReleaseUpdateCard />
 
       <SectionCard bodyClassName="divide-y divide-[var(--studio-border)] !p-0">
         {/* Global Activation Shortcut */}
         <div className="p-5 space-y-2">
-          <label className="text-xs font-semibold text-[var(--studio-ink)] flex items-center gap-1.5">
+          <label htmlFor="companio-activation-shortcut" className="text-xs font-semibold text-[var(--studio-ink)] flex items-center gap-1.5">
             <Keyboard className="w-4 h-4 text-[var(--studio-accent)]" />
             <span>Global Activation Shortcut</span>
           </label>
           <div className="flex flex-wrap items-center gap-2.5">
             <input
+              id="companio-activation-shortcut"
               type="text"
               value={shortcutDraft}
               onChange={(e) => setShortcutDraft(e.target.value)}

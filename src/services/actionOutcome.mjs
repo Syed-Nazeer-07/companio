@@ -7,7 +7,7 @@ export function classifyActionOutcome(result, label = 'Action') {
       : 'The desktop app did not confirm execution.';
     return { kind: 'error', message: `${name} failed: ${reason}` };
   }
-  if (result.verified === true) {
+  if (result.verified === true && result.handoffOnly !== true) {
     return { kind: 'verified', message: `${name} verified.` };
   }
   return {

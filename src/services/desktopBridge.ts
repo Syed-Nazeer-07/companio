@@ -1,5 +1,10 @@
 // Safe bridge to native desktop capabilities via Electron IPC or web fallback
 
+export type ReleaseCheckResult =
+  | { status: 'current'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number }
+  | { status: 'available'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number; preview: boolean; assetName: string; sizeBytes: number; sha256: string; releaseUrl: string }
+  | { status: 'error'; error: string; installedVersion?: string; architecture?: string; checkedAt: number };
+
 interface CompanioDesktopAPI {
   executeTool: (toolName: string, params: Record<string, any>) => Promise<any>;
   getVolume: () => Promise<any>;
@@ -153,6 +158,8 @@ interface CompanioDesktopAPI {
   clearMemories?: () => Promise<{ success: boolean; items?: any[]; error?: string }>;
   touchMemories?: (ids: string[]) => Promise<{ success: boolean }>;
   onMemoryUpdated?: (callback: (items: any[]) => void) => () => void;
+  checkReleaseUpdate?: () => Promise<ReleaseCheckResult>;
+  openCheckedRelease?: () => Promise<{ success: boolean; message?: string; error?: string }>;
   getDesktopDiagnostics?: () => Promise<{
     success: boolean;
     platform?: string;
@@ -930,6 +937,16 @@ export const desktopBridge = {
     return api?.onMemoryUpdated ? api.onMemoryUpdated(callback) : () => {};
   },
 
+  async checkReleaseUpdate(): Promise<ReleaseCheckResult> {
+    const api = getDesktopAPI();
+    if (!api?.checkReleaseUpdate) return { status: 'error', error: 'Update checks require the installed Windows app.', checkedAt: Date.now() };
+    return api.checkReleaseUpdate();
+  },
+  async openCheckedRelease(): Promise<{ success: boolean; message?: string; error?: string }> {
+    const api = getDesktopAPI();
+    if (!api?.openCheckedRelease) return { success: false, error: 'Release links require the installed Windows app.' };
+    return api.openCheckedRelease();
+  },
   async getDesktopDiagnostics(): Promise<{
     success: boolean;
     platform?: string;

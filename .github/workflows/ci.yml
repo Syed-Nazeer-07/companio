@@ -119,6 +119,14 @@ jobs:
         run: npm run test:desktop-smoke
       - name: Run packaged ARM64 desktop end-to-end regression suite
         run: npm run test:e2e
+      - name: Upload synthetic-profile dashboard visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-ui-evidence-arm64
+          path: release/ui-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Download the exact ARM64 release-candidate installer
         uses: actions/download-artifact@v5
         with:
