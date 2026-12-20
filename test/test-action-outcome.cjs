@@ -8,6 +8,7 @@ test('onboarding treats only explicitly verified actions as verified', async () 
     { kind: 'verified', message: 'Calculator verified.' });
   for (const response of [
     { success: true, verified: false },
+    { success: true, verified: true, handoffOnly: true },
     { success: true },
     { success: true, verified: 'yes' }
   ]) {

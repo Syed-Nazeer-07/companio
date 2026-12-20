@@ -59,9 +59,9 @@ export function buildDashboardParams(tool: ToolSchema, fields: Record<string, st
 }
 
 export function dashboardOutcome(result: unknown, label: string): DashboardActionResult {
-  const response = result as { success?: boolean; verified?: boolean; message?: string; error?: string } | null;
+  const response = result as { success?: boolean; verified?: boolean; handoffOnly?: boolean; message?: string; error?: string } | null;
   if (response?.success !== true) return { kind: 'error', message: response?.error || response?.message || label + ' failed.' };
-  if (response.verified === true) return { kind: 'verified', message: response.message || label + ' completed.' };
+  if (response.verified === true && response.handoffOnly !== true) return { kind: 'verified', message: response.message || label + ' completed.' };
   return { kind: 'unverified', message: response.message || label + ' was requested, but completion could not be verified.' };
 }
 

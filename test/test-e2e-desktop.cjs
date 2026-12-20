@@ -70,6 +70,91 @@ async function findPageByView(browser, viewName, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for view=${viewName} window`);
 }
 
+async function assertDashboardLayout(page, name) {
+  const layout = await page.evaluate(() => {
+    const host = document.querySelector('[data-scroll-host="control-center"]');
+    const main = document.querySelector('.control-center main');
+    return {
+      viewport: innerWidth,
+      rootWidth: document.documentElement.scrollWidth,
+      mainWidth: main?.clientWidth,
+      mainScrollWidth: main?.scrollWidth,
+      hostWidth: host?.clientWidth,
+      hostScrollWidth: host?.scrollWidth
+    };
+  });
+  assert.ok(layout.rootWidth <= layout.viewport + 2, name + ' root overflow: ' + JSON.stringify(layout));
+  assert.ok(layout.mainWidth > 0 && layout.mainScrollWidth <= layout.mainWidth + 2, name + ' main overflow: ' + JSON.stringify(layout));
+  assert.ok(layout.hostWidth > 0 && layout.hostScrollWidth <= layout.hostWidth + 2, name + ' content overflow: ' + JSON.stringify(layout));
+}
+
+async function captureDashboardEvidence(page, report) {
+  const out = path.join(root, 'release', 'ui-evidence');
+  fs.mkdirSync(out, { recursive: true });
+  const client = await page.context().newCDPSession(page);
+  const initialTheme = await page.locator('html').getAttribute('data-theme');
+  const scrollTop = () => page.locator('[data-scroll-host="control-center"]').evaluate(el => { el.scrollTop=0; });
+  const selectTheme = async theme => {
+    if (await page.locator('html').getAttribute('data-theme') !== theme) {
+      await page.getByRole('button', { name: theme === 'light' ? 'Switch to Light theme' : 'Switch to Dark theme' }).click();
+      await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
+    }
+  };
+  const capture = async name => {
+    await assertDashboardLayout(page, name);
+    await page.screenshot({ path: path.join(out, name + '.png'), animations: 'disabled', timeout: 15000 });
+  };
+  try {
+    for (const [theme,width,height] of [['light',960,720],['dark',1440,900]]) {
+      await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await page.waitForFunction(size => innerWidth === size.width && innerHeight === size.height, {width,height});
+      await selectTheme(theme);
+      await page.getByRole('button', {name:'Home',exact:true}).click();
+      await page.getByRole('button', {name:'Google Drive',exact:true}).waitFor({state:'visible'});
+      await scrollTop();
+      await capture('home-'+theme+'-'+width);
+      await page.getByRole('button', {name:'Automation & Tools',exact:true}).click();
+      await page.getByRole('textbox', {name:'Filter automation tools'}).fill('Set System Volume');
+      await page.getByRole('button', {name:/Set System Volume/}).click();
+      const level = page.getByRole('spinbutton');
+      await level.fill('47');
+      await level.focus();
+      await page.keyboard.press('Tab');
+      const focus = await page.evaluate(() => ({
+        label: document.activeElement?.textContent?.trim(),
+        outline: getComputedStyle(document.activeElement).outlineStyle
+      }));
+      assert.match(focus.label || '', /Run action/);
+      assert.notEqual(focus.outline, 'none', 'Keyboard-focused Run action must have a visible outline');
+      await capture('automation-'+theme+'-'+width);
+    }
+    await page.getByRole('button', {name:'Settings',exact:true}).click();
+    const checkButton=page.getByRole('button',{name:'Check for updates',exact:true});
+    await checkButton.waitFor({state:'visible'});
+    const unopened=await page.evaluate(()=>window.companioDesktop.openCheckedRelease());
+    assert.equal(unopened.success,false,'Must not open any release before a successful check');
+    await scrollTop();
+    await capture('settings-dark-release-check');
+    await checkButton.click();
+    const check=page.locator('[data-release-check-result]');
+    await check.waitFor({state:'visible',timeout:20000});
+    const status=await check.getAttribute('data-release-check-result');
+    // External API availability can vary; verify an explicit error rather than
+    // treating a network outage as an available or current release.
+    assert.ok(['current','available','error'].includes(status), 'Unexpected update check status: '+status);
+    assert.equal(await page.getByRole('button',{name:'Open official release'}).count(),status==='available'?1:0);
+    if(status==='current') await check.getByText('No newer release found',{exact:true}).waitFor();
+    report.releaseCheckStatus=status;
+    await scrollTop();
+    await capture('settings-dark-release-result');
+    report.steps.push('dashboard_layout_theme_and_release_check_verified');
+  } finally {
+    await client.send('Emulation.clearDeviceMetricsOverride').catch(()=>{});
+    await client.detach().catch(()=>{});
+    if (initialTheme === 'light' || initialTheme === 'dark') await selectTheme(initialTheme);
+  }
+}
+
 async function run() {
   if (!binary) {
     throw new Error(
@@ -165,6 +250,7 @@ async function run() {
     await details.getByText('Verified', { exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     assert.match(await details.getByRole('status').innerText(), /GB RAM/);
     report.steps.push('dashboard_tools_verified');
+    await captureDashboardEvidence(dashboard, report);
 
 
     // 3. Character Studio: selection-first gallery, collapsible expression preview, unified Preview Voice, overlay sync

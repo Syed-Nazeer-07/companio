@@ -41,6 +41,7 @@ test('dashboard forms use explicit user inputs, including false and zero, and le
 test('dashboard result reports are honest and search includes prompt examples', () => {
   const { dashboardOutcome, toolMatches } = load('dashboardToolRunner', { './desktopBridge': {} });
   assert.equal(dashboardOutcome({ success: true, verified: false, message: 'Browser handoff' }, 'Open').kind, 'unverified');
+  assert.equal(dashboardOutcome({ success: true, verified: true, handoffOnly: true, message: 'Windows accepted request' }, 'Open').kind, 'unverified');
   assert.equal(dashboardOutcome({ success: true, verified: true, message: 'Volume set' }, 'Volume').kind, 'verified');
   assert.equal(dashboardOutcome({ success: false, verified: true, error: 'Denied' }, 'Open').kind, 'error');
   assert.equal(toolMatches(get('browser.youtube.search_and_play'), 'Veritasium latest'), true);

@@ -7,6 +7,7 @@ const { allowPermissionRequest, allowPermissionCheck, validVolume, validPosition
 
 const browserController = require('./automation/browserController.cjs');
 const { DefaultBrowserController } = require('./automation/defaultBrowserController.cjs');
+const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
 const volumeController = require('./automation/volumeController.cjs');
@@ -70,6 +71,7 @@ const memoryStore = new MemoryStore(path.join(app.getPath('userData'), 'companio
 const secretStore = new SecretStore({ filePath: path.join(app.getPath('userData'), 'companio_secrets_v1.json'), safeStorageImpl: safeStorage });
 browserController.configureProfileDirectory(path.join(app.getPath('userData'), 'controlled_edge_profile'));
 const defaultBrowser = new DefaultBrowserController(shell);
+const releaseUpdateChecker = new ReleaseUpdateChecker({ installedVersion: app.getVersion(), architecture: process.arch, platform: process.platform, browser: defaultBrowser });
 const youtubeFeed = new YoutubeFeedController({ browser: defaultBrowser });
 const startupController = createStartupController(app, { smokeTest: SMOKE_TEST });
 const whisperSpeech = new WhisperSpeechController({
@@ -974,6 +976,8 @@ secureHandle('managed-ai-plan-structured', async (_event, options) => {
 });
 secureHandle('history-validate-import', async (_, content) => historyBackupController.validateHistoryBackup(content));
 secureHandle('history-store-load', async () => nativeHistoryStore.load());
+secureHandle('check-release-update', () => releaseUpdateChecker.check());
+secureHandle('open-checked-release', () => releaseUpdateChecker.openRelease());
 secureHandle('desktop-diagnostics', async () => {
   // Read-only diagnostics: no microphone capture, no filesystem paths, no keys.
   const history = nativeHistoryStore.load();
