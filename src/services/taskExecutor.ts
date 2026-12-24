@@ -41,7 +41,7 @@ export function actionTimeoutMs(tool:string):number {
   // permission for ordinary app launches or default-browser handoffs.
   if(tool==='browser.youtube.search_and_play')return 90000;
   if(tool==='browser.open_tabs')return 60000;
-  if(tool==='win.agent.run')return 300000;
+  if(tool==='win.agent.run'||tool==='win.agent.cloud')return 300000;
   if(tool.startsWith('win.uia.')||tool.startsWith('browser.interact.'))return 90000;
   return 30000;
 }
@@ -279,7 +279,7 @@ export class TaskExecutor {
           };
         } else {
           const timeout=actionTimeoutMs(step.tool);
-          const isComputerTask = step.tool === 'win.agent.run';
+          const isComputerTask = step.tool === 'win.agent.run' || step.tool === 'win.agent.cloud';
           const baseDescription = step.description;
           let unsubscribe = () => {};
           if (isComputerTask) {

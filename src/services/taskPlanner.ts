@@ -19,6 +19,12 @@ import {
   trySafeContextualReplay
 } from './hybridRouter';
 
+/** True for replies that say an action is happening or happened. */
+export function claimsAction(reply?: string): boolean {
+  return /^\W*(?:(?:sure|okay|ok|alright|certainly|absolutely|of course|no problem|got it)\b\W*)?(?:i(?:'m| am|'ve| have|'ll| will)\s+(?:now\s+|just\s+)?)?(?:turning|turned|opening|opened|closing|closed|setting|launching|launched|starting|started|enabling|enabled|disabling|disabled|muting|muted|searching|playing|changing|changed|switching|switched|adjusting|adjusted|turn|open|close|set|launch|start|enable|disable|mute|switch|change|done)\b/i.test(reply || '')
+    && !/\b(?:can'?t|cannot|unable|not able|haven'?t)\b/i.test(reply || '');
+}
+
 export class TaskPlanner {
   protected generateConversationalResponse = generateConversationalResponse;
 
@@ -154,7 +160,21 @@ export class TaskPlanner {
   }
 
   // Interpret natural user request and generate structured task plan
+  /** No plan means nothing ran, so a model's "Opening it now" must never reach the user. */
   async planTask(
+    query: string,
+    aiConfig?: AiConfig,
+    planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
+  ): Promise<TaskPlan> {
+    const plan = await this.planTaskUnchecked(query, aiConfig, planOptions);
+    if (plan.steps.length === 0 && plan.source !== 'builtin' && isCommandRequest(normalizeCommandInput(query).normalized)
+        && claimsAction(plan.finalMessage)) {
+      return { ...plan, finalMessage: "I haven't done that. I can't carry out this request yet, so nothing on your PC changed." };
+    }
+    return plan;
+  }
+
+  private async planTaskUnchecked(
     query: string,
     aiConfig?: AiConfig,
     planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
@@ -216,6 +236,16 @@ export class TaskPlanner {
         throw new Error(offline.error || 'That desktop workflow could not be planned. No actions were executed.');
       }
       return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'happy', offline.steps[0].tool === 'win.agent.run' ? 'managed_local' : 'builtin');
+    }
+
+    const themeAsk = /^(?:turn\s+on|enable|switch\s+to|use|set)\s+(?:(?:the|windows)\s+)*(dark|light)\s+(?:mode|theme)[.!?]?$/i.exec(command);
+    if (themeAsk) {
+      const mode = themeAsk[1].toLowerCase();
+      return {
+        id: planId, query, intent: 'win.theme.set', source: 'builtin', status: 'planning',
+        steps: [{ id: 'step_1', tool: 'win.theme.set', params: { mode }, description: 'Switch Windows to ' + mode + ' mode', status: 'pending' }],
+        currentStepIndex: 0, createdAt: Date.now()
+      };
     }
 
     // Fixed web destinations are only launched for explicit, exact requests.
@@ -496,7 +526,9 @@ export class TaskPlanner {
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
     const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|inspect|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
-    if (explicitAction && multiAction) {
+    const sharedVerb = /^(?:please\s+)?(?:open|launch|start)\s+[a-z ]+?(?:\s*,\s*|\s+and\s+)(?:calculator|notepad|paint|clock|spotify|youtube)\b/i.test(command);
+    const commaChain = /,\s*(?:and\s+|then\s+)?(?:open|launch|start|search|play|pause|mute|unmute|set|turn|take)\b/i.test(command);
+    if (explicitAction && (multiAction || sharedVerb || commaChain)) {
       const offline = await desktopBridge.planOfflineSequence({ query: rawCommand });
       if (offline.success && offline.steps?.length && offline.requiresConfirmation === true) {
         return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'excited');
@@ -518,7 +550,7 @@ export class TaskPlanner {
       if (managedMulti) return managedMulti;
       if (aiConfig?.provider === 'local') return this.planSafeLocalActions(query, aiConfig, planId);
       if (aiConfig?.provider && ['openai', 'gemini', 'anthropic', 'groq', 'openrouter', 'custom_openai'].includes(aiConfig.provider)) {
-        return this.planSafeCloudActions(query, aiConfig, planId);
+        return this.buildCloudAgentPlan(query, aiConfig, planId);
       }
       throw new Error(offline.error || 'This multi-step command is not fully supported. No actions were executed.');
     }
@@ -1038,7 +1070,7 @@ export class TaskPlanner {
         status: 'pending',
         verification: 'Terminal process running'
       });
-    } else if (q.includes('windows settings') || (q.includes('open') && q.includes('settings'))) {
+    } else if ((q.includes('windows settings') || (q.includes('open') && q.includes('settings'))) && !/wi-?fi|bluetooth|display|windows update/.test(q)) {
       intent = 'win.settings.open';
       steps.push({
         id: 'step_1',
@@ -1474,7 +1506,7 @@ export class TaskPlanner {
       return this.planSafeLocalActions(query, aiConfig, planId);
     }
     if (aiConfig?.provider && ['openai', 'gemini', 'anthropic', 'groq', 'openrouter', 'custom_openai'].includes(aiConfig.provider) && explicitAction && steps.length === 0) {
-      return this.planSafeCloudActions(query, aiConfig, planId);
+      return this.buildCloudAgentPlan(query, aiConfig, planId);
     }
 
     const builtInMeta = steps.length === 0
@@ -1755,25 +1787,18 @@ export class TaskPlanner {
     return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps, 'happy', 'external_local');
   }
 
-  private async planSafeCloudActions(query: string, aiConfig: AiConfig, planId: string): Promise<TaskPlan> {
-    const proposal = await desktopBridge.planCloudActions({
-      provider: aiConfig.provider as 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai',
-      model: aiConfig.model,
-      customEndpoint: aiConfig.cloudCustomEndpoint,
-      query
-    });
-    if (proposal.needsClarification && proposal.clarification) {
-      return {
-        id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0,
-        status: 'completed', createdAt: Date.now(), clarificationNeeded: true,
-        finalMessage: proposal.clarification
-      };
-    }
-    if (!proposal.success || !proposal.steps?.length || proposal.requiresConfirmation !== true) {
-      throw new Error(proposal.error || 'No safe actions could be planned with cloud AI. Try a simpler request.');
-    }
-    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', proposal.steps, 'happy', 'cloud');
+  // Cloud tasks run step by step in the desktop process, which shows the plan and applies the rules.
+  private buildCloudAgentPlan(query: string, aiConfig: AiConfig, planId: string): TaskPlan {
+    return this.buildApprovedActionPlan(query, planId, 'local_ai_actions', [{
+      tool: 'win.agent.cloud',
+      params: {
+        request: query,
+        provider: aiConfig.provider,
+        ...(aiConfig.model ? { model: aiConfig.model } : {}),
+        ...(aiConfig.cloudCustomEndpoint ? { customEndpoint: aiConfig.cloudCustomEndpoint } : {})
+      },
+      description: 'Work on this with cloud AI'
+    }], 'happy', 'cloud');
   }
-
 
 }

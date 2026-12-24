@@ -29,6 +29,8 @@ const TOOL_SPECS = Object.freeze({
   'win.brightness.change': ['delta'],
   'win.volume.mute': ['mute'],
   'win.media.control': ['action'],
+  'win.theme.set': ['mode'],
+  'win.settings.category': ['category'],
   'browser.youtube.open': [],
   'browser.youtube.search_and_play': ['creator', 'topic', 'latest'],
   'browser.search_google': ['query'],
@@ -365,7 +367,8 @@ async function proposeActions(options = {}, chatImpl = localAi.chat) {
 
 // Offline compound commands use fixed grammar and the exact same native
 // allowlist/parameter validator. They need neither Ollama nor any API key.
-const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|create|switch|focus|activate|list|ask|summarize|inspect|click|navigate|lock|stop|skip)\b))/i;
+const COMMA_CONNECTOR = /\s*,\s*(?:and\s+|then\s+)?(?=(?:open|launch|start|search|play|pause|mute|unmute|set|turn|take|increase|decrease|lower|raise)\b)/iy;
+const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?turn\s+(?:on|off|up|down)\b)|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|create|switch|focus|activate|list|ask|summarize|inspect|click|navigate|lock|stop|skip)\b))/i;
 
 // Do not split command connectors inside quoted filenames or literal text.
 function splitActionClauses(query) {
@@ -375,18 +378,28 @@ function splitActionClauses(query) {
   for (let i=0; i<query.length; i++) {
     if (quoted && query[i] === '\\') { i++; continue; }
     if (query[i] === '"') { quoted = !quoted; continue; }
-    if (quoted || !/\s/.test(query[i])) continue;
-    connector.lastIndex = i;
-    const match = connector.exec(query);
+    if (quoted || !/[\s,]/.test(query[i])) continue;
+    const pattern = query[i] === ',' ? new RegExp(COMMA_CONNECTOR.source, 'iy') : connector;
+    pattern.lastIndex = i;
+    const match = pattern.exec(query);
     if (match) {
       parts.push(query.slice(start, i).trim());
-      start = connector.lastIndex;
+      start = pattern.lastIndex;
       i = start - 1;
     }
   }
   if (quoted) throw Error('Close the quoted text or filename before continuing.');
   parts.push(query.slice(start).trim());
-  return parts;
+  return parts.flatMap(expandSharedVerb);
+}
+
+// "open calculator and notepad" is two launches. Only known app names, so search text is never split.
+const APP_NAMES = '(?:(?:the\\s+)?(?:calculator|notepad|paint|clock|weather|spotify|youtube|file\\s+explorer|vs\\s*code|vscode))';
+const SHARED_VERB = new RegExp('^((?:(?:please|can you|could you|would you)\\s+)*(?:open|launch|start))\\s+(' + APP_NAMES + '(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+)' + APP_NAMES + ')+)([.!?]?)$', 'i');
+function expandSharedVerb(part) {
+  const match = part.match(SHARED_VERB);
+  if (!match) return [part];
+  return match[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean).map(app => match[1] + ' ' + app);
 }
 
 function offlineClause(raw) {
@@ -398,6 +411,14 @@ function offlineClause(raw) {
     .replace(/^please\s+/i, '')
     .replace(/[.!?]$/, '').trim();
   let m;
+  if ((m = text.match(/^(?:turn\s+on|enable|switch\s+to|use|set)\s+(?:(?:the|windows)\s+)*(dark|light)\s+(?:mode|theme)$/i)))
+    return { tool: 'win.theme.set', params: { mode: m[1].toLowerCase() } };
+  if ((m = text.match(/^open\s+(?:(?:the|my|windows)\s+)*(wi-?fi|bluetooth|display|windows\s+update)(?:\s+settings)?$/i))) {
+    const name = m[1].toLowerCase();
+    return { tool: 'win.settings.category', params: { category: name.startsWith('wi') && !name.startsWith('windows') ? 'wifi' : name.startsWith('windows') ? 'update' : name } };
+  }
+  if (/^(?:take|capture)\s+(?:a\s+)?screen\s?shot$/i.test(text))
+    return { tool: 'win.screenshot', params: {} };
   if (/^(?:open|launch|start)\s+(?:(?:the|windows)\s+)?calculator$/i.test(text))
     return { tool: 'win.calculator.launch', params: {} };
   if (/^(?:open|launch|start)\s+(?:(?:the|windows)\s+)?notepad$/i.test(text))
@@ -548,7 +569,9 @@ function planOfflineSequence(options = {}) {
     }
     const steps = parts.map(part => {
       const guessed = offlineClause(part);
-      if (!guessed) throw new Error('Part of this workflow is not supported by the built-in engine.');
+      if (!guessed) throw new Error('Part of this workflow is not supported by the built-in engine: "' + part.slice(0, 80) + '". Nothing was run.');
+      // Not offered to models; only the user's own words reach this, and it is reviewed before running.
+      if (guessed.tool === 'win.screenshot') return { tool: 'win.screenshot', params: {}, description: 'Take a screenshot' };
       if (Object.hasOwn(SPECIAL_TOOLS, guessed.tool)) {
         const validated = validateToolRequest({ toolName: guessed.tool, params: guessed.params });
         if (!validated.success) throw Error(validated.error);

@@ -267,6 +267,30 @@ $type::keybd_event(${vkCode}, 0, 2, [UIntPtr]::Zero)
   }
 
   // Minimize active window
+  async setTheme(mode) {
+    if (mode !== 'dark' && mode !== 'light') return { success: false, verified: false, error: 'Theme must be dark or light.' };
+    const value = mode === 'dark' ? 0 : 1;
+    const script = `
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value ${value} -Type DWord -ErrorAction Stop
+Set-ItemProperty -Path $key -Name SystemUsesLightTheme -Value ${value} -Type DWord -ErrorAction Stop
+Add-Type -Namespace Companio -Name Theme -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+$r = [UIntPtr]::Zero
+[void][Companio.Theme]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'ImmersiveColorSet', 2, 2000, [ref]$r)
+$now = Get-ItemProperty -Path $key
+Write-Output "COMPANIO_THEME=$($now.AppsUseLightTheme),$($now.SystemUsesLightTheme)"
+`;
+    try {
+      const result = await this.runPowerShell(script, 15000);
+      if (String(result?.stdout || '').includes(`COMPANIO_THEME=${value},${value}`)) {
+        return { success: true, verified: true, message: `Windows is now in ${mode} mode.` };
+      }
+      return { success: false, verified: false, error: 'Windows did not confirm the theme change.' };
+    } catch (error) {
+      return { success: false, verified: false, error: error.message };
+    }
+  }
+
   async minimizeActiveWindow() {
     // The previous Alt+N SendKeys shortcut was context-dependent and could
     // type into the user's active application or act on the wrong window.

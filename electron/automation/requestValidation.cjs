@@ -22,13 +22,14 @@ const numbers = {
 };
 const choices = {
   'browser.youtube.control': { action: ['pause','play','toggle','fullscreen','mute'] },
-  'win.media.control': { action: ['play','pause','toggle','next','previous'] }
+  'win.media.control': { action: ['play','pause','toggle','next','previous'] },
+  'win.theme.set': { mode: ['dark','light'] }
 };
 const required = {
   'browser.youtube.search_and_play':['creator'], 'browser.search_google':['query'],
   'browser.wikipedia.search':['query'], 'browser.amazon.search':['query'],
   'win.spotify.play_track':['query'], 'browser.youtube.control':['action'],
-  'win.media.control':['action'], 'browser.open_url':['url'], 'browser.open_tabs':['urls'],
+  'win.media.control':['action'], 'win.theme.set':['mode'], 'browser.open_url':['url'], 'browser.open_tabs':['urls'],
   'win.volume.set':['level'], 'win.volume.change':['delta'], 'win.volume.mute':['mute'],
   'win.brightness.set':['level'], 'win.brightness.change':['delta']
 };
@@ -46,6 +47,9 @@ function safeHttpUrl(input) {
 function validateToolRequest(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.toolName !== 'string' || !/^(browser|win)\.[a-z0-9_.]+$/.test(payload.toolName)) return error('Invalid tool request');
   const toolName = payload.toolName;
+  // Required here, not at the top: agentLoop uses this validator for every step it takes.
+  const agent = require('./agentLoop.cjs').validateAgentRequest(toolName, payload.params ?? {});
+  if (agent) return agent;
   const computerTask = validateComputerTask(toolName, payload.params ?? {});
   if (computerTask) return computerTask;
   const special = validateDesktopWorkflow(toolName, payload.params ?? {});

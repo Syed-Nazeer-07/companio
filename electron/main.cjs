@@ -10,6 +10,7 @@ const { DefaultBrowserController } = require('./automation/defaultBrowserControl
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { TOOL: AGENT_TOOL, MAX_DURATION: AGENT_TIMEOUT, runAgent } = require('./automation/agentLoop.cjs');
 const { TOOL: COMPUTER_TASK_TOOL, MAX_DURATION: COMPUTER_TASK_TIMEOUT, parseComputerTask, createComputerAdapter, runComputerTask } = require('./automation/computerTask.cjs');
 const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
 const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
@@ -645,20 +646,26 @@ secureHandle('execute-tool', async (event, payload) => {
       if(activeComputerTask===session)activeComputerTask=null;
     }
   }
+  if (toolName === AGENT_TOOL) return await runCloudAgent(event, params);
+  return await dispatchTool(event, toolName, params);
+  } finally { nativeActionBusy = false; }
+});
+
+async function dispatchTool(event, toolName, params, review) {
   if (Object.hasOwn(INTERACTION_TOOLS, toolName)) {
     const controller = toolName.startsWith('win.') ? uiaInteraction : browserInteraction;
-    return await controller.run(toolName, params, (message,detail)=>reviewComputerInteraction(event,message,detail));
+    return await controller.run(toolName, params, review || ((message,detail)=>reviewComputerInteraction(event,message,detail)));
   }
-
   if (Object.hasOwn(NEW_TOOLS, toolName)) {
-    return await desktopWorkflow.run(toolName, params, async (message, detail) => {
+    return await desktopWorkflow.run(toolName, params, review || (async (message, detail) => {
       const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
         type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
         title: 'Review desktop action', message, detail
       });
       return answer.response === 1;
-    });
+    }));
   }
+
 
   if (toolName === 'win.recyclebin.empty' || toolName === 'win.clipboard.clear') {
     const recycle = toolName === 'win.recyclebin.empty';
@@ -775,6 +782,8 @@ secureHandle('execute-tool', async (event, payload) => {
       return await winAppsController.launchSteam();
     case 'win.recyclebin.empty':
       return await winAppsController.emptyRecycleBin();
+    case 'win.theme.set':
+      return await winAppsController.setTheme(params.mode);
     case 'win.desktop.show':
       return await winAppsController.showDesktop();
     case 'win.battery.get':
@@ -827,8 +836,41 @@ secureHandle('execute-tool', async (event, payload) => {
     default:
       return { success: false, error: `Unknown tool: ${toolName}`, verified: false };
   }
-  } finally { nativeActionBusy = false; }
-});
+}
+
+// Tasks the built-in commands cannot do: the chosen cloud model proposes, agentLoop decides.
+async function runCloudAgent(event, params) {
+  const controller = new AbortController();
+  const runId = params.runId || 'direct';
+  const session = { owner: event.sender.id, runId, controller };
+  activeComputerTask = session;
+  const stop = () => controller.abort();
+  const timeout = setTimeout(stop, AGENT_TIMEOUT);
+  event.sender.once('destroyed', stop);
+  try {
+    return await runAgent({
+      goal: params.request,
+      providerName: params.provider === 'custom_openai' ? 'your custom AI server' : params.provider,
+      signal: controller.signal,
+      ask: (message, detail) => reviewComputerInteraction(event, message, detail, controller.signal),
+      progress: update => { if (!event.sender.isDestroyed()) event.sender.send('computer-task-progress', { runId, ...update }); },
+      execute: (toolName, toolParams, review) => dispatchTool(event, toolName, toolParams, review),
+      decide: async ({ prompt, systemPrompt }) => {
+        const result = await cloudAiController.chatCloud({
+          provider: params.provider, model: params.model, customEndpoint: params.customEndpoint,
+          prompt, systemPrompt, temperature: 0.1, maxTokens: 900, jsonMode: true
+        }, { secretStore });
+        if (!result.success) throw Error(result.error || 'Cloud AI failed.');
+        return result.reply;
+      }
+    });
+  } finally {
+    clearTimeout(timeout);
+    event.sender.removeListener('destroyed', stop);
+    if (activeComputerTask === session) activeComputerTask = null;
+  }
+}
+
 
 // Settings are applied by the native window manager, not only by React state.
 secureHandle('set-activation-shortcut', async (_, value) => {
