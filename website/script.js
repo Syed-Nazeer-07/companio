@@ -45,12 +45,14 @@
     let timer;
     function reset() {
       clearTimeout(timer);
+      sample.classList.remove('complete');
       sample.classList.remove('playing');
       phrase.textContent = original;
       label.textContent = 'Play demo';
       sample.setAttribute('aria-label', 'Play a simulated volume command');
     }
     function finish() {
+      sample.classList.add('complete');
       sample.classList.remove('playing');
       phrase.textContent = 'Volume set to 40%';
       label.textContent = 'Replay';

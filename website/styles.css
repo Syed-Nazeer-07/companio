@@ -80,7 +80,7 @@ svg:not([fill]) { fill: none; stroke: currentColor; stroke-linecap: round; strok
 }
 .intro { position: absolute; top: 20%; width: 100%; padding-inline: 20px }
 h1, h2, h3, p { margin: 0 }
-h1 { font-size: clamp(76px, min(8.3vw, 13svh), 144px); font-weight: 750; letter-spacing: -.082em; line-height: 1.06; padding-right: .06em }
+h1 { font-size: clamp(76px, min(8.3vw, 13svh), 144px); font-weight: 750; letter-spacing: -.058em; word-spacing: .028em; line-height: 1.06; padding-right: .06em }
 .intro p { margin: 22px auto 0; max-width: 535px; font-size: clamp(18px, 1.42vw, 22px); line-height: 1.48; letter-spacing: -.022em; color: var(--ink); font-weight: 550; text-wrap: balance }
 .sample {
   position: absolute; top: 71%; left: 50%; translate: -50% -50%;
@@ -96,7 +96,12 @@ h1 { font-size: clamp(76px, min(8.3vw, 13svh), 144px); font-weight: 750; letter-
 .wave i:nth-child(5) { height: 34px; animation-delay: -.45s }
 .playing i { animation: wave .55s ease-in-out infinite alternate }
 @keyframes wave { to { transform: scaleY(.28) } }
-.phrase { flex: 1; font-weight: 700; font-size: 18px; letter-spacing: -.025em }
+.transcript { flex: 1 }
+.volume-track { display: none; width: 100%; height: 4px; margin-top: 6px; background: var(--key); border-radius: 4px }
+.complete .volume-track { display: block }
+.volume-track::after { content: ""; display: block; height: 100%; width: 40%; background: var(--blue); border-radius: inherit; animation: volume .35s ease-out }
+@keyframes volume { from { width: 76% } }
+.phrase { font-weight: 700; font-size: 18px; letter-spacing: -.025em }
 .play { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 116px; height: 46px; border-radius: 30px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 13px }
 .play svg { width: 14px }
 .playing .play svg { display: none }
@@ -104,7 +109,7 @@ h1 { font-size: clamp(76px, min(8.3vw, 13svh), 144px); font-weight: 750; letter-
 .wrap { width: min(87%, 1140px); margin: auto }
 .split { display: grid; grid-template-columns: 1fr 1.07fr; gap: 9% }
 .shortcut, .commands, .faq, .privacy, .download { padding-block: var(--pad) }
-h2 { font-size: clamp(44px, 5vw, 76px); letter-spacing: -.065em; font-weight: 700; line-height: 1.05 }
+h2 { font-size: clamp(44px, 5vw, 76px); letter-spacing: -.054em; font-weight: 700; line-height: 1.05 }
 h3 { font-size: 22px; letter-spacing: -.04em; line-height: 1.3 }
 p { color: var(--copy); letter-spacing: -.012em; font-size: 18px; margin-top: 18px; line-height: 1.65 }
 small { font-size: 14px; color: var(--copy); display: block }
@@ -178,7 +183,7 @@ footer .brand { font-size: 21px }
   .nav .small { display: none }
   .nav .brand img { width: 32px; height: 32px }
   .intro { top: 19%; padding-inline: 12px }
-  h1 { font-size: 12.8vw; letter-spacing: -.073em }
+  h1 { font-size: 12.8vw; letter-spacing: -.056em }
   .intro p { font-size: 16px; margin-top: 17px; max-width: 370px }
   .intro p br { display: none }
   .actions { gap: 8px; margin-top: 25px }
@@ -186,6 +191,7 @@ footer .brand { font-size: 21px }
   .button svg { width: 17px }
   .sample { top: 69%; gap: 10px; padding: 9px 9px 9px 16px; min-height: 60px; width: min(90%, 410px) }
   .wave { gap: 2px }
+  .installer { padding-inline: 16px }
   .wave i { width: 2px }
   .phrase { font-size: 15px }
   .play { min-width: 91px; height: 42px; font-size: 11px; gap: 3px }

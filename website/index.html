@@ -14,8 +14,8 @@
   <link rel="canonical" href="https://companio7.vercel.app/">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=alpine1">
-  <script src="script.js?v=alpine1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=alpine2">
+  <script src="script.js?v=alpine2" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -57,7 +57,10 @@
       </div>
       <button class="sample" aria-label="Play a simulated volume command" hidden>
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span class="phrase" aria-live="polite">Set the volume to 40%</span>
+        <span class="transcript">
+          <span class="phrase" aria-live="polite">Set the volume to 40%</span>
+          <span class="volume-track" aria-hidden="true"></span>
+        </span>
         <span class="play"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M5 3q0-1 1-.5l11 7q1 .5 0 1l-11 7Q5 18 5 17Z"/></svg><span>Play demo</span></span>
       </button>
     </section>

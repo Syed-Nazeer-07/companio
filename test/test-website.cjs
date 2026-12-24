@@ -114,8 +114,10 @@ test('simulated command supports stop, replay, reduced motion and no device acce
     }
     assert.equal(phrase.textContent, 'Volume set to 40%');
     assert.equal(label.textContent, 'Replay');
+    assert.ok(state.has('complete'));
     next();
     assert.equal(phrase.textContent, 'Set the volume to 40%');
+    assert.ok(!state.has('complete'));
   }
 });
 
