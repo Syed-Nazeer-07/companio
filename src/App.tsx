@@ -92,7 +92,11 @@ const mergeSettings = (saved: Partial<AppSettings> = {}): AppSettings => {
     character: { ...DEFAULT_SETTINGS.character, ...validSection(saved.character) },
     ai: { ...DEFAULT_SETTINGS.ai, ...validSection(saved.ai) },
     voice: { ...DEFAULT_SETTINGS.voice, ...migratedVoice },
-    overlay: { ...DEFAULT_SETTINGS.overlay, ...validSection(saved.overlay) },
+    overlay: {
+      ...DEFAULT_SETTINGS.overlay,
+      ...validSection(saved.overlay),
+      appearance: saved.overlay?.appearance === 'character' ? 'character' : 'minimal'
+    },
     screenAwareness: { ...DEFAULT_SETTINGS.screenAwareness!, ...validSection(saved.screenAwareness) }
   };
 };
@@ -311,21 +315,23 @@ export const App: React.FC = () => {
     desktopBridge.sendStateUpdate(updated);
   };
 
-  const handleLaunchOverlay = () => {
+  const handleLaunchOverlay = async (draft = ''): Promise<boolean> => {
     // The overlay may have been completely hidden by the dismissal shortcut.
     // Bring it back before closing the Control Center.
-    void (async () => {
-      try {
-        if (isNativeDesktop()) {
-          const shown = await desktopBridge.showOverlay();
-          if (!shown) return;
-        }
-        await dbService.flushNativeWrites();
-        await desktopBridge.toggleDashboard(false);
-      } catch (error) {
-        console.error('[Companio] Could not show companion overlay:', error);
+    try {
+      await dbService.flushNativeWrites();
+      if (isNativeDesktop()) {
+        const shown = await desktopBridge.showOverlay(draft);
+        if (!shown) return false;
+      } else {
+        // Browser-only development preview; no native action is authorized.
+        sessionStorage.setItem('companio-preview-draft', draft);
       }
-    })();
+      return await desktopBridge.toggleDashboard(false);
+    } catch (error) {
+      console.error('[Companio] Could not show companion overlay:', error);
+      return false;
+    }
   };
 
   const handleOpenDashboard = () => {
@@ -370,11 +376,11 @@ export const App: React.FC = () => {
       onSelectTab={handleSelectTab}
       settings={settings}
       onUpdateSettings={handleUpdateSettings}
-      onLaunchOverlay={handleLaunchOverlay}
+      onLaunchOverlay={() => { void handleLaunchOverlay(); }}
       scrollContainerRef={contentScrollRef}
     >
       {visitedTabs.includes('home') && (
-        <KeepAliveTabPane tab="home" active={currentTab === 'home'} label="Home">
+        <KeepAliveTabPane tab="home" active={currentTab === 'home'} label="Assistant">
           <HomePage
             settings={settings}
             onNavigate={(tab) => handleSelectTab(tab)}
@@ -384,7 +390,7 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('characters') && (
-        <KeepAliveTabPane tab="characters" active={currentTab === 'characters'} label="Character Studio">
+        <KeepAliveTabPane tab="characters" active={currentTab === 'characters'} label="Appearance">
           <CharacterStudioPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -393,12 +399,12 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('automation') && (
-        <KeepAliveTabPane tab="automation" active={currentTab === 'automation'} label="Automation & Tools">
-          <AutomationPage isActive={currentTab === 'automation'} onLaunchOverlay={handleLaunchOverlay} />
+        <KeepAliveTabPane tab="automation" active={currentTab === 'automation'} label="Actions">
+          <AutomationPage isActive={currentTab === 'automation'} onLaunchOverlay={() => { void handleLaunchOverlay(); }} />
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('ai') && (
-        <KeepAliveTabPane tab="ai" active={currentTab === 'ai'} label="AI Intelligence">
+        <KeepAliveTabPane tab="ai" active={currentTab === 'ai'} label="Intelligence">
           <AiConfigPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -407,7 +413,7 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('voice') && (
-        <KeepAliveTabPane tab="voice" active={currentTab === 'voice'} label="Voice Settings">
+        <KeepAliveTabPane tab="voice" active={currentTab === 'voice'} label="Voice">
           <VoiceSettingsPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -416,7 +422,7 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('history') && (
-        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="History & Logs">
+        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="History">
           <HistoryPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}

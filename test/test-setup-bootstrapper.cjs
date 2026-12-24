@@ -25,7 +25,7 @@ test('Sequential 4-step setup wizard handles upgrade skipping, workArea bounds, 
   assert.match(preloadSrc, /completeSetupBootstrapper:\s*\(options\)\s*=>\s*ipcRenderer\.invoke\('complete-setup-bootstrapper',\s*options\)/);
 
   const viewSrc = fs.readFileSync(path.join(root, 'src/components/onboarding/SetupBootstrapperView.tsx'), 'utf8');
-  for (const stepLabel of ['Welcome', 'Choose intelligence', 'Choose companion', 'Install and launch']) {
+  for (const stepLabel of ['Welcome', 'Choose intelligence', 'Appearance', 'Install and launch']) {
     assert.ok(viewSrc.includes(stepLabel), `Missing sequential wizard step: ${stepLabel}`);
   }
   for (const modeLabel of ['Local AI', 'Cloud AI', 'Continue without AI']) {

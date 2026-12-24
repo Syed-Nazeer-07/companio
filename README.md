@@ -36,7 +36,7 @@ Companio provides a lightweight desktop interface for interacting with Windows w
 | Windows actions | App and folder launches, audio/brightness controls, screenshots, timers and notes |
 | Web actions | Browser searches, fixed productivity website launches and bounded managed Edge automation |
 | Control Center | Twelve popular app shortcuts and searchable tools with explicit inputs, review routing and honest verification feedback |
-| Personalization | Character Studio, light/dark appearance, performance modes and history backup/restore |
+| Personalization | Minimal or optional animated character mode, light/dark appearance, performance modes and history backup/restore |
 | App updates | Manual architecture-aware release discovery and SHA-256 details, with an explicit GitHub release-page handoff |
 | Action safeguards | Validated allowlisted tools, multi-step review, prompt-injection defenses and outcome reporting |
 

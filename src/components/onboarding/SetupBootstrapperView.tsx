@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterId } from '../../types';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
+import { AppearancePicker } from '../ui/AppearancePicker';
 import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
 import { StudioCharacter } from '../characters/StudioCharacter';
 
@@ -79,7 +80,7 @@ const CLOUD_DEFAULT_MODELS: Record<CloudProviderId, string> = {
 const WIZARD_STEPS = [
   'Welcome',
   'Choose intelligence',
-  'Choose companion',
+  'Appearance',
   'Install and launch'
 ] as const;
 
@@ -792,14 +793,15 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             <section className="space-y-5">
               <div>
                 <h2 className="font-display text-xl font-semibold text-[var(--studio-ink)]">
-                  Choose companion and appearance
+                  Choose your appearance
                 </h2>
                 <p className="mt-1 text-xs text-[var(--studio-muted)]">
-                  Pick a desktop companion silhouette and light or dark appearance.
+                  Choose a compact assistant or an animated companion, then select a theme.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="listbox" aria-label="Companion character">
+              <AppearancePicker value={settings.overlay.appearance} onChange={appearance => onUpdateSettings({ overlay: { ...settings.overlay, appearance } })} />
+              {settings.overlay.appearance === 'character' && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="listbox" aria-label="Companion character">
                 {characterCollection.map((char) => {
                   const selected = (settings.characterId || 'sparky') === char.id;
                   return (
@@ -823,7 +825,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                     </button>
                   );
                 })}
-              </div>
+              </div>}
 
               <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Theme appearance">
                 {([
@@ -868,7 +870,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                 <div className="px-4 py-3 flex items-center justify-between">
                   <span className="text-[var(--studio-muted)]">Companion</span>
                   <span className="font-semibold text-[var(--studio-ink)]">
-                    {getCompanionProfile(settings.characterId).name} ({settings.theme === 'dark' ? 'Dark' : settings.theme === 'light' ? 'Light' : 'Auto theme'})
+                    {settings.overlay.appearance === 'character' ? getCompanionProfile(settings.characterId).name : 'Minimal assistant'} ({settings.theme === 'dark' ? 'Dark' : settings.theme === 'light' ? 'Light' : 'Auto theme'})
                   </span>
                 </div>
                 <div className="px-4 py-3 flex items-center justify-between">

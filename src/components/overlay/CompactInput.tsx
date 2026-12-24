@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Monitor, Send, Sliders, X } from 'lucide-react';
+import { Mic, Monitor, ArrowUp, Square } from 'lucide-react';
 
 interface Props {
   onSend: (text: string) => void;
@@ -12,8 +12,8 @@ interface Props {
   onStopVoice?: () => void;
   onFinishVoice?: () => void;
   onCancelVoice?: () => void;
-  onOpenDashboard: () => void;
-  onClose: () => void;
+  incomingDraft?: { text: string } | null;
+  isProcessing?: boolean;
   suggestions?: string[];
   voiceTranscript?: string | null;
   voiceAlternatives?: string[];
@@ -23,7 +23,6 @@ interface Props {
   onCaptureScreen?: () => void;
   onCancelScreenCapture?: () => void;
   onClearScreenContext?: () => void;
-  activationShortcut?: string;
   isDark?: boolean;
 }
 
@@ -38,8 +37,8 @@ export const CompactInput: React.FC<Props> = ({
   onStopVoice,
   onFinishVoice,
   onCancelVoice,
-  onOpenDashboard,
-  onClose,
+  incomingDraft,
+  isProcessing = false,
   suggestions = [],
   voiceTranscript,
   voiceAlternatives = [],
@@ -49,19 +48,22 @@ export const CompactInput: React.FC<Props> = ({
   onCaptureScreen,
   onCancelScreenCapture,
   onClearScreenContext,
-  activationShortcut = 'Ctrl+Shift+Space',
   isDark = false
 }) => {
   const [text, setText] = useState('');
   const [showAlternatives, setShowAlternatives] = useState(true);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (incomingDraft) { setText(incomingDraft.text); setShowAlternatives(false); inputRef.current?.focus(); }
+  }, [incomingDraft]);
 
   // A native transcription is only a draft, never authorization to run a
   // Windows command. The user can correct it before pressing Enter.
   useEffect(() => {
     if (voiceTranscript?.trim()) {
       setShowAlternatives(true);
-      setText(voiceTranscript.trim());
+      setText(voiceTranscript.trim().slice(0, 4000));
       inputRef.current?.focus();
       inputRef.current?.select();
     }
@@ -74,148 +76,46 @@ export const CompactInput: React.FC<Props> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (text.trim() && !isListening) {
+    if (text.trim() && !isListening && !isProcessing && !isCapturingScreen) {
       onSend(text.trim());
       setText('');
     }
   };
 
-  const surfaceClass = isDark
-    ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] shadow-[0_8px_28px_rgba(0,0,0,0.48)] backdrop-blur-md'
-    : 'border-black/10 bg-white/95 text-[#111318] shadow-[0_8px_24px_rgba(17,19,24,0.10)] backdrop-blur-md';
-
-  const subtleBtnClass = isDark
-    ? 'bg-[#21252e] hover:bg-[#2a2f3a] text-[#d3d8e2]'
-    : 'bg-[#f0f2f5] hover:bg-[#e5e8ef] text-[#454c59]';
-
   return (
-    <div
-      data-companio-interactive="true"
-      className={`companio-input pointer-events-auto w-full max-w-[328px] mx-auto rounded-xl border p-2 box-border ${surfaceClass}`}
-    >
-      <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-        {/* Push-to-Talk / Barge-in Mic Button */}
-        <button
-          type="button"
-          onClick={isListening && onFinishVoice ? onFinishVoice : onVoiceToggle}
-          disabled={isFinishing}
-          title={
-            isListening
-              ? 'Finish recording and transcribe'
-              : isSpeaking
-                ? 'Interrupt and speak'
-                : continuousConversation
-                  ? 'Start hands-free voice conversation'
-                  : 'Push to talk (Microphone)'
-          }
-          aria-label={isFinishing ? 'Finishing speech recognition' : isListening ? 'Finish recording and transcribe' : isSpeaking ? 'Interrupt and speak' : 'Start voice input'}
-          aria-pressed={isListening}
-          className={`shrink-0 p-2 rounded-lg transition-colors disabled:opacity-60 ${
-            isListening
-              ? 'bg-rose-600 text-white'
-              : continuousConversation
-                ? 'bg-rose-500/15 text-rose-600 border border-rose-500/40'
-                : subtleBtnClass
-          }`}
-        >
-          {isListening ? <span className="text-[11px] font-semibold">{isFinishing ? 'Finishing…' : 'Done'}</span> : <Mic className="w-4 h-4" />}
-        </button>
-
-        {/* Immediate Shutdown / Mute Voice Session when live or speaking */}
-        {isListening && onCancelVoice && (
-          <button type="button" onClick={onCancelVoice} className="shrink-0 px-2 py-1.5 text-[11px] font-medium" aria-label="Cancel recording">Cancel</button>
-        )}
-        {isSpeaking && !isListening && onStopVoice && (
-          <button
-            type="button"
-            onClick={onStopVoice}
-            title="Stop voice & mute immediately"
-            aria-label="Stop voice session"
-            className="shrink-0 px-2 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors"
-          >
-            Stop
-          </button>
-        )}
-
-        {/* Text Input */}
-        <input
-          ref={inputRef}
-          type="text"
-          value={text}
-          onChange={(e) => { setText(e.target.value); setShowAlternatives(false); }}
-          aria-label="Companio command"
-          autoComplete="off"
-          placeholder={isListening ? 'Listening...' : 'Ask Companio...'}
-          className={`min-w-0 flex-1 bg-transparent border-0 text-[13px] focus:outline-none px-1.5 font-normal ${
-            isDark ? 'placeholder-[#8c94a3] text-[#f1f3f7]' : 'placeholder-[#6f7785] text-[#111318]'
-          }`}
-        />
-
-        {/* On-demand Screen Context Button (compact; only active on click, never background-captures) */}
-        {onCaptureScreen && (
-          <button
-            type="button"
-            onClick={isCapturingScreen ? onCancelScreenCapture : onCaptureScreen}
-            title={
-              isCapturingScreen
-                ? 'Cancel screen capture'
-                : screenAwarenessEnabled
-                  ? 'Inspect active window locally (WinRT OCR + UIA)'
-                  : 'Screen awareness is off (click for info)'
+    <div className="companio-input">
+      <form onSubmit={handleSubmit} className="overlay-composer">
+        <textarea ref={inputRef} rows={2} maxLength={4000} value={text}
+          onChange={e => { setText(e.target.value); setShowAlternatives(false); }}
+          aria-label="Companio command" autoComplete="off"
+          placeholder={isListening ? 'Listening…' : 'Ask Companio...'}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              handleSubmit(e);
             }
-            aria-label={isCapturingScreen ? 'Cancel screen capture' : 'Inspect active window'}
-            className={`shrink-0 p-2 rounded-lg transition-colors ${
-              isCapturingScreen
-                ? 'bg-amber-600 text-white'
-                : screenContextSummary
-                  ? 'bg-zinc-900 text-white'
-                  : subtleBtnClass
-            }`}
-          >
-            <Monitor className="w-3.5 h-3.5" />
-          </button>
-        )}
-
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={!text.trim() || isListening}
-          title="Send command (Enter)"
-          aria-label="Send command"
-          className={`shrink-0 p-2 rounded-lg transition-colors disabled:opacity-30 ${
-            isDark
-              ? 'bg-[#6c8cff] hover:bg-[#85a0ff] text-[#0d111e]'
-              : 'bg-[#3b5bdb] hover:bg-[#2f4cc0] text-white'
-          }`}
-        >
-          <Send className="w-3.5 h-3.5" />
-        </button>
-
-        {/* Control Center button */}
-        <button
-          type="button"
-          onClick={onOpenDashboard}
-          title="Open Settings Dashboard"
-          aria-label="Open Settings Dashboard"
-          className={`shrink-0 p-2 rounded-lg transition-colors ${subtleBtnClass}`}
-        >
-          <Sliders className="w-3.5 h-3.5" />
-        </button>
-
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={onClose}
-          title={`Hide Companio (Esc or ${activationShortcut})`}
-          aria-label="Hide Companio"
-          className={`shrink-0 p-2 rounded-lg transition-colors ${
-            isDark
-              ? 'bg-[#21252e] hover:bg-rose-950/60 text-[#d3d8e2] hover:text-rose-300'
-              : 'bg-[#f0f2f5] hover:bg-rose-50 text-[#454c59] hover:text-rose-600'
-          }`}
-        >
-          <X className="w-3.5 h-3.5 stroke-[2.25]" />
-        </button>
+          }} />
+        <div className="overlay-composer-toolbar">
+          <div className="overlay-composer-tools">
+            <button type="button" onClick={isListening && onFinishVoice ? onFinishVoice : onVoiceToggle}
+              disabled={isFinishing} aria-pressed={isListening}
+              aria-label={isFinishing ? 'Finishing speech recognition' : isListening ? 'Finish recording and transcribe' : isSpeaking || isProcessing ? 'Interrupt and speak' : 'Start voice input'}
+              title={isListening ? 'Finish recording and transcribe' : 'Start voice input'}
+              className={'overlay-icon-button ' + (isListening ? 'overlay-mic-live' : continuousConversation ? 'overlay-tool-active' : '')}>
+              {isListening ? <><Square className="w-3 h-3 fill-current" />{isFinishing ? 'Finishing…' : 'Done'}</> : <Mic className="w-4 h-4" />}
+            </button>
+            {isListening && onCancelVoice && <button type="button" className="overlay-text-button" onClick={onCancelVoice} aria-label="Cancel recording">Cancel</button>}
+            {isSpeaking && !isListening && onStopVoice && <button type="button" className="overlay-text-button" onClick={onStopVoice} aria-label="Stop voice session">Mute reply</button>}
+            {onCaptureScreen && !isListening && <button type="button" onClick={isCapturingScreen ? onCancelScreenCapture : onCaptureScreen}
+              aria-pressed={Boolean(screenContextSummary || isCapturingScreen)} aria-label={isCapturingScreen ? 'Cancel screen capture' : 'Inspect active window'}
+              title={screenAwarenessEnabled ? 'Inspect active window locally' : 'Screen awareness is off (click for info)'}
+              className={'overlay-icon-button ' + (isCapturingScreen || screenContextSummary ? 'overlay-tool-active' : '')}>
+              <Monitor className="w-4 h-4" />
+            </button>}
+          </div>
+          <span className="overlay-composer-hint">{isListening ? 'Listening' : isCapturingScreen ? 'Reading screen' : isProcessing ? 'Working…' : 'Enter to send'}</span>
+          <button type="submit" title="Send command (Enter)" aria-label="Send command" disabled={!text.trim() || isListening || isProcessing || isCapturingScreen}
+            className="overlay-send-button"><ArrowUp className="h-4 w-4" /></button>
+        </div>
       </form>
 
       {/* Alternative speech matches */}
@@ -230,7 +130,7 @@ export const CompactInput: React.FC<Props> = ({
                 key={index}
                 type="button"
                 onClick={() => {
-                  setText(alternative);
+                  setText(alternative.slice(0, 4000));
                   setShowAlternatives(false);
                   inputRef.current?.focus();
                   inputRef.current?.select();
@@ -293,7 +193,7 @@ export const CompactInput: React.FC<Props> = ({
       )}
 
       {/* History-derived suggestions only: completely hidden when empty */}
-      {suggestions.length > 0 && !text.trim() && !isListening && (
+      {suggestions.length > 0 && !text.trim() && !isListening && !isProcessing && (
         <div
           aria-label="Recent command suggestions"
           className={`flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t ${isDark ? 'border-[#272b34]' : 'border-black/10'}`}
@@ -302,7 +202,7 @@ export const CompactInput: React.FC<Props> = ({
             <button
               key={`${idx}-${s}`}
               type="button"
-              onClick={() => onSend(s)}
+              onClick={() => { setText(s.slice(0, 4000)); inputRef.current?.focus(); }}
               title={s}
               className={`max-w-[290px] truncate text-[11px] px-2.5 py-1 rounded-lg border transition-colors font-medium ${
                 isDark

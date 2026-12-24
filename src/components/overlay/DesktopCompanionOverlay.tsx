@@ -10,7 +10,7 @@ import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { dbService } from '../../services/dbService';
 import { requiresActionReview } from '../../services/actionApprovalPolicy';
 import { deriveHistorySuggestions } from '../../services/commandSuggestions';
-import { GripHorizontal, MessageSquare, Moon, Sun, X } from 'lucide-react';
+import { GripHorizontal, Moon, Sliders, X } from 'lucide-react';
 import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
 import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
@@ -41,10 +41,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const [isCapturingScreen, setIsCapturingScreen] = useState<boolean>(false);
   const [screenContextSummary, setScreenContextSummary] = useState<{ processName: string; windowTitle: string; stale?: boolean; sourceLabel?: string } | null>(null);
   const [isSleeping, setIsSleeping] = useState<boolean>(false);
-  const [isPetted, setIsPetted] = useState<boolean>(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [incomingDraft, setIncomingDraft] = useState<{ text: string } | null>(null);
+  const characterMode = settings.overlay.appearance === 'character';
   const [isClosing, setIsClosing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isCharHovered, setIsCharHovered] = useState(false);
   const [historySuggestions, setHistorySuggestions] = useState<string[]>([]);
   const [isHiddenDoc, setIsHiddenDoc] = useState<boolean>(
     () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
@@ -53,7 +54,6 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const petTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimerRef = useRef<any>(null);
   const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const continuousActiveRef = useRef<boolean>(false);
@@ -79,10 +79,17 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const shortcutActionsRef = useRef({
     toggle: () => {},
     dismiss: () => {},
-    wake: () => {}
+    wake: (_draft?: string) => {}
   });
 
-  const isDark = settings.theme === 'dark';
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const changed = () => setSystemDark(media.matches);
+    media.addEventListener('change', changed);
+    return () => media.removeEventListener('change', changed);
+  }, []);
+  const isDark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
 
   const refreshSuggestions = useCallback(() => {
     if (settings.overlay.showHistorySuggestions === false) {
@@ -140,7 +147,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     isClosing,
     characterState,
     settings.overlay.scale,
-    isCharHovered,
+    characterMode,
+    isProcessing,
+    incomingDraft,
     isDragging,
     historySuggestions,
     reportInteractiveRects
@@ -156,8 +165,14 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     };
     schedule();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
-    if (ro) ro.observe(root);
-    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null;
+    const observe = () => {
+      if (!ro) return;
+      ro.disconnect();
+      ro.observe(root);
+      root.querySelectorAll('[data-companio-interactive="true"]').forEach(node => ro.observe(node));
+    };
+    observe();
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => { observe(); schedule(); }) : null;
     if (mo) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-companio-interactive'] });
     window.addEventListener('resize', schedule);
     return () => {
@@ -191,31 +206,20 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsClosing(false);
   };
 
-  const closeChatPanel = () => {
-    setIsInputOpen(false);
-    if (!isListeningVoice && !pendingApprovalRef.current) {
-      setVoiceTranscript(null);
-      setVoiceAlternatives([]);
-      if (bubbleText && characterState === 'idle') {
-        setBubbleText('');
-      }
-    }
-  };
-
   const handleDismiss = () => {
     if (approvalResolverRef.current) {
       resolveApproval(false);
       return;
     }
     requestIdRef.current++;
+    setIsProcessing(false);
+    setIsFinishingVoice(false);
     agentEngine.cancelActiveTask();
     void desktopBridge.cancelManagedAiChat();
     clearTimeout(resetTimerRef.current);
     if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
     continuousActiveRef.current = false;
     if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    if (petTimerRef.current) clearTimeout(petTimerRef.current);
-    setIsPetted(false);
     speechService.stopListening();
     speechService.stopSpeaking();
     void desktopBridge.cancelScreenCapture?.().catch(() => {});
@@ -224,6 +228,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setScreenContextSummary(null);
     setIsListeningVoice(false);
     setIsInputOpen(false);
+    setIncomingDraft(null);
+    setActivePlan(null);
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
     setCharacterState(isSleeping ? 'sleeping' : 'idle');
@@ -245,7 +251,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     const unbindToggle = desktopBridge.onShortcutToggle(() => shortcutActionsRef.current.toggle());
     const unbindDismiss = desktopBridge.onShortcutDismiss?.(() => shortcutActionsRef.current.dismiss());
     const unbindWake = isNativeDesktop()
-      ? desktopBridge.onShortcut(() => shortcutActionsRef.current.wake())
+      ? desktopBridge.onShortcut(draft => shortcutActionsRef.current.wake(draft))
       : () => {};
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') shortcutActionsRef.current.dismiss();
@@ -265,8 +271,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-      if (petTimerRef.current) clearTimeout(petTimerRef.current);
-      if (approvalResolverRef.current) {
+        if (approvalResolverRef.current) {
         approvalResolverRef.current(false);
         approvalResolverRef.current = null;
       }
@@ -275,60 +280,54 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     };
   }, []);
 
-  const handleWakeAndActivate = () => {
+  const handleWakeAndActivate = (draft?: string) => {
     cancelPendingHide();
-    clearTimeout(resetTimerRef.current);
     const wasSleeping = isSleeping;
     if (wasSleeping) {
       setIsSleeping(false);
       void desktopBridge.setOverlaySleeping(false);
     }
-    setCharacterState(wasSleeping ? 'waking' : 'idle');
-    if (wasSleeping) {
-      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-      reactionTimerRef.current = setTimeout(() => {
-        setCharacterState(previous => previous === 'waking' ? 'idle' : previous);
-      }, 520);
-    }
-    setActivePlan(null);
-    setBubbleText(wasSleeping ? "I'm awake. What shall we do?" : 'What can I help with?');
     setIsInputOpen(true);
     refreshSuggestions();
+    if (typeof draft === 'string' && draft.trim()) {
+      // Draft handoff is a prefill only, including during a pending review.
+      setIncomingDraft({ text: draft });
+    }
+    if (pendingApprovalRef.current || isProcessing || isListeningVoice || speechService.isSpeaking()) return;
+    if (isInputOpen) overlayRootRef.current?.querySelector<HTMLElement>('[aria-label="Companio command"]')?.focus();
+    clearTimeout(resetTimerRef.current);
+    if (!isInputOpen) {
+      setActivePlan(null);
+      setBubbleText('');
+      setCharacterState(wasSleeping ? 'waking' : 'idle');
+      if (wasSleeping) {
+        if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+        reactionTimerRef.current = setTimeout(() => {
+          setCharacterState(previous => previous === 'waking' ? 'idle' : previous);
+        }, 520);
+      }
+    }
+    if (typeof draft === 'string') return; // Dashboard opens never auto-start the microphone.
     if (settings.overlay.soundEffects && !settings.voice.wakePhraseEnabled) speechService.playChime('activate');
     if (settings.voice.wakePhraseEnabled && !isListeningVoice) handleVoiceToggle(true);
   };
+
+  useEffect(() => {
+    if (isNativeDesktop()) return;
+    const draft = sessionStorage.getItem('companio-preview-draft');
+    if (draft !== null) {
+      sessionStorage.removeItem('companio-preview-draft');
+      shortcutActionsRef.current.wake(draft);
+    }
+  }, []);
 
   const handleCharacterTouch = () => {
     if (suppressNextClickRef.current) {
       suppressNextClickRef.current = false;
       return;
     }
-    if (isSleeping || !isInputOpen) {
-      handleWakeAndActivate();
-      return;
-    }
-    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
-    setIsPetted(true);
-    if (petTimerRef.current) clearTimeout(petTimerRef.current);
-    petTimerRef.current = setTimeout(() => setIsPetted(false), 450);
-    if (settings.overlay.soundEffects) speechService.playChime('activate');
-
-    const dialogues: Record<string, string[]> = {
-      sparky: ['Systems ready.', 'Ready when you are.', 'What shall we work on?'],
-      pixel: ['Ready for the next level.', 'Nice to see you.', 'What is our next move?'],
-      mochi: ['That tickles!', 'Hello again!', 'A little break is nice.'],
-      cloudie: ['Floating along.', 'A calm moment.', 'Here whenever you need me.'],
-      kiko: ['Purr… hello.', 'A friendly little nudge.', 'All ears.'],
-      boba: ['A little boba break?', 'Glad you are here.', 'What is the plan?']
-    };
-    const pool = dialogues[settings.characterId] || ['Hello again.', 'Ready to help.'];
-    const reaction = pool[Math.floor(Math.random() * pool.length)];
-    setBubbleText(reaction);
-    setCharacterState('talking');
-    reactionTimerRef.current = setTimeout(() => {
-      setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
-      setIsPetted(false);
-    }, 1800);
+    if (isSleeping || !isInputOpen) handleWakeAndActivate();
+    else overlayRootRef.current?.querySelector<HTMLElement>('[aria-label="Companio command"]')?.focus();
   };
 
   // Native pointer-driven overlay drag (works on character silhouette or move handle without DPI drift)
@@ -420,6 +419,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     continuousActiveRef.current = false;
     silenceStreakRef.current = 0;
     requestIdRef.current++;
+    setIsProcessing(false);
+    setIsFinishingVoice(false);
     agentEngine.cancelActiveTask();
     void desktopBridge.cancelManagedAiChat();
     speechService.stopListening();
@@ -431,6 +432,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsListeningVoice(false);
     setAudioLevel(0);
     setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
+    setActivePlan(null);
     setBubbleText('Voice stopped.');
   };
 
@@ -456,9 +458,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsFinishingVoice(false);
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
-    if (speechService.isSpeaking() || characterState === 'thinking' || characterState === 'talking') {
+    if (isProcessing || speechService.isSpeaking() || characterState === 'thinking' || characterState === 'talking') {
       // Barge-in invalidates the old request so late tokens cannot overwrite the mic UI.
       requestIdRef.current++;
+      setIsProcessing(false);
+      agentEngine.cancelActiveTask();
       continuousActiveRef.current = false;
       void desktopBridge.cancelManagedAiChat().catch(() => {});
       speechService.stopSpeaking();
@@ -592,7 +596,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   };
 
   const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean } = {}) => {
+    if (approvalResolverRef.current) return;
     const requestId = ++requestIdRef.current;
+    setIsProcessing(false);
+    setIncomingDraft(null);
     void desktopBridge.cancelManagedAiChat().catch(() => {});
     if (followUpTimerRef.current) {
       clearTimeout(followUpTimerRef.current);
@@ -619,6 +626,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       }
       return;
     }
+    setIsProcessing(true);
     const streamReqId = 'overlay_' + requestId + '_' + Date.now();
     const speechBuffer = createSentenceSpeechBuffer();
     let responseFinalized = false;
@@ -641,7 +649,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       rate: settings.voice.ttsRate,
       pitch: settings.voice.ttsPitch,
       volume: settings.voice.ttsVolume,
-      characterId: settings.characterId,
+      characterId: characterMode ? settings.characterId : undefined,
       onStart: () => { if (requestId === requestIdRef.current) setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'); },
       onEnd: () => {
         if (requestId !== requestIdRef.current || !responseFinalized) return;
@@ -794,7 +802,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         const sleepStep = finalPlan.steps.find(step => step.result?.companionState === 'sleeping');
         const wakeStep = finalPlan.steps.find(step => step.result?.companionState === 'idle');
         if (sleepStep) {
-          setIsSleeping(true);
+          setIncomingDraft(null);
+    setIsSleeping(true);
           void desktopBridge.setOverlaySleeping(true);
           setCharacterState('sleeping');
           setReactionId('idle');
@@ -830,8 +839,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         resetTimerRef.current = setTimeout(() => {
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
-          setActivePlan(null);
-          if (!chatOpenRef.current) setBubbleText('');
+          if (!chatOpenRef.current) { setActivePlan(null); setBubbleText(''); }
         }, 8000);
       } else if (finalPlan.status === 'cancelled') {
         setCharacterState('confused');
@@ -841,8 +849,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         resetTimerRef.current = setTimeout(() => {
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
-          setActivePlan(null);
-          if (!chatOpenRef.current) setBubbleText('');
+          if (!chatOpenRef.current) { setActivePlan(null); setBubbleText(''); }
         }, 4000);
       } else {
         setCharacterState('failure');
@@ -864,8 +871,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         resetTimerRef.current = setTimeout(() => {
           setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
           setReactionId('idle');
-          setActivePlan(null);
-          if (!chatOpenRef.current) setBubbleText('');
+          if (!chatOpenRef.current) { setActivePlan(null); setBubbleText(''); }
         }, 10000);
       }
     } catch (err: unknown) {
@@ -888,11 +894,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       resetTimerRef.current = setTimeout(() => {
         setCharacterState(previous => previous === 'sleeping' ? previous : 'idle');
         setReactionId('idle');
-        setActivePlan(null);
-        if (!chatOpenRef.current) setBubbleText('');
+        if (!chatOpenRef.current) { setActivePlan(null); setBubbleText(''); }
       }, 10000);
     } finally {
       unbindStream();
+      if (requestId === requestIdRef.current) setIsProcessing(false);
     }
   };
 
@@ -904,7 +910,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       rate: settings.voice.ttsRate,
       pitch: settings.voice.ttsPitch,
       volume: settings.voice.ttsVolume,
-      characterId: settings.characterId,
+      characterId: characterMode ? settings.characterId : undefined,
       onStart: () => { if (requestId === requestIdRef.current) setCharacterState(previous => previous === 'sleeping' ? previous : 'talking'); },
       onEnd: () => {
         if (requestId !== requestIdRef.current) return;
@@ -930,6 +936,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       return;
     }
     requestIdRef.current++;
+    setIsProcessing(false);
+    setIsFinishingVoice(false);
+    continuousActiveRef.current = false;
+    if (followUpTimerRef.current) { clearTimeout(followUpTimerRef.current); followUpTimerRef.current = null; }
+    clearTimeout(resetTimerRef.current);
     agentEngine.cancelActiveTask();
     void desktopBridge.cancelManagedAiChat();
     speechService.stopSpeaking();
@@ -967,7 +978,10 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsCapturingScreen(false);
     setScreenContextSummary(null);
     requestIdRef.current++;
+    setIsProcessing(false);
+    setIsFinishingVoice(false);
     agentEngine.cancelActiveTask();
+    void desktopBridge.cancelManagedAiChat();
     if (approvalResolverRef.current) resolveApproval(false);
     setIsListeningVoice(false);
     setAudioLevel(0);
@@ -975,11 +989,12 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setVoiceTranscript(null);
     setVoiceAlternatives([]);
     setIsInputOpen(false);
+    setIncomingDraft(null);
     setIsSleeping(true);
     void desktopBridge.setOverlaySleeping(true);
     setCharacterState('sleeping');
     setReactionId('idle');
-    setBubbleText('Resting. Tap me or press the shortcut to wake.');
+    setBubbleText('');
   };
 
   shortcutActionsRef.current = {
@@ -988,48 +1003,51 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       else handleWakeAndActivate();
     },
     dismiss: handleDismiss,
-    wake: () => {
-      if (approvalResolverRef.current) handleDismiss();
-      else handleWakeAndActivate();
-    }
+    wake: handleWakeAndActivate
   };
 
-  const overlayScale = (isInputOpen && bubbleText)
-    ? Math.min(settings.overlay.scale, 0.82)
-    : (isInputOpen || bubbleText)
-      ? Math.min(settings.overlay.scale, 0.96)
-      : Math.min(settings.overlay.scale, 1.25);
-
-  const sideBtnBase = isDark
-    ? 'border-[#272b34] bg-[#17191e]/95 text-[#d3d8e2] hover:bg-[#21252e] shadow-[0_3px_10px_rgba(0,0,0,0.42)]'
-    : 'border-black/10 bg-white/95 text-[#454c59] hover:bg-[#f0f2f5] shadow-[0_3px_10px_rgba(17,19,24,0.10)]';
+  const overlayScale = isInputOpen ? Math.min(settings.overlay.scale, 0.42) : Math.min(settings.overlay.scale, 1.25);
+  const moveHandle = (
+    <button type="button" tabIndex={0} className={'overlay-icon-button overlay-grip ' + (isDragging ? 'cursor-grabbing' : 'cursor-grab')}
+      aria-label="Drag to move Companio around your desktop" title="Drag or use arrow keys to reposition Companio"
+      onPointerDown={e => beginDragPointer(e, true)} onPointerMove={moveDragPointer} onPointerUp={endDragPointer}
+      onPointerCancel={endDragPointer} onKeyDown={handleMoveKeyDown}>
+      <GripHorizontal className="h-4 w-4" />
+    </button>
+  );
 
   return (
     <div
       ref={overlayRootRef}
       data-theme={isDark ? 'dark' : 'light'}
-      className={`companio-overlay pointer-events-none relative w-full h-full flex flex-col items-center justify-end p-4 select-none overflow-hidden box-border ${
+      className={`companio-overlay pointer-events-none relative w-full h-full flex flex-col items-end justify-end p-3 select-none overflow-hidden box-border ${
         isClosing ? 'companio-overlay--closing' : ''
       } ${isHiddenDoc || isSleeping ? 'companio-paused' : ''}`}
     >
-      {/* Speech Bubble (self-tags pointer-events-auto & data-companio-interactive="true" only when visible) */}
-      <SpeechBubble
-        text={bubbleText}
-        state={characterState}
-        activePlan={activePlan}
-        onCancel={handleCancelTask}
-        onRetry={activePlan?.status === 'failed' && activePlan.retryable && activePlan.steps.length === 1
-          ? () => { void handleExecuteQuery(activePlan.query); }
-          : undefined}
-        audioLevel={audioLevel}
-        isDark={isDark}
-      />
-
-      {/* Compact Text/Voice Input (shown only while open; closing immediately frees desktop clicks behind it) */}
+      <div className="overlay-stack" data-appearance={characterMode ? 'character' : 'minimal'} inert={Boolean(pendingApproval)}>
       {isInputOpen && (
-        <div className="w-full max-w-[328px] mb-2.5 z-30 pointer-events-none">
+        <section className="overlay-panel" data-companio-interactive="true" aria-label="Companio assistant">
+          <header className="overlay-panel-header">
+            <img src={import.meta.env.BASE_URL + 'companio-icon.svg'} className="h-6 w-6" alt="" />
+            <span className="font-semibold text-xs">Companio</span>
+            <div className="overlay-panel-header-actions">
+              {moveHandle}
+              <button type="button" className="overlay-icon-button" onClick={handleToggleSleep} aria-label="Put Companio to sleep" title="Sleep mode"><Moon className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={onOpenDashboard} aria-label="Open Settings Dashboard" title="Open Control Center"><Sliders className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={handleDismiss} aria-label="Hide Companio" title={'Hide Companio (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
+            </div>
+          </header>
+          <div className="overlay-panel-body">
+            <SpeechBubble text={bubbleText} state={characterState} activePlan={activePlan}
+              onCancel={handleCancelTask} isProcessing={isProcessing}
+              onRetry={!isProcessing && activePlan?.status === 'failed' && activePlan.retryable && activePlan.steps.length === 1
+                ? () => { void handleExecuteQuery(activePlan.query); } : undefined}
+              audioLevel={audioLevel} isDark={isDark} />
+          </div>
           <CompactInput
             onSend={handleExecuteQuery}
+            incomingDraft={incomingDraft}
+            isProcessing={isProcessing}
             onVoiceToggle={() => handleVoiceToggle()}
             isListening={isListeningVoice}
             isFinishing={isListeningVoice && isFinishingVoice}
@@ -1082,115 +1100,37 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onCaptureScreen={() => void handleCaptureScreen()}
             onCancelScreenCapture={handleCancelScreenCapture}
             onClearScreenContext={handleClearScreenContext}
-            activationShortcut={settings.activationShortcut}
-            onOpenDashboard={onOpenDashboard}
-            onClose={closeChatPanel}
             suggestions={historySuggestions}
             isDark={isDark}
           />
+        </section>
+      )}
+      {characterMode ? (
+        <div className="overlay-character-dock">
+          {!isInputOpen && <div className="overlay-character-grip" data-companio-interactive="true">{moveHandle}</div>}
+          <div role="button" tabIndex={0} className="companio-character pointer-events-auto cursor-pointer"
+            data-companio-interactive="true" data-state={isSleeping ? 'sleeping' : characterState}
+            aria-label={isSleeping ? 'Wake Companio' : 'Open Companio command bar'}
+            title="Click to talk · Drag to move"
+            onPointerDown={e => beginDragPointer(e, false)} onPointerMove={moveDragPointer}
+            onPointerUp={endDragPointer} onPointerCancel={endDragPointer} onClick={handleCharacterTouch}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleCharacterTouch(); }
+            }}>
+            <CharacterRenderer characterId={settings.characterId} state={isSleeping ? 'sleeping' : characterState}
+              reactionId={reactionId} scale={overlayScale} audioLevel={audioLevel} paused={isHiddenDoc || isSleeping} />
+          </div>
+        </div>
+      ) : !isInputOpen && (
+        <div className="overlay-launcher" data-companio-interactive="true" data-state={isSleeping ? 'sleeping' : characterState}>
+          {moveHandle}
+          <button type="button" onClick={handleCharacterTouch} title={'Ask Companio (' + settings.activationShortcut + ')'}
+            aria-label={isSleeping ? 'Wake Companio' : 'Ask Companio'} className="overlay-launcher-action">
+            <img src={import.meta.env.BASE_URL + 'companio-icon.svg'} alt="" />
+            <span>{isSleeping ? 'Wake Companio' : 'Ask Companio'}</span>
+          </button>
         </div>
       )}
-
-      {/* Compact Character Dock: only interactive controls capture pointer events */}
-      <div
-        onMouseEnter={() => setIsCharHovered(true)}
-        onMouseLeave={() => setIsCharHovered(false)}
-        className="group relative flex flex-col items-center justify-center pointer-events-none"
-      >
-        {/* Hover / focus move handle (does not clutter idle desktop or intercept clicks when hidden) */}
-        <button
-          type="button"
-          tabIndex={0}
-          aria-label="Drag to move Companio around your desktop"
-          title="Drag or use arrow keys to reposition Companio"
-          onPointerDown={(e) => beginDragPointer(e, true)}
-          onPointerMove={moveDragPointer}
-          onPointerUp={endDragPointer}
-          onPointerCancel={endDragPointer}
-          onKeyDown={handleMoveKeyDown}
-          className={`mb-1 flex h-6 items-center justify-center gap-1 rounded-full border px-2.5 text-[10px] font-medium transition-opacity duration-150 select-none ${
-            isDragging
-              ? 'opacity-100 pointer-events-auto cursor-grabbing'
-              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto cursor-grab'
-          } ${
-            isDark
-              ? 'border-[#272b34] bg-[#17191e]/95 text-[#d3d8e2]'
-              : 'border-black/10 bg-white/95 text-[#454c59] shadow-sm'
-          }`}
-          data-companio-interactive={isCharHovered || isDragging ? 'true' : undefined}
-        >
-          <GripHorizontal className="w-3 h-3 pointer-events-none" />
-          <span className="pointer-events-none">Move</span>
-        </button>
-
-        {/* The Companion Character (direct drag >5px moves window; click toggles chat) */}
-        <div
-          data-companio-interactive="true"
-          onPointerDown={(e) => beginDragPointer(e, false)}
-          onPointerMove={moveDragPointer}
-          onPointerUp={endDragPointer}
-          onPointerCancel={endDragPointer}
-          onClick={handleCharacterTouch}
-          onKeyDown={event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              handleCharacterTouch();
-            }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label={isSleeping ? 'Wake Companio' : 'Open Companio command bar'}
-          key={settings.characterId}
-          className={`companio-character pointer-events-auto relative focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-700 rounded-full ${
-            isDragging ? 'cursor-grabbing' : 'cursor-pointer'
-          } ${isPetted ? 'scale-[1.035]' : ''}`}
-          data-state={isSleeping ? 'sleeping' : characterState}
-          title={isSleeping ? 'Wake Companio (or drag to move)' : 'Click to talk · Drag to move'}
-        >
-          <CharacterRenderer
-            characterId={settings.characterId}
-            state={isSleeping ? 'sleeping' : characterState}
-            reactionId={reactionId}
-            scale={overlayScale}
-            audioLevel={audioLevel}
-            paused={isHiddenDoc || isSleeping}
-          />
-        </div>
-
-        {/* Single unified Sleep / Wake control */}
-        <button
-          type="button"
-          data-companio-interactive="true"
-          onClick={handleToggleSleep}
-          aria-label={isSleeping ? 'Wake Companio' : 'Put Companio to sleep'}
-          title={isSleeping ? 'Wake Companio' : 'Sleep mode'}
-          className={`pointer-events-auto absolute -left-8 bottom-7 z-20 flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-zinc-600 ${sideBtnBase}`}
-        >
-          {isSleeping ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5" />}
-        </button>
-
-        {/* Single Chat open / close toggle */}
-        <button
-          type="button"
-          data-companio-interactive="true"
-          onClick={() => {
-            if (isSleeping || !isInputOpen) handleWakeAndActivate();
-            else closeChatPanel();
-          }}
-          aria-label={isInputOpen ? 'Close command bar' : 'Ask Companio'}
-          title={isInputOpen ? 'Close command bar' : `Ask Companio (${settings.activationShortcut})`}
-          className={`pointer-events-auto absolute -right-8 bottom-7 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-zinc-600 ${
-            isDark
-              ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] hover:bg-[#21252e] shadow-[0_3px_10px_rgba(0,0,0,0.42)]'
-              : 'border-black/10 bg-white/95 text-[#111318] hover:bg-[#f0f2f5] shadow-[0_3px_10px_rgba(17,19,24,0.10)]'
-          }`}
-        >
-          {isInputOpen ? (
-            <X className="w-3.5 h-3.5 stroke-[2.25]" />
-          ) : (
-            <MessageSquare className="w-3.5 h-3.5" />
-          )}
-        </button>
       </div>
 
       {pendingApproval && (

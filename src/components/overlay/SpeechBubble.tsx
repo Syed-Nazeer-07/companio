@@ -11,6 +11,7 @@ interface Props {
   onRetry?: () => void;
   audioLevel?: number;
   isStreaming?: boolean;
+  isProcessing?: boolean;
   isDark?: boolean;
 }
 
@@ -21,14 +22,15 @@ export const SpeechBubble: React.FC<Props> = ({
   onCancel,
   onRetry,
   isStreaming = false,
+  isProcessing = false,
   isDark = false
 }) => {
-  if (!text && (!activePlan || activePlan.steps.length === 0) && state === 'idle') return null;
+  if (!text && !activePlan && !isProcessing && (state === 'idle' || state === 'waking')) return null;
 
   const isClarification = activePlan?.clarificationNeeded === true;
   const isExecuting = activePlan?.status === 'executing';
   const isStopped = activePlan?.status === 'cancelled';
-  const isFailed = !isClarification && (activePlan?.status === 'failed' || state === 'confused');
+  const isFailed = !isClarification && !isStopped && (activePlan?.status === 'failed' || state === 'confused' || state === 'failure');
   const isCompleted = !isClarification && !!(activePlan && activePlan.steps.length > 0 && activePlan.status === 'completed');
   const isHandoff = !!(isCompleted && activePlan?.steps.length && activePlan.steps.some(step => step.result?.handoffOnly === true));
   const isListening = state === 'listening';
@@ -41,21 +43,16 @@ export const SpeechBubble: React.FC<Props> = ({
         ? 'Basic'
         : null;
 
-  const cardClass = isDark
-    ? 'border-[#272b34] bg-[#17191e]/95 text-[#f1f3f7] shadow-[0_8px_28px_rgba(0,0,0,0.48)] backdrop-blur-md'
-    : 'border-black/10 bg-white/95 text-[#111318] shadow-[0_8px_24px_rgba(17,19,24,0.10)] backdrop-blur-md';
-
   const bodyText = text || (isExecuting ? activePlan?.steps[activePlan?.currentStepIndex ?? 0]?.description : '');
 
   return (
     <div
-      data-companio-interactive="true"
-      className="companio-speech pointer-events-auto relative mb-2.5 w-full max-w-[328px]"
+      className="companio-speech relative w-full"
       role="status"
       aria-live="polite"
-      aria-atomic="true"
+      aria-atomic="false"
     >
-      <div className={`rounded-xl border px-3.5 py-2.5 ${cardClass}`}>
+      <div className="overlay-response">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wide">
           <div className="flex items-center gap-1.5">
             {isExecuting ? (
@@ -83,7 +80,7 @@ export const SpeechBubble: React.FC<Props> = ({
               </span>
             )}
             {(state === 'talking' || isListening) && <AudioVisualizer active={true} color={isDark ? 'bg-zinc-200' : 'bg-zinc-900'} />}
-            {isExecuting && onCancel && (
+            {(isExecuting || isProcessing) && onCancel && (
               <button type="button" onClick={onCancel} title="Stop the current task"
                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                   isDark
@@ -105,7 +102,7 @@ export const SpeechBubble: React.FC<Props> = ({
             )}
           </div>
         </div>
-        <p className={`max-h-[176px] overflow-y-auto whitespace-pre-wrap break-words text-[13px] font-normal leading-[1.55] select-text ${
+        <p className={`whitespace-pre-wrap break-words text-[13px] font-normal leading-[1.55] select-text ${
           isDark ? 'text-zinc-100' : 'text-zinc-800'
         }`}>
           {bodyText}
@@ -123,8 +120,8 @@ export const SpeechBubble: React.FC<Props> = ({
         {activePlan && activePlan.steps.length > 1 && (isExecuting || activePlan.status === 'planning' || activePlan.status === 'failed' || activePlan.status === 'cancelled' || isCompleted) && (
           <div className={`mt-2.5 space-y-1 border-t pt-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
             {activePlan.steps.map((step, idx) => (
-              <div key={step.id} className="flex items-center justify-between gap-3 text-[11px]">
-                <span className={`min-w-0 truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{idx + 1}. {step.description}</span>
+              <div key={step.id} className="flex items-start justify-between gap-3 text-xs">
+                <span className={`min-w-0 break-words ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{idx + 1}. {step.description}</span>
                 <span className={`shrink-0 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {step.status === 'success' ? (step.result?.handoffOnly ? 'Sent' : 'Verified') : step.status === 'running' ? 'Working' : step.status === 'failed' ? (step.result?.success ? 'Unverified' : 'Failed') : step.status === 'cancelled' ? 'Not continued' : 'Queued'}
                 </span>

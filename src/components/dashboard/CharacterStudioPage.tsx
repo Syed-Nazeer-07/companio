@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AppearancePicker } from '../ui/AppearancePicker';
 import { AppSettings, CharacterId, CharacterState } from '../../types';
 import { StudioCharacter } from '../characters/StudioCharacter';
 import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
@@ -36,6 +37,7 @@ const CHARACTER_SAMPLE_LINES: Partial<Record<CharacterId, string>> = {
 };
 
 export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSettings, isActive = true }) => {
+  const characterMode = settings.overlay.appearance === 'character';
   const [previewState, setPreviewState] = useState<CharacterState>('idle');
   const [isPreviewSpeaking, setIsPreviewSpeaking] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -45,15 +47,15 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
   const displayName = settings.characterName?.trim() || activeChar.name;
 
   useEffect(() => {
-    if (!isActive && isPreviewSpeaking) {
+    if ((!isActive || !characterMode) && isPreviewSpeaking) {
       speechService.stopSpeaking();
       setIsPreviewSpeaking(false);
       setPreviewState('idle');
     }
-  }, [isActive, isPreviewSpeaking]);
+  }, [isActive, characterMode, isPreviewSpeaking]);
 
   useEffect(() => {
-    if (previewState !== 'talking' || !isActive) {
+    if (previewState !== 'talking' || !isActive || !characterMode) {
       setAudioLevel(0);
       return;
     }
@@ -61,7 +63,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
       setAudioLevel(0.35 + Math.random() * 0.55);
     }, 140);
     return () => window.clearInterval(timer);
-  }, [previewState, isActive]);
+  }, [previewState, isActive, characterMode]);
 
   const handleSelectCharacter = (id: CharacterId) => {
     if (isPreviewSpeaking) {
@@ -127,10 +129,21 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Character Studio"
-        description="Choose your desktop companion silhouette, personality, and overlay size."
+        title="Appearance"
+        description="Choose how Companio appears on your desktop."
       />
 
+      <AppearancePicker value={settings.overlay.appearance} onChange={appearance => onUpdateSettings({ overlay: { ...settings.overlay, appearance } })} />
+      <SectionCard title="Theme">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Application theme">
+          {(['light', 'dark', 'system'] as const).map(theme => (
+            <button type="button" key={theme} aria-pressed={settings.theme === theme}
+              className={'appearance-theme-option ' + (settings.theme === theme ? 'is-selected' : '')}
+              onClick={() => onUpdateSettings({ theme })}>{theme === 'system' ? 'Match Windows' : theme === 'light' ? 'Light' : 'Dark'}</button>
+          ))}
+        </div>
+      </SectionCard>
+      {characterMode && <>
       {/* Primary above-the-fold layout: 6-character selector grid + Live Active Companion stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7">
@@ -341,6 +354,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 };

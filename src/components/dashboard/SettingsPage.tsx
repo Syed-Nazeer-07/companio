@@ -315,36 +315,6 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
           <p className="text-[11px] text-[var(--studio-muted-2)]">Automatic hiding in fullscreen games is not supported yet.</p>
         </div>
 
-        {/* Appearance & Theme */}
-        <div className="p-5 space-y-3">
-          <h3 className="text-xs font-semibold text-[var(--studio-muted)] uppercase tracking-wider">Appearance &amp; Theme</h3>
-          <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Application theme">
-            {([
-              { id: 'light', label: 'Neutral Light', desc: 'Crisp slate & cobalt ink' },
-              { id: 'dark', label: 'Graphite Dark', desc: 'Deep graphite & muted contrast' },
-              { id: 'system', label: 'Match Windows', desc: 'Follow OS preference' }
-            ] as const).map((option) => {
-              const selected = settings.theme === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => onUpdateSettings({ theme: option.id })}
-                  className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
-                    selected
-                      ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)] text-[var(--studio-ink)]'
-                      : 'border-[var(--studio-border)] bg-[var(--studio-surface-2)] text-[var(--studio-muted)] hover:border-[var(--studio-border-strong)]'
-                  }`}
-                >
-                  <strong className="block text-xs font-semibold">{option.label}</strong>
-                  <span className="block text-[11px] text-[var(--studio-muted)] mt-0.5">{option.desc}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </SectionCard>
 
       {/* Privacy-First On-Demand Screen Awareness */}

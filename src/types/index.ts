@@ -112,6 +112,8 @@ export interface OverlayConfig {
   soundEffects: boolean;
   transparentClickthrough: boolean;
   companionMode: 'floating' | 'docked';
+  /** Optional visual identity; independent of the saved character and native placement. */
+  appearance?: 'minimal' | 'character';
   showHistorySuggestions?: boolean;
 }
 

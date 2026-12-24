@@ -36,7 +36,7 @@ const { createStartupController } = require('./automation/startupController.cjs'
 const { planCompanionMove } = require('./automation/companionMovement.cjs');
 const { registerSingleInstance } = require('./automation/singleInstance.cjs');
 const { createDebouncedWork } = require('./automation/debouncedWork.cjs');
-const { createActivationGate } = require('./automation/activationGate.cjs');
+const { createActivationGate, validAssistantDraft } = require('./automation/activationGate.cjs');
 const { captureScreenshotWithFallback } = require('./automation/screenshotFallback.cjs');
 const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse, computeOverlayPollDelayMs } = require('./automation/overlayHitTest.cjs');
 const { ScreenContextController } = require('./automation/screenContextController.cjs');
@@ -57,9 +57,9 @@ let overlayInteractiveRects = [];
 let overlayHitTimer = null;
 let lastOverlayCursorKey = '';
 let overlayStationaryTicks = 0;
-const overlayActivation = createActivationGate(() => {
+const overlayActivation = createActivationGate((draft) => {
   const win = overlayWindow;
-  if (win && !win.isDestroyed()) win.webContents.send('shortcut-activated');
+  if (win && !win.isDestroyed()) win.webContents.send('shortcut-activated', draft);
 });
 const SMOKE_TEST = process.env.COMPANIO_SMOKE_TEST === '1' || process.argv.includes('--companio-smoke');
 if (SMOKE_TEST) app.disableHardwareAcceleration();
@@ -242,7 +242,7 @@ function stopOverlayHitPolling() {
   lastOverlayCursorKey = '';
 }
 
-function wakeCompanionWindow() {
+function wakeCompanionWindow(draft) {
   if (!app.isReady()) return;
   if (!overlayWindow || overlayWindow.isDestroyed()) createOverlayWindow();
   const win = overlayWindow;
@@ -253,23 +253,27 @@ function wakeCompanionWindow() {
   win.focus();
   // Document ready is not React ready: queue the wake until the renderer
   // has registered shortcut listeners and hydrated its saved state.
-  overlayActivation.activate();
+  if (typeof draft === 'string') overlayActivation.activate(draft);
+  else overlayActivation.activate();
 }
 
 function createOverlayWindow() {
-  const winWidth = 360;
-  const winHeight = 440;
+  const targetWidth = 440;
+  const targetHeight = 520;
   const saved = loadSavedPosition();
   // Preserve position on a secondary monitor across restarts. If that
   // monitor is disconnected, Electron selects the nearest available one.
   const display = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
-    ? screen.getDisplayMatching({ x: saved.x, y: saved.y, width: winWidth, height: winHeight })
+    ? screen.getDisplayMatching({ x: saved.x, y: saved.y, width: targetWidth, height: targetHeight })
     : screen.getPrimaryDisplay();
   const { x: workX, y: workY, width, height } = display.workArea;
 
+  const winWidth = Math.min(targetWidth, width);
+  const winHeight = Math.min(targetHeight, height);
+
   // Default to bottom-right
-  const defaultX = workX + width - winWidth - 24;
-  const defaultY = workY + height - winHeight - 24;
+  const defaultX = Math.max(workX, workX + width - winWidth - 12);
+  const defaultY = Math.max(workY, workY + height - winHeight - 12);
 
   const posX = (saved && Number.isFinite(saved.x)) ? Math.min(Math.max(workX, saved.x), workX + width - winWidth) : defaultX;
   const posY = (saved && Number.isFinite(saved.y)) ? Math.min(Math.max(workY, saved.y), workY + height - winHeight) : defaultY;
@@ -1416,12 +1420,15 @@ secureHandle('overlay-ready', (event) => {
   return true;
 });
 
-secureHandle('show-overlay', () => {
-  if (overlayWindow && !overlayWindow.isDestroyed()) {
+secureHandle('show-overlay', (event, draft) => {
+  if (draft !== undefined) {
+    if (event.sender !== dashboardWindow?.webContents || !validAssistantDraft(draft)) return false;
+    wakeCompanionWindow(draft);
+  } else if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.show();
     overlayWindow.focus();
   }
-  return true;
+  return Boolean(overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible());
 });
 
 secureHandle('show-overlay-passive', () => {
@@ -1554,9 +1561,9 @@ app.whenReady().then(async () => {
       ]);
       if (!overlayReady) throw new Error('The companion overlay did not finish its storage initialization');
       const dragHandleAccessible = await win.webContents.executeJavaScript(
-        "(() => { const el = document.querySelector('[aria-label=\"Drag to move Companio around your desktop\"]'); const char = document.querySelector('.companio-character'); return Boolean(el && char); })()"
+        "(() => { const el = document.querySelector('[aria-label=\"Drag to move Companio around your desktop\"]'); const launcher = document.querySelector('.overlay-launcher'); const char = document.querySelector('.companio-character'); return Boolean(el && launcher && !char); })()"
       );
-      if (!dragHandleAccessible) throw new Error('The draggable Companio character and accessible move control must be present');
+      if (!dragHandleAccessible) throw new Error('The default minimal launcher and accessible move control must be present without a character');
       smokeReport({ stage: 'drag-handle-accessible' });
       smokeReport({ stage: 'history-hydrated' });
       // On headless Windows runners, the main-process timer occasionally stops
@@ -1568,7 +1575,7 @@ app.whenReady().then(async () => {
       smokeReport({ stage: 'checking-shortcut-input' });
       const awakened = await Promise.race([
         win.webContents.executeJavaScript(
-          "new Promise(resolve => { let attempts = 0; const check = () => { if (document.querySelector('input[placeholder=\"Ask Companio...\"]')) return resolve(true); if (++attempts >= 40) return resolve(false); setTimeout(check, 100); }; check(); })"
+          "new Promise(resolve => { let attempts = 0; const check = () => { if (document.querySelector('textarea[placeholder=\"Ask Companio...\"]')) return resolve(true); if (++attempts >= 40) return resolve(false); setTimeout(check, 100); }; check(); })"
         ),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Renderer did not answer shortcut input check within 10 seconds')), 10000))
       ]);
@@ -1672,19 +1679,24 @@ app.whenReady().then(async () => {
       }
       smokeReport({ stage: 'screen-awareness-ipc-verified' });
 
-      // End-to-end safety: send a harmless *proposal*, inspect the UI, and
-      // cancel. No Windows action is approved or executed in the CI runner.
+      // Draft handoff must prefill the composer without submitting a task.
+      overlayActivation.activate('Open Notepad and set volume to 45%');
       const approvalFound = await win.webContents.executeJavaScript(
         `(async () => {
-          const input = document.querySelector('input[placeholder="Ask Companio..."]');
-          if (!input) return false;
-          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-          setter.call(input, 'Open Notepad and set volume to 45%');
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          await new Promise(resolve => setTimeout(resolve, 80));
+          const selector = '[aria-label="Companio command"]';
+          let input;
+          for (let attempts = 0; attempts < 40; attempts++) {
+            input = document.querySelector(selector);
+            if (input?.value === 'Open Notepad and set volume to 45%') break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          if (input?.value !== 'Open Notepad and set volume to 45%') return false;
+          const dialogSelector = '[role="dialog"][aria-labelledby="companio-approval-title"]';
+          const history = await window.companioDesktop.loadHistoryStore();
+          if (document.querySelector(dialogSelector) || history.backup?.conversations?.some(msg => msg.sender === 'user' && msg.content === input.value)) return false;
           input.closest('form')?.requestSubmit();
           for (let attempts = 0; attempts < 70; attempts++) {
-            const dialog = document.querySelector('[role="dialog"][aria-labelledby="companio-approval-title"]');
+            const dialog = document.querySelector(dialogSelector);
             if (dialog) return dialog.textContent.includes('win.notepad.launch')
               && dialog.textContent.includes('win.volume.set');
             await new Promise(resolve => setTimeout(resolve, 100));

@@ -17,7 +17,7 @@ const desktopAPI = {
   openSetupBootstrapper: () => ipcRenderer.invoke('open-setup-bootstrapper'),
   completeSetupBootstrapper: (options) => ipcRenderer.invoke('complete-setup-bootstrapper', options),
   hideOverlay: () => ipcRenderer.invoke('hide-overlay'),
-  showOverlay: () => ipcRenderer.invoke('show-overlay'),
+  showOverlay: (draft) => ipcRenderer.invoke('show-overlay', draft),
   notifyOverlayReady: () => ipcRenderer.invoke('overlay-ready'),
   setIgnoreMouseEvents: (ignore) => ipcRenderer.invoke('set-ignore-mouse-events', ignore),
   setOverlaySleeping: (sleeping) => ipcRenderer.invoke('set-overlay-sleeping', sleeping),
@@ -39,7 +39,7 @@ const desktopAPI = {
 
   // Global hotkey events
   onGlobalShortcutTriggered: (callback) => {
-    const handler = () => callback();
+    const handler = (_event, draft) => callback(draft);
     ipcRenderer.on('shortcut-activated', handler);
     return () => ipcRenderer.removeListener('shortcut-activated', handler);
   },

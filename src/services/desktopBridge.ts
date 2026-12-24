@@ -32,9 +32,9 @@ interface CompanioDesktopAPI {
   minimizeWindow: () => Promise<void>;
   quitApp: () => Promise<void>;
   hideOverlay: () => Promise<boolean>;
-  showOverlay: () => Promise<boolean>;
+  showOverlay: (draft?: string) => Promise<boolean>;
   notifyOverlayReady?: () => Promise<boolean>;
-  onGlobalShortcutTriggered: (callback: () => void) => () => void;
+  onGlobalShortcutTriggered: (callback: (draft?: string) => void) => () => void;
   onGlobalShortcutToggle?: (callback: () => void) => () => void;
   onGlobalShortcutDismiss?: (callback: () => void) => () => void;
   startNativeSpeech?: (timeoutSec?: number, language?: string) => Promise<{ success: boolean; text?: string; confidence?: number; language?: string; alternatives?: string[]; silence?: boolean; cancelled?: boolean; error?: string }>;
@@ -324,10 +324,10 @@ export const desktopBridge = {
     return false;
   },
 
-  async showOverlay() {
+  async showOverlay(draft?: string) {
     const api = getDesktopAPI();
     if (api?.showOverlay) {
-      return await api.showOverlay();
+      return await api.showOverlay(draft);
     }
     return false;
   },
@@ -396,7 +396,7 @@ export const desktopBridge = {
     return { success: false };
   },
 
-  onShortcut(callback: () => void) {
+  onShortcut(callback: (draft?: string) => void) {
     const api = getDesktopAPI();
     if (api) {
       return api.onGlobalShortcutTriggered(callback);

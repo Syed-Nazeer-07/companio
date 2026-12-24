@@ -54,7 +54,7 @@ export const AutomationPage: React.FC<{ isActive?: boolean; onLaunchOverlay: () 
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Automation & Tools" description="Find a desktop or browser action, configure its inputs, and run it directly." />
+      <PageHeader title="Actions" description="Find a desktop or browser action, configure its inputs, and run it directly." />
       <div className="flex flex-col gap-3">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--studio-muted-2)]" />

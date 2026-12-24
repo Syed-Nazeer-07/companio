@@ -65,6 +65,16 @@ jobs:
           exit 1
       - name: Smoke test packaged Electron UI and IPC
         run: npm run test:desktop-smoke
+      - name: Verify redesigned desktop and overlay with isolated profile
+        run: npm run test:e2e -- --interface-only
+      - name: Upload desktop and overlay visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-ui-evidence-x64
+          path: release/ui-evidence/
+          if-no-files-found: warn
+          retention-days: 14
 
   # Cross-compiling an ARM64 installer on x64 does not show whether its
   # Electron app actually starts on Windows ARM. Exercise the real ARM binary.

@@ -88,6 +88,12 @@ async function assertDashboardLayout(page, name) {
   assert.ok(layout.hostWidth > 0 && layout.hostScrollWidth <= layout.hostWidth + 2, name + ' content overflow: ' + JSON.stringify(layout));
 }
 
+async function openSection(page, label) {
+  const section = page.locator('aside').getByRole('button', { name: label, exact: true });
+  if (!(await section.isVisible())) await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await section.click();
+}
+
 async function captureDashboardEvidence(page, report) {
   const out = path.join(root, 'release', 'ui-evidence');
   fs.mkdirSync(out, { recursive: true });
@@ -96,7 +102,8 @@ async function captureDashboardEvidence(page, report) {
   const scrollTop = () => page.locator('[data-scroll-host="control-center"]').evaluate(el => { el.scrollTop=0; });
   const selectTheme = async theme => {
     if (await page.locator('html').getAttribute('data-theme') !== theme) {
-      await page.getByRole('button', { name: theme === 'light' ? 'Switch to Light theme' : 'Switch to Dark theme' }).click();
+      await openSection(page, 'Appearance');
+      await page.getByRole('button', { name: theme === 'light' ? 'Light' : 'Dark', exact:true }).click();
       await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
     }
   };
@@ -109,11 +116,11 @@ async function captureDashboardEvidence(page, report) {
       await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await page.waitForFunction(size => innerWidth === size.width && innerHeight === size.height, {width,height});
       await selectTheme(theme);
-      await page.getByRole('button', {name:'Home',exact:true}).click();
-      await page.getByRole('button', {name:'Google Drive',exact:true}).waitFor({state:'visible'});
+      await page.getByRole('button', {name:'Assistant',exact:true}).click();
+      await page.getByRole('textbox', {name:'Draft a request'}).waitFor({state:'visible'});
       await scrollTop();
       await capture('home-'+theme+'-'+width);
-      await page.getByRole('button', {name:'Automation & Tools',exact:true}).click();
+      await page.getByRole('button', {name:'Actions',exact:true}).click();
       await page.getByRole('textbox', {name:'Filter automation tools'}).fill('Set System Volume');
       await page.getByRole('button', {name:/Set System Volume/}).click();
       const level = page.getByRole('spinbutton');
@@ -155,6 +162,71 @@ async function captureDashboardEvidence(page, report) {
   }
 }
 
+// A fast packaged UI regression for ordinary feature pushes. No real
+// desktop actions are executed; the compound request is cancelled at review.
+async function verifyPhase2Interface(dashboard, overlay, report) {
+  const out = path.join(root, 'release', 'ui-evidence');
+  fs.mkdirSync(out, { recursive: true });
+  await openSection(dashboard, 'Appearance');
+  await dashboard.locator('[data-character-card="kiko"]').click();
+  await overlay.waitForSelector('[data-appearance="character"] .companio-character');
+  await dashboard.locator('[data-appearance-option="minimal"]').click();
+  await overlay.waitForSelector('[data-appearance="minimal"] .overlay-launcher');
+  assert.equal(await overlay.locator('.companio-character').count(), 0);
+  assert.equal(await dashboard.locator('[data-character-card]').count(), 0);
+  const client = await dashboard.context().newCDPSession(dashboard);
+  try {
+    for (const [theme, width, height] of [['Light', 960, 720], ['Dark', 1440, 900]]) {
+      await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await openSection(dashboard, 'Appearance');
+      await dashboard.getByRole('button', { name: theme, exact: true }).click();
+      await dashboard.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme.toLowerCase());
+      await dashboard.screenshot({path: path.join(out, 'appearance-' + theme.toLowerCase() + '.png'), animations:'disabled'});
+      await dashboard.getByRole('button', {name:'Assistant', exact:true}).click();
+      await dashboard.getByRole('textbox', {name:'Draft a request'}).waitFor();
+      await assertDashboardLayout(dashboard, 'assistant-' + theme);
+      await dashboard.screenshot({path: path.join(out, 'assistant-' + theme.toLowerCase() + '.png'), animations:'disabled'});
+    }
+  } finally {
+    await client.send('Emulation.clearDeviceMetricsOverride').catch(()=>{});
+    await client.detach().catch(()=>{});
+  }
+  const textbox = dashboard.getByRole('textbox', {name:'Draft a request'});
+  await textbox.fill('Open Notepad and set volume to 45%');
+  await dashboard.getByRole('button', {name:'Continue in overlay'}).click();
+  const input = overlay.getByRole('textbox', {name:'Companio command'});
+  await input.waitFor({state:'visible'});
+  await overlay.waitForFunction(() => document.querySelector('[aria-label="Companio command"]')?.value === 'Open Notepad and set volume to 45%');
+  const dialog = overlay.locator('[role="dialog"][aria-labelledby="companio-approval-title"]');
+  assert.equal(await dialog.count(), 0, 'Draft must not trigger review until submitted');
+  const before = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
+  assert.equal(before.backup.conversations.some(m => m.sender === 'user'), false);
+  await assertOverlayBounds(overlay);
+  await overlay.screenshot({path: path.join(out, 'overlay-draft.png'), animations:'disabled'});
+  await input.press('Enter');
+  await dialog.waitFor({state:'visible', timeout:10000});
+  await overlay.screenshot({path: path.join(out, 'overlay-review.png'), animations:'disabled'});
+  await dialog.getByRole('button', {name:'Cancel', exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  await overlay.waitForFunction(() => document.querySelector('.companio-speech')?.textContent?.toLowerCase().includes('cancel'));
+  await input.fill('12 * 15');
+  await overlay.getByRole('button', {name:'Send command'}).click();
+  await overlay.locator('.companio-speech').filter({hasText:'180'}).waitFor({state:'visible'});
+  await assertOverlayBounds(overlay);
+  await overlay.screenshot({path: path.join(out, 'overlay-response.png'), animations:'disabled'});
+  const after = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
+  assert.equal(after.backup.automationLogs.some(log=>['win.notepad.launch','win.volume.set'].includes(log.tool)), false);
+  report.steps.push('minimal_character_mode_switch_theme_layout_draft_review_and_math');
+}
+
+async function assertOverlayBounds(overlay) {
+  const bounds = await overlay.locator('.overlay-panel').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return {x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom,w:innerWidth,h:innerHeight,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth};
+  });
+  assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.right <= bounds.w+1 && bounds.bottom <= bounds.h+1 && bounds.scrollWidth <= bounds.clientWidth+2, JSON.stringify(bounds));
+}
+
 async function run() {
   if (!binary) {
     throw new Error(
@@ -188,7 +260,7 @@ async function run() {
     await overlay.waitForSelector('[data-companio-ready="true"]', { timeout: 15000 });
     const dashboard = await findPageByView(browser, 'dashboard', 15000);
     await dashboard.waitForLoadState('domcontentloaded');
-    await dashboard.getByText(require('../package.json').version + ' · Preview build', { exact: true }).waitFor({ state: 'visible', timeout: 5000 });
+    await dashboard.getByText(require('../package.json').version + ' · Preview', { exact: true }).waitFor({ state: 'visible', timeout: 5000 });
     report.startupMs = Date.now() - startedAt;
     report.steps.push('startup_ready');
 
@@ -214,6 +286,10 @@ async function run() {
     // 2. Onboarding wizard: live character preview, multi-step flow & completion
     const wizardHeading = dashboard.locator('#companio-welcome-heading');
     await wizardHeading.waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await dashboard.locator('[data-appearance-option="minimal"]').getAttribute('aria-pressed'), 'true');
+    await overlay.waitForSelector('.overlay-launcher');
+    assert.equal(await overlay.locator('.companio-character').count(), 0);
+    await dashboard.locator('[data-appearance-option="character"]').click();
     await dashboard.getByRole('button', { name: /Pixel/i }).click();
     await overlay.waitForFunction(
       () => document.querySelector('[data-character]')?.getAttribute('data-character') === 'pixel',
@@ -227,11 +303,16 @@ async function run() {
     await dashboard.getByRole('button', { name: 'Start Companio' }).click();
     await wizardHeading.waitFor({ state: 'hidden', timeout: 5000 });
     report.steps.push('onboarding_completed');
+    if (process.argv.includes('--interface-only')) {
+      await verifyPhase2Interface(dashboard, overlay, report);
+      console.log('COMPANIO_UI_OK:', JSON.stringify(report));
+      return;
+    }
 
     // Dashboard tools are configurable and do not execute hard-coded examples.
-    await dashboard.getByRole('button', { name: 'Home', exact: true }).click();
-    await dashboard.getByRole('button', { name: 'Google Drive', exact: true }).waitFor({ state: 'visible' });
-    await dashboard.getByRole('button', { name: 'Automation & Tools', exact: true }).click();
+    await dashboard.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await dashboard.getByRole('textbox', { name: 'Draft a request' }).waitFor({ state: 'visible' });
+    await dashboard.getByRole('button', { name: 'Actions', exact: true }).click();
     const filter = dashboard.getByRole('textbox', { name: 'Filter automation tools' });
     await filter.fill('Set System Volume');
     await dashboard.getByRole('button', { name: /Set System Volume/ }).click();
@@ -254,7 +335,7 @@ async function run() {
 
 
     // 3. Character Studio: selection-first gallery, collapsible expression preview, unified Preview Voice, overlay sync
-    await dashboard.getByRole('button', { name: 'Character Studio' }).click();
+    await openSection(dashboard, 'Appearance');
     await dashboard.locator('[data-character-card="kiko"]').click();
     await dashboard.getByRole('button', { name: /Customize name & test expressions/i }).click();
     await dashboard.getByRole('button', { name: 'Waking', exact: true }).click();
@@ -267,7 +348,7 @@ async function run() {
     report.steps.push('character_studio_verified');
 
     // 4. Long-term memory: add, pin, verify atomic disk store, pause/resume, delete
-    await dashboard.getByRole('button', { name: 'History & Logs' }).click();
+    await dashboard.getByRole('button', { name: 'History' }).click();
     await dashboard.getByRole('button', { name: /Saved Memory/i }).click();
     const memInput = dashboard.getByLabel('New memory content');
     await memInput.fill('Prefers concise engineering summaries without filler');
@@ -289,7 +370,7 @@ async function run() {
     report.steps.push('memory_persistence_verified');
 
     // 5. Voice Settings: Offline Whisper ARM64 setup card & engine switching
-    await dashboard.getByRole('button', { name: 'Voice Settings' }).click();
+    await openSection(dashboard, 'Voice');
     await dashboard.locator('text=/Offline Whisper setup/i').waitFor({ state: 'visible', timeout: 5000 });
     await dashboard.getByRole('button', { name: /Set up offline Whisper|Offline Whisper ready/i }).waitFor({ state: 'visible', timeout: 5000 });
     await dashboard.locator('#companio-speech-engine').selectOption('whisper');
@@ -298,12 +379,12 @@ async function run() {
     report.steps.push('voice_settings_verified');
 
     // 6. AI: Local + Cloud DPAPI vault visibility & zero plaintext secret leakage
-    await dashboard.getByRole('button', { name: 'AI', exact: true }).click();
+    await openSection(dashboard, 'Intelligence');
     await dashboard.getByRole('button', { name: /Cloud API/i }).click();
     await dashboard.getByLabel('Cloud API key').waitFor({ state: 'visible', timeout: 5000 });
     const storageCheck = await dashboard.evaluate(() => localStorage.getItem('companio_settings') || '');
     assert.doesNotMatch(storageCheck, /"apiKey":"[^"]/);
-    await dashboard.locator('text=Basic').first().click();
+    await dashboard.locator('[data-tab-pane="ai"]').locator('text=Basic').first().click();
     report.steps.push('ai_settings_verified');
 
     // 7. Settings & Diagnostics + Keep-alive repeat navigation check
@@ -311,14 +392,15 @@ async function run() {
     await dashboard.getByRole('button', { name: 'Run diagnostics' }).click();
     await dashboard.locator('[role="status"]').filter({ hasText: 'Desktop runtime' }).waitFor({ state: 'visible', timeout: 8000 });
     await dashboard.getByRole('button', { name: 'Settings', exact: true }).click();
-    await dashboard.getByRole('button', { name: 'Character Studio' }).click();
+    await openSection(dashboard, 'Appearance');
+    await openSection(dashboard, 'Appearance');
     const navStats = await dashboard.evaluate(() => (window).__companioNavMetrics);
     assert.ok(navStats && navStats.duplicateClickNoOps >= 1, 'Re-clicking active tab must count as a no-op');
     assert.equal(navStats.mountCounts.characters, 1, 'Character Studio must remain mounted without remounting');
     report.steps.push('diagnostics_and_keepalive_verified');
 
     // 7b. Control Center teardown releases window & preserves state on reopen
-    await dashboard.getByRole('button', { name: 'Show companion' }).click();
+    await dashboard.locator('aside').getByRole('button', { name: 'Open assistant', exact:true }).click();
     const waitClosedDeadline = Date.now() + 8000;
     while (Date.now() < waitClosedDeadline) {
       const stillOpen = browser.contexts().some((ctx) => ctx.pages().some((p) => p.url().includes('view=dashboard')));
@@ -333,19 +415,25 @@ async function run() {
     await overlay.evaluate(() => window.companioDesktop.toggleDashboard(true));
     const dashboardReopened = await findPageByView(browser, 'dashboard', 10000);
     await dashboardReopened.waitForLoadState('domcontentloaded');
-    await dashboardReopened.getByRole('button', { name: 'Character Studio' }).click();
+    await openSection(dashboardReopened, 'Appearance');
     const kikoBtn = dashboardReopened.locator('[data-character-card="kiko"]');
     await kikoBtn.waitFor({ state: 'visible', timeout: 5000 });
     assert.equal(await kikoBtn.getAttribute('aria-selected'), 'true');
-    await dashboardReopened.getByRole('button', { name: 'History & Logs' }).click();
+    await dashboardReopened.getByRole('button', { name: 'History' }).click();
     await dashboardReopened.getByRole('button', { name: /Saved Memory/i }).click();
     await dashboardReopened.locator('text=Workspace OS is Windows 11 ARM64').waitFor({ state: 'visible', timeout: 5000 });
-    await dashboardReopened.getByRole('button', { name: 'Show companion' }).click();
+    await openSection(dashboardReopened, 'Appearance');
+    await dashboardReopened.locator('[data-appearance-option="minimal"]').click();
+    await overlay.waitForSelector('[data-appearance="minimal"]');
+    assert.equal(await overlay.locator('.companio-character').count(), 0);
+    await dashboardReopened.getByRole('button', {name:'Assistant',exact:true}).click();
+    await dashboardReopened.getByRole('textbox', {name:'Draft a request'}).fill('12 * 15');
+    await dashboardReopened.getByRole('button', {name:'Continue in overlay'}).click();
     report.steps.push('dashboard_teardown_and_restore_verified');
 
     // 8. Overlay interactive commands: bare math, model-independent clarification, cancellation & multi-step approval
     const ensureInputOpen = async () => {
-      const input = overlay.locator('input[placeholder="Ask Companio..."]');
+      const input = overlay.getByRole('textbox', { name: 'Companio command' });
       if (await input.isVisible().catch(() => false)) return input;
       const askBtn = overlay.locator('button[title^="Ask Companio"]');
       if (await askBtn.count()) {
@@ -359,9 +447,15 @@ async function run() {
 
     // (a) Bare arithmetic expression stays conversational and evaluates without prefix
     let cmdInput = await ensureInputOpen();
+    await overlay.waitForFunction(() => document.querySelector('[aria-label="Companio command"]')?.value === '12 * 15');
+    const beforeSend = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
+    assert.equal(beforeSend.backup.conversations.some(m => m.sender === 'user' && m.content === '12 * 15'), false);
+    await overlay.screenshot({ path: path.join(root, 'release', 'ui-evidence', 'overlay-minimal-draft.png'), animations:'disabled' });
     await cmdInput.fill('12 * 15');
     await cmdInput.press('Enter');
     await overlay.locator('.companio-speech').filter({ hasText: '180' }).waitFor({ state: 'visible', timeout: 8000 });
+
+    await overlay.screenshot({ path: path.join(root, 'release', 'ui-evidence', 'overlay-minimal-response.png'), animations:'disabled' });
 
     // (b) Ambiguous command enforces clarification and keeps input open
     cmdInput = await ensureInputOpen();

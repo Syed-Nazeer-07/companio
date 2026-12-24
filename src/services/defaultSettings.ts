@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     soundEffects: true,
     transparentClickthrough: true,
     companionMode: 'floating',
+    appearance: 'minimal',
     showHistorySuggestions: true
   },
   screenAwareness: {
