@@ -228,7 +228,8 @@ test('conversational inference preserves technical text and a bounded useful ans
   const plan=await planner.planTask(prompt,{provider:'managed_local',personality:'boba',systemPrompt:'Keep the tone calm.',temperature:0.4});
   assert.equal(plan.source,'managed_local');
   assert.equal(opts.prompt,prompt);
-  assert.equal(opts.maxTokens,320);
+  // Substantive explanations now receive a larger but still bounded budget.
+  assert.equal(opts.maxTokens,768);
   assert.match(opts.systemPrompt,/Answer the latest user message directly/);
   assert.match(opts.systemPrompt,/Boba:/);
   assert.match(opts.systemPrompt,/Keep the tone calm/);
