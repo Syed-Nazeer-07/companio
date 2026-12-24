@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Companio — Talk to your PC</title>
   <meta name="description" content="A free, open-source voice assistant for Windows 11. Open apps, control volume and take screenshots offline. Add a local model for chat.">
-  <meta name="theme-color" content="#b9dfff">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:title" content="Companio — Talk to your PC">
   <meta property="og:description" content="A voice assistant for Windows 11. Everyday commands work offline, with no account required.">
   <meta property="og:type" content="website">
@@ -14,8 +14,8 @@
   <link rel="canonical" href="https://companio7.vercel.app/">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=alpine2">
-  <script src="script.js?v=alpine2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=desktop3">
+  <script src="script.js?v=desktop3" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -45,69 +45,118 @@
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="intro">
-        <h1 id="hero-title">Talk to your PC.</h1>
-        <p>Open apps, adjust the volume, and ask questions with Companio, your voice assistant for Windows 11.</p>
-        <div class="actions">
-          <a class="button primary" href="#download"><svg aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
-          <a class="button secondary" href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.4-2.7 5.4-5.3 5.7.5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub
-          </a>
-        </div>
-      </div>
-      <button class="sample" aria-label="Play a simulated volume command" hidden>
-        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span class="transcript">
-          <span class="phrase" aria-live="polite">Set the volume to 40%</span>
-          <span class="volume-track" aria-hidden="true"></span>
-        </span>
-        <span class="play"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M5 3q0-1 1-.5l11 7q1 .5 0 1l-11 7Q5 18 5 17Z"/></svg><span>Play demo</span></span>
-      </button>
-    </section>
-    <section id="desktop-views" class="wrap split shortcut">
-      <div>
-        <h2 id="shortcut-title">One shortcut.<br>Any window.</h2>
-        <p>Bring up Companio over the app you’re using. Speak or type a request, review any actions that need approval, then hide the overlay.</p>
-      </div>
-      <div class="keys">
-        <div aria-label="Control plus Shift plus Space" role="img"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div>
-        <small>Customizable in Settings</small>
-      </div>
-    </section>
-    <section id="demo" class="wrap commands" aria-labelledby="demo-title">
-      <h2 id="demo-title">What can I ask?</h2>
-      <div class="split">
-        <div class="options" role="group" aria-label="Choose an example">
-          <button class="example-option" aria-pressed="true" data-command="Open Calculator" data-result="Calculator opens" data-detail="Companio asks Windows to launch Calculator. This works offline without a language model.">Open an app</button>
-          <button class="example-option" aria-pressed="false" data-command="Search YouTube for piano lessons" data-result="YouTube shows search results" data-detail="Companio opens the search in your browser. The search terms go to YouTube.">Search the web</button>
-          <button class="example-option" aria-pressed="false" data-command="Take a screenshot" data-result="A screenshot is saved" data-detail="Find the PNG file in the Companio_Captures folder inside Pictures.">Capture the screen</button>
-          <button class="example-option" aria-pressed="false" data-command="Explain recursion in simple terms" data-result="Your local model replies" data-detail="Install a local model to ask questions offline. Answers depend on the model you choose.">Ask a question</button>
-        </div>
-        <div class="workflow-stage">
-          <div aria-live="polite" aria-atomic="true">
-            <q id="example-command">Open Calculator</q>
-            <h3 id="example-result">Calculator opens</h3>
-            <p id="example-detail">Companio asks Windows to launch Calculator. This works offline without a language model.</p>
-          </div>
-          <small>Interactive illustration · Doesn't operate your computer</small>
-        </div>
-      </div>
-    </section>
-    <section id="intelligence" class="privacy">
-      <div class="wrap split">
-        <h2>What stays <br>on your PC?</h2>
+      <div class="wrap intro">
+        <h1 id="hero-title">Talk to<br>your PC.</h1>
         <div>
-          <h3>Voice and everyday commands</h3>
-          <p>Bundled English speech recognition runs on your device. Open apps, set timers and control volume without an account or internet connection.</p>
-          <h3>AI conversations</h3>
-          <p>Download a local model for offline chat. If you connect a cloud provider, requests go to that provider. Online searches still use the web.</p>
-          <h3>Screen access</h3>
-          <p>Screen awareness starts off. You choose when to share window context, with a separate setting for sending it to cloud AI.</p>
+          <p>Open apps, adjust the volume and ask questions by voice or text. Companio is a free, open-source assistant for Windows 11, and everyday commands work offline.</p>
+          <div class="actions">
+            <a class="button primary" href="#download"><svg aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
+            <a class="button secondary" href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.4-2.7 5.4-5.3 5.7.5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+          </div>
         </div>
       </div>
+      <div class="desktop">
+        <div class="window notes" aria-hidden="true">
+          <div class="titlebar">Notes<span class="controls"><i></i><i></i><i></i></span></div>
+          <div class="note">
+            <strong>Presentation notes</strong>
+            <span>Open with the problem, then show the demo.</span>
+            <span>Keep the budget slide to one chart.</span>
+            <span>Leave ten minutes for questions.</span>
+          </div>
+        </div>
+        <button class="sample" aria-label="Play a simulated volume command" hidden>
+          <span class="panel-head"><img src="assets/mark.svg" alt="" width="24" height="24">Companio<span class="status" aria-hidden="true"></span></span>
+          <span class="transcript">
+            <span class="phrase" aria-live="polite">Set the volume to 40%</span>
+            <span class="volume-track" aria-hidden="true"></span>
+          </span>
+          <span class="panel-foot">
+            <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="play"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M5 3q0-1 1-.5l11 7q1 .5 0 1l-11 7Q5 18 5 17Z"/></svg><span>Play demo</span></span>
+          </span>
+        </button>
+        <div class="taskbar" aria-hidden="true"><svg><use href="#windows"/></svg><img src="assets/mark.svg" alt="" width="24" height="24"></div>
+      </div>
+    </section>
+    <section id="desktop-views" class="wrap shortcut" aria-labelledby="shortcut-title">
+      <div class="split">
+        <div>
+          <h2 id="shortcut-title">One shortcut.<br>Any window.</h2>
+          <p>Companio opens over the app you’re using, so you don’t have to leave it.</p>
+        </div>
+        <div class="keys">
+          <div aria-label="Control plus Shift plus Space" role="img"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div>
+          <small>Customizable in Settings</small>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><h3>Ask</h3><p>Speak or type. You can correct a voice transcript before you send it.</p></li>
+        <li><h3>Approve</h3><p>Companio shows you any action that needs your approval before it runs.</p></li>
+        <li><h3>Get back to work</h3><p>Press Esc or the shortcut again to hide the panel.</p></li>
+      </ol>
+    </section>
+    <section id="demo" class="commands" aria-labelledby="demo-title">
+      <div class="wrap">
+        <h2 id="demo-title">What can I ask?</h2>
+        <div class="demo-grid">
+          <div class="options" role="group" aria-label="Choose an example">
+            <button class="example-option" aria-pressed="true" data-command="Open Calculator" data-result="Calculator opens" data-detail="Companio asks Windows to launch Calculator. This works offline without a language model.">Open an app</button>
+            <button class="example-option" aria-pressed="false" data-command="Search YouTube for piano lessons" data-result="YouTube shows search results" data-detail="Companio opens the search in your browser. The search terms go to YouTube.">Search the web</button>
+            <button class="example-option" aria-pressed="false" data-command="Take a screenshot" data-result="A screenshot is saved" data-detail="Find the PNG file in the Companio_Captures folder inside Pictures.">Capture the screen</button>
+            <button class="example-option" aria-pressed="false" data-command="Explain recursion in simple terms" data-result="Your local model replies" data-detail="Install a local model to ask questions offline. Answers depend on the model you choose.">Ask a question</button>
+          </div>
+          <div class="workflow-stage">
+            <div class="outcome" aria-live="polite" aria-atomic="true">
+              <q id="example-command">Open Calculator</q>
+              <h3 id="example-result">Calculator opens</h3>
+              <p id="example-detail">Companio asks Windows to launch Calculator. This works offline without a language model.</p>
+            </div>
+            <div class="scenes" aria-hidden="true">
+              <div class="window scene calculator">
+                <div class="titlebar">Calculator<span class="controls"><i></i><i></i><i></i></span></div>
+                <output>0</output>
+                <div class="pad"><b>7</b><b>8</b><b>9</b><b>÷</b><b>4</b><b>5</b><b>6</b><b>×</b><b>1</b><b>2</b><b>3</b><b>−</b><b>0</b><b>.</b><b>=</b><b>+</b></div>
+              </div>
+              <div class="window scene browser">
+                <div class="titlebar">YouTube<span class="controls"><i></i><i></i><i></i></span></div>
+                <div class="search">piano lessons</div>
+                <div class="hit"><i></i><span></span></div><div class="hit"><i></i><span></span></div><div class="hit"><i></i><span></span></div>
+              </div>
+              <div class="window scene capture">
+                <div class="titlebar">Companio_Captures<span class="controls"><i></i><i></i><i></i></span></div>
+                <div class="shot"></div>
+                <div class="file">Screenshot<span>PNG</span></div>
+              </div>
+              <div class="window scene answer">
+                <div class="titlebar"><span class="who"><img src="assets/mark.svg" alt="" width="20" height="20">Companio</span><span class="source">Local AI</span></div>
+                <div class="reply">Recursion is when a function solves a problem by calling itself on a smaller piece of it. It stops when the piece is simple enough to answer directly.</div>
+              </div>
+            </div>
+            <small>Interactive illustration. Doesn't operate your computer.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="intelligence" class="wrap privacy" aria-labelledby="privacy-title">
+      <div class="section-intro">
+        <h2 id="privacy-title">What stays<br>on your PC?</h2>
+        <p>Speech and everyday commands need no account or internet connection. Cloud AI is optional, and web searches go to the site you choose.</p>
+      </div>
+      <table>
+        <thead><tr><th scope="col">When you</th><th scope="col">It’s handled by</th><th scope="col">Good to know</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Speak a request</th><td><span class="where local">Your PC</span></td><td>English speech recognition is bundled with the app.</td></tr>
+          <tr><th scope="row">Open apps, set timers, change the volume</th><td><span class="where local">Your PC</span></td><td>These work without an AI model.</td></tr>
+          <tr><th scope="row">Chat with a local model</th><td><span class="where local">Your PC</span></td><td>Download a model once, then chat offline.</td></tr>
+          <tr><th scope="row">Chat with cloud AI</th><td><span class="where">Your chosen provider</span></td><td>Optional. Requests go to the provider you connect.</td></tr>
+          <tr><th scope="row">Search the web</th><td><span class="where">The site you search</span></td><td>Results open in your browser.</td></tr>
+          <tr><th scope="row">Share window context</th><td><span class="where off">Off by default</span></td><td>Sending it to cloud AI is a separate setting.</td></tr>
+        </tbody>
+      </table>
     </section>
     <section class="wrap split faq" id="preview-guide">
-      <div><h2>Before you <br>install</h2><a class="link" href="https://github.com/Syed-Nazeer-07/companio/blob/main/docs/user-guide.md">Read the user guide <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+      <div><h2>Before you<br>install</h2><a class="link" href="https://github.com/Syed-Nazeer-07/companio/blob/main/docs/user-guide.md">Read the user guide <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
       <div>
         <details><summary>Which Windows build do I need?</summary><p>For Snapdragon laptops, choose ARM64. For Intel or AMD processors, choose x64. Check System type under Windows Settings → System → About.</p></details>
         <details><summary>Why might Windows show a warning?</summary><p>This preview is unsigned. Verify the published SHA-256 digest with PowerShell’s Get-FileHash before running the installer. Keep Windows protections enabled. If the digest differs, don’t run the file.</p></details>
@@ -118,9 +167,10 @@
     </section>
     <section class="download" id="download">
       <div class="wrap">
-        <img src="assets/mark.svg" width="60" height="60" alt="">
-        <h2>Get Companio</h2>
-        <p>Windows 11 · Free and open source · Preview v1.1.0-rc.40</p>
+        <div class="download-copy">
+          <h2>Get Companio</h2>
+          <p>Free and open source for Windows 11. Preview v1.1.0-rc.40.</p>
+        </div>
         <div class="actions">
           <a class="installer" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe">
             <span>Download ARM64<small>Snapdragon/Windows on ARM laptops · 216 MB</small></span><svg aria-hidden="true"><use href="#down"/></svg>

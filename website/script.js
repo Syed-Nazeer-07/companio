@@ -31,7 +31,7 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.setAttribute('aria-pressed', String(dark));
     theme.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#041332' : '#b9dfff';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#091327' : '#ffffff';
   });
 
   // A local illustration only. No speech recording or Windows APIs.

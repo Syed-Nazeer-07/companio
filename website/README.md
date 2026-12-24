@@ -23,5 +23,6 @@ Visit `http://localhost:4173`. No build step is required.
 - `assets/screens/` contains real, unretouched Windows 11 ARM64 captures of the floating companion overlay, dedicated `--installer-setup` Setup Bootstrapper, AI Intelligence Hub, and Character Studio.
 - `assets/companions/` contains the redesigned industrial Obsidian, Titanium, and Pearl companion SVG silhouettes.
 
-## Studio design
-The editorial landing page uses locally bundled Manrope and Inter (SIL OFL; notices under assets/fonts). It uses a typography-led editorial hero and an illustrated default keyboard shortcut instead of an application screenshot gallery. All character artwork and screenshots are intentionally omitted from the landing page; the original captures remain available as repository assets. Both the Control Center and `--installer-setup` bootstrapper align with the website release download flow targeting RC.36.
+## Design
+
+The page opens with an illustrated Windows desktop: the day or night artwork is the wallpaper, and the Companio panel plays a simulated volume command. The command examples show each outcome as a small HTML/CSS illustration. Character artwork and app screenshots are intentionally left off the landing page; the original captures remain available as repository assets. Type is locally bundled Manrope (SIL OFL; notices under `assets/fonts`).
