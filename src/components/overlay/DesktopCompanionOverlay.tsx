@@ -206,7 +206,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsClosing(false);
   };
 
-  const handleDismiss = () => {
+  // Closing the chat leaves the companion on screen. Only an explicit "hide"
+  // request removes the whole window.
+  const handleDismiss = (hideWindow = false) => {
     if (approvalResolverRef.current) {
       resolveApproval(false);
       return;
@@ -227,7 +229,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setIsCapturingScreen(false);
     setScreenContextSummary(null);
     setIsListeningVoice(false);
-    setIsInputOpen(false);
+    // A window that is about to hide keeps its panel until it is gone.
+    if (!hideWindow || !isNativeDesktop()) setIsInputOpen(false);
     setIncomingDraft(null);
     setActivePlan(null);
     setVoiceTranscript(null);
@@ -238,12 +241,11 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setAudioLevel(0);
     if (isNativeDesktop()) void desktopBridge.setIgnoreMouseEvents(true);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (!isNativeDesktop()) return;
+    if (!hideWindow || !isNativeDesktop()) return;
     setIsClosing(true);
     hideTimerRef.current = setTimeout(() => {
       hideTimerRef.current = null;
-      void desktopBridge.hideOverlay();
-      setIsClosing(false);
+      void desktopBridge.hideOverlay().then(() => { setIsInputOpen(false); setIsClosing(false); });
     }, 170);
   };
 
@@ -613,7 +615,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     clearTimeout(resetTimerRef.current);
     const companion = parseCompanionCommand(query);
     if (companion) {
-      if (companion.kind === 'hide') { handleDismiss(); return; }
+      if (companion.kind === 'hide') { handleDismiss(true); return; }
       if (companion.kind === 'sleep') { handleToggleSleep(); return; }
       if (companion.kind === 'chat') { setIsInputOpen(true); setBubbleText(''); return; }
       if (companion.kind === 'wake' || companion.kind === 'open') { handleWakeAndActivate(); return; }
@@ -1002,7 +1004,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       if (approvalResolverRef.current || (isInputOpen && !isClosing)) handleDismiss();
       else handleWakeAndActivate();
     },
-    dismiss: handleDismiss,
+    dismiss: () => handleDismiss(),
     wake: handleWakeAndActivate
   };
 
@@ -1034,7 +1036,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
               {moveHandle}
               <button type="button" className="overlay-icon-button" onClick={handleToggleSleep} aria-label="Put Companio to sleep" title="Sleep mode"><Moon className="w-4 h-4" /></button>
               <button type="button" className="overlay-icon-button" onClick={onOpenDashboard} aria-label="Open Settings Dashboard" title="Open Control Center"><Sliders className="w-4 h-4" /></button>
-              <button type="button" className="overlay-icon-button" onClick={handleDismiss} aria-label="Hide Companio" title={'Hide Companio (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={() => handleDismiss()} aria-label="Close chat" title={'Close chat (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
             </div>
           </header>
           <div className="overlay-panel-body">

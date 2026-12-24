@@ -18,7 +18,7 @@ test('Sequential 4-step setup wizard handles upgrade skipping, workArea bounds, 
   assert.match(mainSrc, /createSetupBootstrapperWindow/);
   assert.match(mainSrc, /secureHandle\('open-setup-bootstrapper'/);
   assert.match(mainSrc, /secureHandle\('complete-setup-bootstrapper'/);
-  assert.match(mainSrc, /backgroundColor:\s*'#111215'/);
+  assert.match(mainSrc, /backgroundColor:\s*'#0f0f11'/);
 
   const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.cjs'), 'utf8');
   assert.match(preloadSrc, /openSetupBootstrapper:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('open-setup-bootstrapper'\)/);

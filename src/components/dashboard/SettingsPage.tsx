@@ -250,7 +250,7 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
 
         {/* Desktop Behavior */}
         <div className="p-5 space-y-3">
-          <h3 className="text-xs font-semibold text-[var(--studio-muted)] uppercase tracking-wider flex items-center gap-1.5">
+          <h3 className="text-xs font-semibold text-[var(--studio-muted)] flex items-center gap-1.5">
             <Monitor className="w-3.5 h-3.5" />
             <span>Desktop Behavior</span>
           </h3>

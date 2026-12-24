@@ -118,11 +118,11 @@ export const SpeechBubble: React.FC<Props> = ({
           </p>
         )}
         {activePlan && activePlan.steps.length > 1 && (isExecuting || activePlan.status === 'planning' || activePlan.status === 'failed' || activePlan.status === 'cancelled' || isCompleted) && (
-          <div className={`mt-2.5 space-y-1 border-t pt-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+          <div className={`mt-2.5 space-y-1 border-t pt-2 ${isDark ? 'border-neutral-800' : 'border-neutral-100'}`}>
             {activePlan.steps.map((step, idx) => (
               <div key={step.id} className="flex items-start justify-between gap-3 text-xs">
-                <span className={`min-w-0 break-words ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{idx + 1}. {step.description}</span>
-                <span className={`shrink-0 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <span className={`min-w-0 break-words ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}>{idx + 1}. {step.description}</span>
+                <span className={`shrink-0 font-medium ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
                   {step.status === 'success' ? (step.result?.handoffOnly ? 'Sent' : 'Verified') : step.status === 'running' ? 'Working' : step.status === 'failed' ? (step.result?.success ? 'Unverified' : 'Failed') : step.status === 'cancelled' ? 'Not continued' : 'Queued'}
                 </span>
               </div>

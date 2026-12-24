@@ -67,7 +67,8 @@ test('overlay character supports keyboard, and shortcut hints use configured val
  assert.match(overlay,/tabIndex=\{0\}/);
  assert.match(overlay,/event\.key === 'Enter' \|\| event\.key === ' '/);
  assert.match(overlay,/settings\.activationShortcut/);
- assert.match(overlay,/Hide Companio \(Esc or /);
+ assert.match(overlay,/Close chat \(Esc or /);
+ assert.match(overlay,/const handleDismiss = \(hideWindow = false\)/,'closing the chat must not hide the companion');
  assert.match(input,/aria-pressed=\{isListening\}/);
 });
 test('settings writes and broadcasts occur outside a replayable React state updater',()=>{
@@ -132,7 +133,8 @@ test('all 10 required character states are defined, rendered, and triggered on r
 test('Desktop uses crisp Neutral Light & Graphite Dark design system while checking the monochrome website palette', () => {
   const desktop = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
   const site = fs.readFileSync(path.join(root, 'website/styles.css'), 'utf8');
-  for (const token of ['#f6f7f9', '#111215', '#17191e', '#244df3', '#99bcff']) {
+  assert.doesNotMatch(desktop, /#244df3|#99bcff/i, 'the old blue accent must stay gone');
+  for (const token of ['#0b0b0c', '#f1f1f3', '#55555e', '#0f0f11', '#f5f5f6']) {
     assert.ok(desktop.includes(token), 'Desktop missing ' + token);
   }
   for (const token of ['#0b0b0c', '#f1f1f3', '#55555e', '#0f0f11', '#f5f5f6']) {

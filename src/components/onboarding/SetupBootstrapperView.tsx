@@ -656,7 +656,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                         >
                           <div>
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
+                              <span className="text-[11px] font-semibold text-[var(--studio-accent)]">
                                 {tier}
                               </span>
                               {model.id === hw.recommendedModelId && (

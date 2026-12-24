@@ -461,7 +461,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--studio-muted)]">
-                          <span className="font-semibold uppercase tracking-wide text-[var(--studio-accent)]">{item.category}</span>
+                          <span className="font-semibold tracking-wide text-[var(--studio-accent)]">{item.category}</span>
                           {item.pinned && <span>· Pinned</span>}
                           <span>· {item.enabled ? 'Active' : 'Paused'}</span>
                           {item.expiresAt && <span>· Expires {new Date(item.expiresAt).toLocaleDateString()}</span>}
@@ -610,7 +610,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 }`}
               >
                 <div className="flex items-center justify-between text-[var(--studio-muted-2)] text-[10px]">
-                  <span className="font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
+                  <span className="font-semibold text-[var(--studio-muted)]">
                     {msg.sender === 'user' ? 'You' : 'Companio'}
                   </span>
                   <span>{new Date(msg.timestamp).toLocaleString()}</span>

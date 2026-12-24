@@ -120,8 +120,8 @@ export const CompactInput: React.FC<Props> = ({
 
       {/* Alternative speech matches */}
       {showAlternatives && voiceAlternatives.length > 0 && !isListening && (
-        <div className={`mt-2 border-t pt-2 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-          <p className={`mb-1.5 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+        <div className={`mt-2 border-t pt-2 ${isDark ? 'border-neutral-800' : 'border-neutral-100'}`}>
+          <p className={`mb-1.5 text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
             Other possible matches — select to correct
           </p>
           <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
@@ -151,7 +151,7 @@ export const CompactInput: React.FC<Props> = ({
 
       {/* Attached screen context or active local capture bar */}
       {(isCapturingScreen || screenContextSummary) && (
-        <div className={`mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] ${isDark ? 'bg-slate-800/80 text-slate-200' : 'bg-zinc-100 text-zinc-700'}`}>
+        <div className={`mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] ${isDark ? 'bg-neutral-800/80 text-neutral-200' : 'bg-zinc-100 text-zinc-700'}`}>
           <span className="truncate">
             {isCapturingScreen
               ? 'Reading active window locally…'
@@ -162,7 +162,7 @@ export const CompactInput: React.FC<Props> = ({
               Cancel
             </button>
           ) : screenContextSummary && onClearScreenContext ? (
-            <button type="button" onClick={onClearScreenContext} className="shrink-0 font-semibold text-slate-500 hover:text-rose-600" aria-label="Clear screen context">
+            <button type="button" onClick={onClearScreenContext} className="shrink-0 font-semibold text-neutral-500 hover:text-rose-600" aria-label="Clear screen context">
               Clear
             </button>
           ) : null}
@@ -171,7 +171,7 @@ export const CompactInput: React.FC<Props> = ({
 
       {/* Subtle voice status bar when microphone or continuous voice conversation is active */}
       {(isListening || continuousConversation || onToggleContinuous) && (isListening || continuousConversation) && (
-        <div className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] px-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+        <div className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] px-1 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}>
           <span className="flex items-center gap-1.5 truncate">
             <span className={`inline-block w-2 h-2 rounded-full ${isListening ? 'bg-rose-500 animate-pulse' : 'bg-amber-500'}`} />
             {isListening ? 'Microphone live' : continuousConversation ? 'Hands-free conversation on' : ''}
@@ -183,7 +183,7 @@ export const CompactInput: React.FC<Props> = ({
               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                 continuousConversation
                   ? 'bg-rose-600/15 text-rose-600 hover:bg-rose-600/25'
-                  : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+                  : isDark ? 'bg-neutral-800 text-neutral-300' : 'bg-neutral-100 text-neutral-600'
               }`}
             >
               {continuousConversation ? 'End live mode' : 'Go live'}
@@ -196,7 +196,7 @@ export const CompactInput: React.FC<Props> = ({
       {suggestions.length > 0 && !text.trim() && !isListening && !isProcessing && (
         <div
           aria-label="Recent command suggestions"
-          className={`flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t ${isDark ? 'border-[#272b34]' : 'border-black/10'}`}
+          className={`flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t ${isDark ? 'border-[var(--studio-border)]' : 'border-[var(--studio-border)]'}`}
         >
           {suggestions.slice(0, 3).map((s, idx) => (
             <button
@@ -206,8 +206,8 @@ export const CompactInput: React.FC<Props> = ({
               title={s}
               className={`max-w-[290px] truncate text-[11px] px-2.5 py-1 rounded-lg border transition-colors font-medium ${
                 isDark
-                  ? 'bg-[#21252e] hover:bg-[#2a2f3a] text-[#d3d8e2] hover:text-white border-[#2e3440]'
-                  : 'bg-[#f6f7f9] hover:bg-[#edf0f5] text-[#454c59] hover:text-[#111318] border-black/10'
+                  ? 'bg-[var(--studio-surface-2)] hover:bg-[var(--studio-surface-3)] text-[var(--studio-ink)] border-[var(--studio-border)]'
+                  : 'bg-[var(--studio-surface-2)] hover:bg-[var(--studio-surface-3)] text-[var(--studio-ink)] border-[var(--studio-border)]'
               }`}
             >
               {s}

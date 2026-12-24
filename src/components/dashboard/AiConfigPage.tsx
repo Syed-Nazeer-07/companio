@@ -747,7 +747,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
               {extraChatModels.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
+                    <span className="text-[11px] font-semibold text-[var(--studio-muted)]">
                       Additional Conversational Models
                     </span>
                     <ActionButton variant="ghost" size="sm" disabled={!isNativeDesktop() || isOpActive} onClick={() => void handleImportGguf()}>
@@ -763,7 +763,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
               {visionModels.length > 0 && (
                 <div className="space-y-1.5">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
+                  <span className="block text-[11px] font-semibold text-[var(--studio-muted)]">
                     Optional Screen Vision Model (image understanding helper)
                   </span>
                   <div className="divide-y divide-[var(--studio-border)] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface)] overflow-hidden">
@@ -819,7 +819,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
               {/* Live Test Prompt */}
               <div className="pt-2 border-t border-[var(--studio-border)] space-y-2">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
+                <label className="block text-[11px] font-semibold text-[var(--studio-muted)]">
                   Test On-device AI Prompt
                 </label>
                 <div className="flex items-center gap-2">
@@ -977,7 +977,7 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
           </form>
 
           <div className="pt-3 border-t border-[var(--studio-border)] space-y-2">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
+            <label className="block text-[11px] font-semibold text-[var(--studio-muted)]">
               Test Cloud Prompt
             </label>
             <div className="flex items-center gap-2">

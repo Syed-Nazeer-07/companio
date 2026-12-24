@@ -6,9 +6,9 @@ export const PageHeader: React.FC<{
   description?: string;
   actions?: React.ReactNode;
 }> = ({ title, description, actions }) => (
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--studio-border)] pb-4">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-1">
     <div className="min-w-0">
-      <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--studio-ink)]">
+      <h2 className="font-display text-[28px] font-bold tracking-tight text-[var(--studio-ink)]">
         {title}
       </h2>
       {description && (
@@ -35,10 +35,10 @@ export const SectionCard: React.FC<{
   bodyClassName?: string;
 }> = ({ title, description, icon, action, children, className = '', bodyClassName = '' }) => (
   <section
-    className={`rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] shadow-[var(--studio-shadow)] ${className}`}
+    className={`rounded-2xl border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] ${className}`}
   >
     {(title || description || action) && (
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--studio-border)] px-5 py-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="flex items-start gap-2.5 min-w-0">
           {icon && (
             <span className="mt-0.5 shrink-0 text-[var(--studio-accent)]">
@@ -102,7 +102,7 @@ export const ActionButton: React.FC<
   children,
   ...rest
 }) => {
-  const sizeClass = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-xs';
+  const sizeClass = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-xs';
   const variantClass =
     variant === 'primary'
       ? 'bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-[var(--studio-accent-ink)] border-transparent font-semibold'
@@ -116,7 +116,7 @@ export const ActionButton: React.FC<
     <button
       type={rest.type || 'button'}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${variantClass} ${className}`}
       {...rest}
     >
       {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}

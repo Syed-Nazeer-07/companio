@@ -450,7 +450,7 @@ function createDashboardWindow() {
     minHeight: bounds.minHeight,
     title: 'Companio — Control Center',
     icon: path.join(__dirname, '../build/icon.ico'),
-    backgroundColor: '#111215',
+    backgroundColor: '#0f0f11',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -485,7 +485,7 @@ function createSetupBootstrapperWindow() {
     minHeight: bounds.minHeight,
     title: 'Companio — Setup',
     icon: path.join(__dirname, '../build/icon.ico'),
-    backgroundColor: '#111215',
+    backgroundColor: '#0f0f11',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
