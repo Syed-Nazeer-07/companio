@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="website/assets/mark.svg" width="72" alt="Companio logo" />
+  <img src="website/assets/mark.svg?v=black" width="72" alt="Companio logo" />
 
   <h1>Companio</h1>
   <p><strong>An AI companion for your Windows desktop.</strong></p>
