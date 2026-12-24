@@ -1,172 +1,141 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f5ef"><meta name="description" content="Companio is an open-source Windows 11 desktop companion with offline speech, optional local AI and supported desktop actions."><meta property="og:title" content="Companio — Make room for focus."><meta property="og:description" content="A personal desktop companion for Windows 11. Voice, text, local AI and everyday actions."><meta property="og:type" content="website"><meta property="og:url" content="https://companio7.vercel.app/"><link rel="canonical" href="https://companio7.vercel.app/"><link rel="icon" href="assets/mark.svg" type="image/svg+xml"><link rel="preload" href="assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="styles.css?v=editorial-rc29-5"><script src="script.js?v=editorial-rc29-5" defer></script><title>Companio — Make room for focus.</title></head><body><a class="skip-link" href="#main">Skip to content</a><header id="top" class="site-header"><div class="wrap nav"><a class="brand" href="#top" aria-label="Companio home"><img src="assets/mark.svg" alt="" width="32" height="32"><span>companio<span class="brand-period">.</span></span></a><nav class="nav-links" aria-label="Main navigation"><a href="#desktop-views">Workflow</a><a href="#demo">Experience</a><a href="#intelligence">Privacy</a><a href="#preview-guide">Guide</a></nav><div class="nav-right"><button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.7 14.3A9 9 0 0 1 9.7 3.3 9 9 0 1 0 20.7 14.3Z"/></svg></button><a class="btn btn-primary btn-sm" href="#download">Get Companio <span aria-hidden="true">↗</span></a><button class="menu-toggle" type="button" aria-label="Open menu" aria-controls="mobile-nav" aria-expanded="false"><span></span><span></span></button></div></div><div class="scroll-line" aria-hidden="true"></div><nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden><a href="#desktop-views">Workflow</a><a href="#demo">Experience</a><a href="#intelligence">Privacy</a><a href="#preview-guide">Guide</a><a href="#download">Download</a></nav></header><main id="main"><section class="hero wrap" aria-labelledby="hero-title">
-<div class="hero-intro"><div class="hero-kicker"><span class="kicker-dot"></span> Independent software for Windows</div>
-<h1 id="hero-title"><span class="hero-line">Make room</span><span class="hero-line hero-serif">for <em>focus.</em></span></h1>
-<div class="hero-bottom"><p>One place to ask, think and get things done. A desktop assistant with offline voice, optional local AI and everyday Windows actions.</p><div class="hero-actions"><a class="btn btn-primary" href="#download">Download for Windows <span aria-hidden="true">↘</span></a><a class="text-link" href="#demo">See how it works <span aria-hidden="true">↓</span></a></div></div></div>
-<div class="hero-visual" aria-label="Companio product principles"><div class="hero-art-copy"><span>01 / The essentials</span><strong>Less noise.<br>More flow.</strong><p>Intelligence that fits into the way you already work.</p></div><div class="editorial-type" aria-hidden="true"><span>ASK.</span><span>THINK.</span><span>ACT.</span></div><div class="hero-art-footer"><span>Voice / Text / Action</span><span>Designed for Windows 11</span></div></div>
-<div class="hero-meta"><span>Free &amp; open source</span><span>Native ARM64 and x64</span><span>Optional on-device AI</span><a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">View source ↗</a></div></section><section id="desktop-views" class="section shortcut-section reveal" aria-labelledby="shortcut-title">
-  <div class="wrap shortcut-layout">
-    <div class="shortcut-intro"><span class="eyebrow">01 / Made for your workflow</span><h2 id="shortcut-title">Always a<br><em>shortcut away.</em></h2><p>Bring Companio into view without leaving the app you're using. Ask for help, then return to what you were doing.</p><a class="shortcut-link" href="#demo">Explore supported requests <span aria-hidden="true">↗</span></a></div>
-    <figure class="shortcut-figure"><div class="shortcut-keys" role="img" aria-label="Control plus Shift plus Space"><kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">Shift</kbd><kbd class="space-key" aria-hidden="true">Space</kbd></div><figcaption>Default activation shortcut <span>Customizable in Settings</span></figcaption></figure>
-    <div class="shortcut-details"><article><span class="shortcut-index">01</span><h3>Summon.</h3><p>Bring the floating assistant into view with your keyboard shortcut.</p></article><article><span class="shortcut-index">02</span><h3>Ask.</h3><p>Speak or type a request. Review actions that require confirmation.</p></article><article><span class="shortcut-index">03</span><h3>Return.</h3><p>Hide the overlay when you're done and get back to your work.</p></article></div>
-  </div>
-</section><section class="manifesto reveal"><div class="wrap manifesto-inner"><span class="eyebrow">A different way to work.</span><h2>Keep your attention <em>where it belongs.</em></h2><p>Open an app, ask a question or capture your screen without changing the way you work. Your desktop stays yours.</p></div></section><section id="demo" class="section demo-section reveal" aria-labelledby="demo-title"><div class="wrap"><div class="section-head split-heading"><span class="eyebrow">02 / In your element</span><div><h2 id="demo-title">A thought.<br>Then an action.</h2><p>Speak or type the same request in the desktop app. Explore a few examples of what Companio can do.</p></div></div><div class="workflow-layout"><div class="workflow-controls">
-            <p class="example-picker-label">Choose an example</p>
-
-            <div class="example-list" role="group" aria-label="Choose a command example">
-              <button
-                type="button"
-                class="example-option"
-                data-command="Open Calculator"
-                data-result="Launch Calculator"
-                data-detail="Opens the supported Windows app directly, without needing an AI model."
-                data-safety="Instant OS launch"
-                aria-pressed="true"
-              >
-                <span class="example-title">Open an app</span>
-                <span class="example-sub">Launch a supported Windows app</span>
-              </button>
-
-              <button
-                type="button"
-                class="example-option"
-                data-command="Find Python tutorials on YouTube"
-                data-result="Default browser search"
-                data-detail="Opens YouTube search results in your default browser."
-                data-safety="Default browser handoff"
-                aria-pressed="false"
-              >
-                <span class="example-title">Search the web</span>
-                <span class="example-sub">Open results in your browser</span>
-              </button>
-
-              <button
-                type="button"
-                class="example-option"
-                data-command="Take a screenshot"
-                data-result="Capture primary monitor"
-                data-detail="Writes and verifies the PNG capture inside Pictures / Companio_Captures."
-                data-safety="Verified file write"
-                aria-pressed="false"
-              >
-                <span class="example-title">Take a screenshot</span>
-                <span class="example-sub">Save a capture to Pictures</span>
-              </button>
-
-              <button
-                type="button"
-                class="example-option"
-                data-command="Help me plan my day"
-                data-result="On-device response (Qwen 2.5 1.5B)"
-                data-detail="An installed local model generates a response on your PC."
-                data-safety="Private Local AI"
-                aria-pressed="false"
-              >
-                <span class="example-title">Ask your local model</span>
-                <span class="example-sub">Chat with an installed local model</span>
-              </button>
-            </div>
-          </div><div class="workflow-stage" aria-live="polite" aria-atomic="true"><div class="demo-stage-label"><span>For example, you ask</span></div><p class="step-command" id="example-command">Open Calculator</p><div class="demo-path"><span class="demo-path-dot"></span><span id="example-safety-tag">Instant OS launch</span></div><div class="demo-result"><span class="result-label">What Companio does</span><strong id="example-result">Launch Calculator</strong><p id="example-detail">Resolves the allowlisted Windows application directly without waiting on a language model.</p></div><p class="workflow-disclaimer">Interactive illustration · Doesn't operate your computer.</p></div></div></div></section><section id="intelligence" class="section intelligence-section reveal" aria-labelledby="intel-title"><div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">03 / Yours by design</span>
-        <h2 id="intel-title">Your AI.<br>Your rules.</h2>
-        <p>Use the built-in engine, install a local model, or connect your own cloud provider. The choice is yours.</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Companio — Talk to your PC</title>
+  <meta name="description" content="A free, open-source voice assistant for Windows 11. Open apps, control volume and take screenshots offline. Add a local model for chat.">
+  <meta name="theme-color" content="#b9dfff">
+  <meta property="og:title" content="Companio — Talk to your PC">
+  <meta property="og:description" content="A voice assistant for Windows 11. Everyday commands work offline, with no account required.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://companio7.vercel.app/">
+  <meta property="og:image" content="https://companio7.vercel.app/assets/day.webp">
+  <link rel="canonical" href="https://companio7.vercel.app/">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=alpine1">
+  <script src="script.js?v=alpine1" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M4 17v4h16v-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 1h10.4v10.4H1zm11.6 0H23v10.4H12.6zM1 12.6h10.4V23H1zm11.6 0H23V23H12.6z"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="nav">
+      <a class="brand" href="#top" aria-label="Companio home"><img src="assets/mark.svg" alt="" width="38" height="38">Companio</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#desktop-views">How it works</a><a href="#demo">Commands</a><a href="#intelligence">Privacy</a><a href="#preview-guide">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" aria-label="Switch to dark theme" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="moon"><path d="M20.8 14.2A9.2 9.2 0 0 1 9.8 3.1a9.1 9.1 0 1 0 11 11.1Z"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <a class="button small" href="#download">Download <svg aria-hidden="true"><use href="#down"/></svg></a>
+        <button class="menu-toggle" aria-expanded="false" aria-controls="mobile-nav" aria-label="Navigation menu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg></button>
       </div>
-
-      <div class="intel-table">
-        <article class="intel-row">
-          <div class="intel-num">01</div>
-          <div class="intel-content">
-            <h3>Managed On-Device Local AI</h3>
-            <p>Probes CPU architecture (ARM64/x64), RAM, and free disk space, then downloads a SHA-256-verified llama.cpp binary and your choice of five Apache-2.0 GGUF models—from 378 MB Qwen 3 0.6B to 1.04 GB Qwen 2.5 1.5B or 2.33 GB Qwen 3 4B.</p>
-          </div>
-          <div class="intel-tag">Pause / Resume · Loopback Bearer Auth</div>
-        </article>
-
-        <article class="intel-row">
-          <div class="intel-num">02</div>
-          <div class="intel-content">
-            <h3>Bundled Offline Whisper Speech</h3>
-            <p>Ships ready with native Windows ARM64/x64 whisper.cpp recognition (<code>ggml-base.en-q5_1.bin</code>) and Windows dictation fallback. Spoken transcripts stay editable before sending, configured in <span>Control Center → Voice Settings</span>.</p>
-          </div>
-          <div class="intel-tag">100% On-Device Audio</div>
-        </article>
-
-        <article class="intel-row">
-          <div class="intel-num">03</div>
-          <div class="intel-content">
-            <h3>Built-in Deterministic Engine</h3>
-            <p>App launches, standard folders, screen captures in <code>Companio_Captures</code>, system volume, arithmetic, timers, and notes run instantaneously with zero downloads and zero model latency.</p>
-          </div>
-          <div class="intel-tag">Works Immediately Offline</div>
-        </article>
-
-        <article class="intel-row">
-          <div class="intel-num">04</div>
-          <div class="intel-content">
-            <h3>Optional Cloud AI &amp; DPAPI Vault</h3>
-            <p>Connect OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, or custom HTTPS endpoints. Keys are encrypted per Windows user via OS DPAPI and never written to setup manifests or logs.</p>
-          </div>
-          <div class="intel-tag">OS DPAPI · Write-Only Storage</div>
-        </article>
-      </div>
-    </div></section><section id="preview-guide" class="wrap section reveal" aria-labelledby="faq-title">
-      <div class="section-head">
-        <span class="eyebrow">Before you install</span>
-        <h2 id="faq-title">Good to know.</h2>
-        <p>Companio is published as an open-source Windows 11 preview with transparent checksum verification.</p>
-      </div>
-
-      <div class="faq-list">
-        <details>
-          <summary>Why does Windows SmartScreen warn on unsigned preview builds?</summary>
-          <p>Companio is community-maintained open-source software distributed without a commercial Authenticode certificate. Verify the published SHA-256 digest against the release notes with PowerShell <code>Get-FileHash</code>, keep Microsoft Defender active, and install only after confirming the hash matches.</p>
-        </details>
-
-        <details>
-          <summary>Do I need to install Ollama or LM Studio separately?</summary>
-          <p>No. Built-in commands work instantly with zero AI runtime, and Companio's dedicated Setup Bootstrapper automatically installs a verified <code>llama.cpp</code> engine and model on demand (while still supporting existing Ollama or LM Studio endpoints in Advanced Settings).</p>
-        </details>
-
-        <details>
-          <summary>Does Companio run natively on Snapdragon Windows 11 ARM64 laptops?</summary>
-          <p>Yes. Native ARM64 binaries—including Electron, bundled offline Whisper speech, and <code>arm64-cpu</code> local inference—are compiled specifically for Snapdragon X / Windows on ARM hardware alongside x64 builds.</p>
-        </details>
-
-        <details>
-          <summary>Where are screenshots stored and voice settings configured?</summary>
-          <p>Voice input devices, Whisper verification, and speech synthesis overrides live inside Control Center → Voice Settings. Screen captures save as verified PNG files in <code>Pictures / Companio_Captures</code>.</p>
-        </details>
-      </div>
-    </section><section id="download" class="download-band reveal" aria-labelledby="download-title">
-      <div class="wrap download-inner">
-        <div class="download-copy">
-          <span class="eyebrow">Windows 11 · Release preview 31</span>
-          <h2 id="download-title">Make it yours.</h2>
-          <p>Free, open-source software for Windows 11. Pick your build and choose how you want to use AI during setup.</p>
-        </div>
-
-        <div class="download-cards">
-          <a class="download-card" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe" download rel="noopener noreferrer">
-            <div>
-              <strong>Download ARM64</strong>
-              <small>Snapdragon/Windows on ARM laptops · v1.1.0-rc.40</small>
-            </div>
-            <span class="dl-arrow" aria-hidden="true">→</span>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+        <a href="#desktop-views">How it works</a><a href="#demo">Commands</a><a href="#intelligence">Privacy</a><a href="#preview-guide">FAQ</a><a href="#download">Download</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="intro">
+        <h1 id="hero-title">Talk to your PC.</h1>
+        <p>Open apps, adjust the volume, and ask questions with Companio, your voice assistant for Windows 11.</p>
+        <div class="actions">
+          <a class="button primary" href="#download"><svg aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
+          <a class="button secondary" href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.3c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.4-2.7 5.4-5.3 5.7.5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub
           </a>
-
-          <a class="download-card" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe" download rel="noopener noreferrer">
-            <div>
-              <strong>Download x64</strong>
-              <small>Intel/AMD PCs · v1.1.0-rc.40</small>
-            </div>
-            <span class="dl-arrow" aria-hidden="true">→</span>
-          </a>
-
-          <p class="download-note">
-            Direct Windows installers — no ZIP or GitHub sign-in needed. Unsigned preview build; verify checksums before running.
-            <a href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40" target="_blank" rel="noopener noreferrer">Release notes &amp; SHA-256 checksums</a> ·
-            <a href="https://github.com/Syed-Nazeer-07/companio/releases" target="_blank" rel="noopener noreferrer">Other versions</a>.
-          </p>
         </div>
       </div>
-    </section></main><footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="27" height="27"><span>companio<span class="brand-period">.</span></span></a><span>© <span id="year">2026</span> Companio · MIT licensed</span><div class="footer-links"><a href="https://github.com/Syed-Nazeer-07/companio" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://github.com/Syed-Nazeer-07/companio/issues" target="_blank" rel="noopener noreferrer">Feedback</a><a href="#top">Back to top ↑</a></div></div></footer></body></html>
+      <button class="sample" aria-label="Play a simulated volume command" hidden>
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="phrase" aria-live="polite">Set the volume to 40%</span>
+        <span class="play"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M5 3q0-1 1-.5l11 7q1 .5 0 1l-11 7Q5 18 5 17Z"/></svg><span>Play demo</span></span>
+      </button>
+    </section>
+    <section id="desktop-views" class="wrap split shortcut">
+      <div>
+        <h2 id="shortcut-title">One shortcut.<br>Any window.</h2>
+        <p>Bring up Companio over the app you’re using. Speak or type a request, review any actions that need approval, then hide the overlay.</p>
+      </div>
+      <div class="keys">
+        <div aria-label="Control plus Shift plus Space" role="img"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div>
+        <small>Customizable in Settings</small>
+      </div>
+    </section>
+    <section id="demo" class="wrap commands" aria-labelledby="demo-title">
+      <h2 id="demo-title">What can I ask?</h2>
+      <div class="split">
+        <div class="options" role="group" aria-label="Choose an example">
+          <button class="example-option" aria-pressed="true" data-command="Open Calculator" data-result="Calculator opens" data-detail="Companio asks Windows to launch Calculator. This works offline without a language model.">Open an app</button>
+          <button class="example-option" aria-pressed="false" data-command="Search YouTube for piano lessons" data-result="YouTube shows search results" data-detail="Companio opens the search in your browser. The search terms go to YouTube.">Search the web</button>
+          <button class="example-option" aria-pressed="false" data-command="Take a screenshot" data-result="A screenshot is saved" data-detail="Find the PNG file in the Companio_Captures folder inside Pictures.">Capture the screen</button>
+          <button class="example-option" aria-pressed="false" data-command="Explain recursion in simple terms" data-result="Your local model replies" data-detail="Install a local model to ask questions offline. Answers depend on the model you choose.">Ask a question</button>
+        </div>
+        <div class="workflow-stage">
+          <div aria-live="polite" aria-atomic="true">
+            <q id="example-command">Open Calculator</q>
+            <h3 id="example-result">Calculator opens</h3>
+            <p id="example-detail">Companio asks Windows to launch Calculator. This works offline without a language model.</p>
+          </div>
+          <small>Interactive illustration · Doesn't operate your computer</small>
+        </div>
+      </div>
+    </section>
+    <section id="intelligence" class="privacy">
+      <div class="wrap split">
+        <h2>What stays <br>on your PC?</h2>
+        <div>
+          <h3>Voice and everyday commands</h3>
+          <p>Bundled English speech recognition runs on your device. Open apps, set timers and control volume without an account or internet connection.</p>
+          <h3>AI conversations</h3>
+          <p>Download a local model for offline chat. If you connect a cloud provider, requests go to that provider. Online searches still use the web.</p>
+          <h3>Screen access</h3>
+          <p>Screen awareness starts off. You choose when to share window context, with a separate setting for sending it to cloud AI.</p>
+        </div>
+      </div>
+    </section>
+    <section class="wrap split faq" id="preview-guide">
+      <div><h2>Before you <br>install</h2><a class="link" href="https://github.com/Syed-Nazeer-07/companio/blob/main/docs/user-guide.md">Read the user guide <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+      <div>
+        <details><summary>Which Windows build do I need?</summary><p>For Snapdragon laptops, choose ARM64. For Intel or AMD processors, choose x64. Check System type under Windows Settings → System → About.</p></details>
+        <details><summary>Why might Windows show a warning?</summary><p>This preview is unsigned. Verify the published SHA-256 digest with PowerShell’s Get-FileHash before running the installer. Keep Windows protections enabled. If the digest differs, don’t run the file.</p></details>
+        <details><summary>Do I need a subscription or an AI model?</summary><p>No. Choose the built-in mode for everyday commands. You can add an on-device model later without installing Ollama or LM Studio. Optional cloud providers may charge for usage.</p></details>
+        <details><summary>How do I change my microphone?</summary><p>Open Control Center → Voice Settings to pick a microphone, check offline speech recognition and adjust spoken replies.</p></details>
+        <details><summary>Where do screenshots go?</summary><p>Look in Pictures → Companio_Captures for your saved PNG files.</p></details>
+      </div>
+    </section>
+    <section class="download" id="download">
+      <div class="wrap">
+        <img src="assets/mark.svg" width="60" height="60" alt="">
+        <h2>Get Companio</h2>
+        <p>Windows 11 · Free and open source · Preview v1.1.0-rc.40</p>
+        <div class="actions">
+          <a class="installer" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe">
+            <span>Download ARM64<small>Snapdragon/Windows on ARM laptops · 216 MB</small></span><svg aria-hidden="true"><use href="#down"/></svg>
+          </a>
+          <a class="installer" href="https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe">
+            <span>Download x64<small>Intel/AMD PCs · 222 MB</small></span><svg aria-hidden="true"><use href="#down"/></svg>
+          </a>
+        </div>
+        <small>Unsigned preview. Verify checksums before installing.<br>Direct installers, no ZIP or GitHub sign-in needed.</small>
+        <div class="resources">
+          <a href="https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40">Release notes &amp; SHA-256 checksums</a>
+          <a href="https://github.com/Syed-Nazeer-07/companio/releases">Other versions</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="30" height="30">Companio</a>
+    <div class="resources"><a href="https://github.com/Syed-Nazeer-07/companio">Source code</a><a href="https://github.com/Syed-Nazeer-07/companio/issues">Feedback</a><a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

@@ -19,7 +19,7 @@ test('website provides discoverable live v1.1.0-rc.40 ARM64/x64 installers and u
   assert.match(html, /releases\/download\/v1\.1\.0-rc\.40\/Companio-Setup-1\.1\.0-rc\.40-x64\.exe/);
 });
 
-test('landing page stays a clearly labeled demonstration, uses Studio design system, and avoids user data collection', () => {
+test('landing page stays a clearly labeled demonstration, and avoids user data collection', () => {
   assert.match(html, /Interactive illustration/);
   assert.match(html, /Doesn't operate your computer/);
   assert.doesNotMatch(js, /localStorage|sessionStorage|eval\(/);
@@ -49,13 +49,75 @@ test('all internal navigation targets exist, command switcher works cleanly, and
   assert.doesNotMatch(js, /dataset\.screenSrc/);
 });
 
-test('Editorial site preserves release links and locally bundled typography',()=>{assert.match(html,/class="hero-visual"/);assert.doesNotMatch(html,/class="hero-device"|After Hours|Pixelify/);assert.match(html,/id="shortcut-title"/);assert.match(html,/class="theme-toggle"/);assert.match(css,/shortcutPress/);for(const font of ['Manrope','Inter']){for(const name of [font+'.ttf',font+'-OFL.txt'])assert.ok(fs.existsSync(path.join(__dirname,'../website/assets/fonts',name)),name);}assert.match(js,/prefers-reduced-motion/);assert.match(js,/requestAnimationFrame/);});
+test('day and night artwork and brand assets are packaged with the site', () => {
+  const root = path.join(__dirname, '../website');
+  for (const file of ['day.webp', 'night.webp']) {
+    assert.ok(css.includes('assets/' + file));
+    const bytes = fs.readFileSync(path.join(root, 'assets', file));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(bytes.length < 300 * 1024, 'Keep each background under 300 KiB');
+  }
+  assert.equal(fs.readFileSync(path.join(root, 'assets/mark.svg'), 'utf8'),
+    fs.readFileSync(path.join(root, '../public/companio-icon.svg'), 'utf8'));
+  assert.match(html, /class="theme-toggle"/);
+  for (const font of ['Manrope', 'Inter']) {
+    for (const name of [font + '.ttf', font + '-OFL.txt']) {
+      assert.ok(fs.existsSync(path.join(root, 'assets/fonts', name)), name);
+    }
+  }
+  assert.doesNotMatch(html, /assets\/companions\/|assets\/screens\/|id="companions"/);
+  assert.match(html, /aria-label="Control plus Shift plus Space"/);
+  assert.match(html, /Customizable in Settings/);
+  const settings = fs.readFileSync(path.join(__dirname, '../src/services/defaultSettings.ts'), 'utf8');
+  assert.match(settings, /activationShortcut: 'Ctrl\+Shift\+Space'/);
+});
 
-test('landing page does not display character artwork or character gallery',()=>{assert.doesNotMatch(html,/assets\/companions\/|assets\/screens\/(?:overlay-live-ai|character-studio)\.png|id="companions"|class="profile-option"/);assert.match(html,/class="editorial-type"/);assert.doesNotMatch(js,/profileButtons|opticButtons/);});
+test('release copy, checksums link and both installer paths share a single version', () => {
+  const version = html.match(/Preview v([\d.]+-rc\.\d+)/)?.[1];
+  assert.ok(version);
+  assert.doesNotMatch(html, /release preview \d+/i);
+  assert.ok(html.includes('/releases/tag/v' + version + '"'));
+  for (const arch of ['arm64', 'x64']) {
+    assert.ok(html.includes('/releases/download/v' + version + '/Companio-Setup-' + version + '-' + arch + '.exe'));
+  }
+  assert.match(html, /Unsigned preview/);
+});
 
-test('shortcut section replaces screenshot gallery and matches the default application shortcut',()=>{assert.doesNotMatch(html,/See what is actually inside|class="capture-frame"|data-screen-src/);assert.match(html,/Always a<br><em>shortcut away\./);assert.match(html,/aria-label="Control plus Shift plus Space"/);assert.match(html,/Customizable in Settings/);const settings=fs.readFileSync(path.join(__dirname,'../src/services/defaultSettings.ts'),'utf8');assert.match(settings,/activationShortcut: 'Ctrl\+Shift\+Space'/);});
-
-test('workflow examples have no simulated voice/text toggle or forced dark preview box',()=>{assert.doesNotMatch(html,/data-input-mode|data-voice-command|example-mode-label|class="mode-switch"/);assert.doesNotMatch(js,/currentInputMode|modeButtons|dataset\.voiceCommand/);assert.match(css,/\.demo-section \.workflow-stage\{background:transparent;color:var\(--ink\)/);assert.match(html,/Choose an example/);});
+test('simulated command supports stop, replay, reduced motion and no device access', () => {
+  assert.doesNotMatch(js, /getUserMedia|mediaDevices|SpeechRecognition|XMLHttpRequest|sendBeacon|\.play\(/);
+  assert.doesNotMatch(html, /data-input-mode|data-voice-command|mode-switch/);
+  const vm = require('node:vm');
+  for (const reduced of [true, false]) {
+    let click, next;
+    const state = new Set();
+    const phrase = {textContent:'Set the volume to 40%'};
+    const label = {};
+    const sample = {
+      querySelector: key => key === '.phrase' ? phrase : label,
+      classList:{add: key => state.add(key), remove: key => state.delete(key), contains: key => state.has(key)},
+      setAttribute(){}, addEventListener(_, fn){ click = fn; }
+    };
+    const document = {
+      querySelector: key => key === '.sample' ? sample : null,
+      querySelectorAll: () => [], getElementById: () => null
+    };
+    const window = { addEventListener(){}, matchMedia: () => ({matches:reduced}) };
+    vm.runInNewContext(js, {window, document, setTimeout: fn => {next=fn;}, clearTimeout: () => {next=null;}});
+    click();
+    if (!reduced) {
+      assert.equal(label.textContent, 'Stop');
+      click();
+      assert.equal(next, null);
+      click();
+      next();
+      next();
+    }
+    assert.equal(phrase.textContent, 'Volume set to 40%');
+    assert.equal(label.textContent, 'Replay');
+    next();
+    assert.equal(phrase.textContent, 'Set the volume to 40%');
+  }
+});
 
 test('scrollspy follows actual section bounds on desktop and mobile, in both scroll directions',()=>{
   const vm=require('node:vm');
@@ -83,4 +145,30 @@ test('README, user guide and landing page expose the same release installer URLs
   const urls = [...html.matchAll(/href="(https:\/\/github\.com\/Syed-Nazeer-07\/companio\/releases\/download\/[^" ]+\.exe)"/g)].map(m => m[1]);
   assert.equal(urls.length, 2);
   for (const url of urls) { assert.ok(readme.includes(url)); assert.ok(guide.includes(url)); }
+});
+
+test('all command choices update the example and exactly one pressed state', () => {
+  const vm = require('node:vm');
+  const buttons = [...html.matchAll(/<button class="example-option"[^>]+>/g)].map(([tag]) => ({
+    dataset: Object.fromEntries([...tag.matchAll(/data-(\w+)="([^"]+)"/g)].map(([,k,v]) => [k,v])),
+    setAttribute(key, value) { this[key] = value; },
+    addEventListener(key, fn) { this[key] = fn; }
+  }));
+  const fields = {'example-command':{}, 'example-result':{}, 'example-detail':{}};
+  const stage = {classList: {remove(){}, add(){}}};
+  const document = {
+    querySelector: key => key === '.workflow-stage' ? stage : null,
+    querySelectorAll: key => key === '.example-option' ? buttons : [],
+    getElementById: key => fields[key]
+  };
+  vm.runInNewContext(js, {document, window:{addEventListener(){}}, requestAnimationFrame: fn => fn()});
+  assert.equal(buttons.length, 4);
+  for (const button of buttons) {
+    button.click();
+    assert.deepEqual(buttons.filter(b => b['aria-pressed'] === 'true'), [button]);
+    for (const key of ['command', 'result', 'detail']) {
+      assert.ok(button.dataset[key]);
+      assert.equal(fields['example-' + key].textContent, button.dataset[key]);
+    }
+  }
 });

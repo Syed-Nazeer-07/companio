@@ -1,76 +1,90 @@
 (() => {
   'use strict';
-
-  const yearEl = document.getElementById('year');
-  if (yearEl) {
-    yearEl.textContent = String(new Date().getFullYear());
-  }
-
-  // Mobile navigation drawer
-  const menuBtn = document.querySelector('.menu-toggle');
-  const mobileNav = document.getElementById('mobile-nav');
-  if (menuBtn && mobileNav) {
-    menuBtn.addEventListener('click', () => {
-      const expanded = menuBtn.getAttribute('aria-expanded') === 'true';
-      menuBtn.setAttribute('aria-expanded', String(!expanded));
-      if (expanded) {
-        mobileNav.setAttribute('hidden', '');
-      } else {
-        mobileNav.removeAttribute('hidden');
+  const menu = document.getElementById('mobile-nav');
+  const toggle = document.querySelector('.menu-toggle');
+  if (menu && toggle) {
+    const showMenu = open => {
+      menu.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    toggle.addEventListener('click', () => showMenu(menu.hidden));
+    document.addEventListener('click', event => {
+      if (!toggle.contains(event.target)) showMenu(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        showMenu(false);
+        toggle.focus();
       }
     });
-
-    for (const link of mobileNav.querySelectorAll('a')) {
-      link.addEventListener('click', () => {
-        menuBtn.setAttribute('aria-expanded', 'false');
-        mobileNav.setAttribute('hidden', '');
-      });
-    }
-  }
-
-  // Interactive command examples (no microphone access or simulated input modes)
-  let activeExample = document.querySelector('.example-option[aria-pressed="true"]') || document.querySelector('.example-option');
-
-  const exampleButtons = Array.from(document.querySelectorAll('.example-option'));
-  const safetyTagEl = document.getElementById('example-safety-tag');
-  const commandEl = document.getElementById('example-command');
-  const resultEl = document.getElementById('example-result');
-  const detailEl = document.getElementById('example-detail');
-
-  function renderWorkflowExample() {
-    if (!activeExample) return;
-    const commandText = activeExample.dataset.command || '';
-    if (safetyTagEl) safetyTagEl.textContent = activeExample.dataset.safety || 'Verified plan';
-    if (commandEl) commandEl.textContent = commandText;
-    if (resultEl) resultEl.textContent = activeExample.dataset.result || '';
-    if (detailEl) detailEl.textContent = activeExample.dataset.detail || '';
-
-    const stage = document.querySelector('.workflow-stage');
-    if (stage) { stage.classList.remove('changed'); void stage.offsetWidth; stage.classList.add('changed'); }
-  }
-
-  for (const option of exampleButtons) {
-    option.addEventListener('click', () => {
-      activeExample = option;
-      for (const other of exampleButtons) {
-        other.setAttribute('aria-pressed', String(other === option));
-      }
-      renderWorkflowExample();
+    document.addEventListener('focusin', event => {
+      if (!menu.contains(event.target) && !toggle.contains(event.target)) showMenu(false);
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 880) showMenu(false);
     });
   }
 
   const theme = document.querySelector('.theme-toggle');
-  if (theme) theme.addEventListener('click', () => {
+  theme?.addEventListener('click', () => {
     const dark = document.documentElement.dataset.theme !== 'dark';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.setAttribute('aria-pressed', String(dark));
     theme.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#151515' : '#f7f5ef');
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#041332' : '#b9dfff';
   });
-  if (menuBtn && mobileNav) {
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mobileNav.hidden) { mobileNav.hidden = true; menuBtn.setAttribute('aria-expanded','false'); menuBtn.focus(); } });
-    window.addEventListener('resize', () => { if(window.innerWidth > 760){ mobileNav.hidden=true; menuBtn.setAttribute('aria-expanded','false'); } });
+
+  // A local illustration only. No speech recording or Windows APIs.
+  const sample = document.querySelector('.sample');
+  if (sample) {
+    sample.hidden = false;
+    const phrase = sample.querySelector('.phrase');
+    const label = sample.querySelector('.play span');
+    const original = phrase.textContent;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer;
+    function reset() {
+      clearTimeout(timer);
+      sample.classList.remove('playing');
+      phrase.textContent = original;
+      label.textContent = 'Play demo';
+      sample.setAttribute('aria-label', 'Play a simulated volume command');
+    }
+    function finish() {
+      sample.classList.remove('playing');
+      phrase.textContent = 'Volume set to 40%';
+      label.textContent = 'Replay';
+      sample.setAttribute('aria-label', 'Replay the simulated volume command');
+      timer = setTimeout(reset, 4500);
+    }
+    sample.addEventListener('click', () => {
+      if (sample.classList.contains('playing')) return reset();
+      reset();
+      if (reduced.matches) return finish();
+      sample.classList.add('playing');
+      sample.setAttribute('aria-label', 'Stop demo');
+      label.textContent = 'Stop';
+      phrase.textContent = 'Set the volume…';
+      timer = setTimeout(() => {
+        phrase.textContent = original;
+        timer = setTimeout(finish, 950);
+      }, 900);
+    });
   }
+
+  const options = document.querySelectorAll('.example-option');
+  for (const option of options) {
+    option.addEventListener('click', () => {
+      for (const item of options) item.setAttribute('aria-pressed', String(item === option));
+      document.getElementById('example-command').textContent = option.dataset.command;
+      document.getElementById('example-result').textContent = option.dataset.result;
+      document.getElementById('example-detail').textContent = option.dataset.detail;
+      const stage = document.querySelector('.workflow-stage');
+      stage.classList.remove('changed');
+      requestAnimationFrame(() => stage.classList.add('changed'));
+    });
+  }
+
   // Scrollspy: evaluate every section at a stable viewport reading line.
   // Observer entry order is not a reliable indication of the currently read section.
   const navLinks = Array.from(document.querySelectorAll('.nav-links a, .mobile-nav a'));
@@ -101,41 +115,24 @@
       }
     }
   }
-  const progress = document.querySelector('.scroll-line');
   let queued = false;
-  const draw = () => { queued=false; const max=document.documentElement.scrollHeight-window.innerHeight; if(progress) progress.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,window.scrollY/max)):0)+')'; updateActiveNavigation(); };
-  const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(draw);}};
-  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);window.addEventListener('hashchange',schedule);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
-  if ('ResizeObserver' in window) { const layoutObserver = new ResizeObserver(schedule); const main = document.getElementById('main'); if(main) layoutObserver.observe(main); if(header) layoutObserver.observe(header); }
+  function draw() {
+    queued = false;
+    header?.classList.toggle('scrolled', window.scrollY > 16);
+    updateActiveNavigation();
+  }
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(draw);
+  }
+  for (const event of ['scroll', 'resize', 'pageshow', 'hashchange']) {
+    window.addEventListener(event, schedule, { passive: true });
+  }
+  document.fonts?.ready.then(schedule);
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.getElementById('main'));
+  }
   draw();
-  const hero = document.querySelector('.hero-visual');
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if(hero && window.matchMedia('(hover:hover) and (pointer:fine)').matches){
-    hero.addEventListener('pointermove',e=>{if(motion.matches)return;const b=hero.getBoundingClientRect();hero.style.setProperty('--mx',((e.clientX-b.left)/b.width-.5)*12+'px');hero.style.setProperty('--my',((e.clientY-b.top)/b.height-.5)*8+'px');});
-    hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--mx','0px');hero.style.setProperty('--my','0px');});
-  }
-
-  // IntersectionObserver scroll reveal (falls back gracefully when unsupported)
-  const revealNodes = Array.from(document.querySelectorAll('.reveal'));
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.12 }
-    );
-    for (const node of revealNodes) {
-      observer.observe(node);
-    }
-  } else {
-    for (const node of revealNodes) {
-      node.classList.add('is-visible');
-    }
-  }
 })();

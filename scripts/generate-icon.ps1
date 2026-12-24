@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-# Generate matching, high-DPI Obsidian & Pearl Windows icon assets from one vector-like drawing.
+# Generate matching, high-DPI Companio voice mark Windows icon assets from one vector-like drawing.
 # Never depend on a developer's personal C:\Users path.
 $outDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\build'))
 [System.IO.Directory]::CreateDirectory($outDir) | Out-Null
@@ -15,46 +15,22 @@ function New-CompanioImage([int]$size) {
     $graphics.Clear([System.Drawing.Color]::Transparent)
     $graphics.ScaleTransform(($size / 128.0), ($size / 128.0))
 
-    $bg = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-      [System.Drawing.PointF]::new(0, 0),
-      [System.Drawing.PointF]::new(128, 128),
-      [System.Drawing.Color]::FromArgb(28, 31, 38),
-      [System.Drawing.Color]::FromArgb(13, 15, 19)
-    )
-    $border = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(48, 54, 66), [float]2.5)
-    $shape = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $blue = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(36, 77, 243))
+    $wave = [System.Drawing.Pen]::new([System.Drawing.Color]::White, [float]13)
     try {
-      $shape.AddArc(4, 4, 60, 60, 180, 90)
-      $shape.AddArc(64, 4, 60, 60, 270, 90)
-      $shape.AddArc(64, 64, 60, 60, 0, 90)
-      $shape.AddArc(4, 64, 60, 60, 90, 90)
-      $shape.CloseFigure()
-      $graphics.FillPath($bg, $shape)
-      $graphics.DrawPath($border, $shape)
+      $graphics.FillEllipse($blue, 2, 2, 124, 124)
+      $graphics.TranslateTransform(64, 64)
+      $graphics.RotateTransform(13)
+      $graphics.TranslateTransform(-64, -64)
+      $wave.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $wave.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $graphics.DrawLine($wave, 34, 60, 34, 80)
+      $graphics.DrawLine($wave, 54, 36, 54, 94)
+      $graphics.DrawLine($wave, 74, 46, 74, 80)
+      $graphics.DrawLine($wave, 94, 48, 94, 60)
     } finally {
-      $shape.Dispose()
-      $border.Dispose()
-      $bg.Dispose()
-    }
-
-    $pearl = [System.Drawing.Color]::FromArgb(245, 247, 250)
-    $stroke = [System.Drawing.Pen]::new($pearl, [float]15.5)
-    try {
-      $stroke.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-      $stroke.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-      $graphics.DrawArc($stroke, 24, 29, 73, 70, 54, 234)
-    } finally {
-      $stroke.Dispose()
-    }
-
-    $silver = [System.Drawing.Color]::FromArgb(214, 220, 230)
-    $barPen = [System.Drawing.Pen]::new($silver, [float]13.5)
-    try {
-      $barPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-      $barPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-      $graphics.DrawLine($barPen, [float]93.0, [float]54.0, [float]93.0, [float]74.0)
-    } finally {
-      $barPen.Dispose()
+      $wave.Dispose()
+      $blue.Dispose()
     }
   } finally {
     $graphics.Dispose()
