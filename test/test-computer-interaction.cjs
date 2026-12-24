@@ -76,11 +76,11 @@ test('UIA protected processes, excluded apps and privacy changes during confirma
   assert.equal(scans,0);
 });
 
-test('native Windows UI Automation really sets a WinForms text field and toggles a checkbox', {skip:process.platform!=='win32',timeout:120000}, async () => {
+async function exerciseNativeFixture(t, framework) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'companio-uia-'));
   const exe=path.join(dir,'CompanioInteractionFixture.exe');
-  const title='Companio UI fixture '+process.pid;
-  const code=`
+  const title='Companio UI fixture '+framework+' '+process.pid;
+  const winFormsCode=`
 using System;
 using System.Windows.Forms;
 public static class Fixture {
@@ -95,9 +95,30 @@ public static class Fixture {
     f.Controls.Add(t); f.Controls.Add(c); Application.Run(f);
   }
 }`;
-  const compile=`$ErrorActionPreference='Stop'; Add-Type -TypeDefinition @'
+  const wpfCode=`
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Automation;
+public static class Fixture {
+  [STAThread] public static void Main(string[] args) {
+    var w = new Window { Title=args[0], Width=400, Height=220, WindowStartupLocation=WindowStartupLocation.CenterScreen };
+    var panel = new StackPanel { Margin=new Thickness(20) };
+    var t = new TextBox { Width=300, Height=35, Name="Notes" };
+    AutomationProperties.SetName(t,"Study notes");
+    var c = new CheckBox { Content="Ready", Name="Ready", Margin=new Thickness(0,20,0,0) };
+    AutomationProperties.SetName(c,"Ready");
+    panel.Children.Add(t); panel.Children.Add(c); w.Content=panel;
+    new Application().Run(w);
+  }
+}`;
+  const code = framework==='WPF' ? wpfCode : winFormsCode;
+  const refs = framework==='WPF'
+    ? 'Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Xaml; $refs = @([System.Windows.Window].Assembly.Location,[System.Windows.Media.Brush].Assembly.Location,[System.Windows.DependencyObject].Assembly.Location,[System.Xaml.XamlReader].Assembly.Location);'
+    : '$refs = @("System.Windows.Forms","System.Drawing");';
+  const compile=`$ErrorActionPreference='Stop'; ${refs} Add-Type -TypeDefinition @'
 ${code}
-'@ -ReferencedAssemblies System.Windows.Forms,System.Drawing -OutputAssembly $env:COMPANIO_FIXTURE_EXE -OutputType WindowsApplication`;
+'@ -ReferencedAssemblies $refs -OutputAssembly $env:COMPANIO_FIXTURE_EXE -OutputType WindowsApplication`;
   let child;
   try {
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(compile,'utf16le').toString('base64')],{env:{...process.env,COMPANIO_FIXTURE_EXE:exe},timeout:30000,windowsHide:true});
@@ -110,6 +131,11 @@ ${code}
     assert.equal(observed.verified,true,JSON.stringify(observed));
     if (!/Study notes/.test(observed.message) || !/Ready/.test(observed.message)) {
       const diagnostics = await runUIA({mode:"scan",window:title,target});
+      if (framework === 'WinForms' && diagnostics.diagnostics?.visible > 1 &&
+        diagnostics.diagnostics.providers?.every(p => !p.patterns.some(n => /ValuePattern|TogglePattern/.test(n)))) {
+        t.skip('Legacy WinForms provider does not expose writable Value/Toggle patterns: '+JSON.stringify(diagnostics.diagnostics));
+        return;
+      }
       assert.fail("Native controls unavailable: " + JSON.stringify(diagnostics));
     }
     assert.match(observed.message,/Ready/);
@@ -121,7 +147,9 @@ ${code}
     if(child){child.kill();await Promise.race([new Promise(resolve=>child.once('exit',resolve)),delay(2000)]);}
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:200});
   }
-});
+}
+test('native Windows UI Automation sets a WPF field and toggles a checkbox',{skip:process.platform!=='win32',timeout:120000},t=>exerciseNativeFixture(t,'WPF'));
+test('native WinForms compatibility when provider exposes Value and Toggle patterns',{skip:process.platform!=='win32',timeout:120000},t=>exerciseNativeFixture(t,'WinForms'));
 
 test('real controlled Edge fills, clicks, rejects detached controls, and blocks password pages', {skip:process.platform!=='win32',timeout:90000}, async () => {
   const {chromium}=require('playwright-core');

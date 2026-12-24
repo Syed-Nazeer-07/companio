@@ -12,9 +12,8 @@ function Target {
   return @{ id = $p.Id; handle = [string]$p.MainWindowHandle.ToInt64(); windowTitle = $p.MainWindowTitle; processName = $p.ProcessName }
 }
 function Get-Pattern($e, $id) {
-  $pattern = $null
-  try { if ($e.TryGetCurrentPattern($id, [ref]$pattern)) { return $pattern } } catch {}
-  return $null
+  # Use the direct managed API rather than PowerShell's ref/out binding.
+  try { return $e.GetCurrentPattern($id) } catch { return $null }
 }
 function Scan($root, $targetPid) {
   $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
@@ -25,7 +24,7 @@ function Scan($root, $targetPid) {
   $watch = [Diagnostics.Stopwatch]::StartNew()
   $visited = 0
   $hasPassword = $false
-  $diagnostics = @{ visited = 0; sameProcess = 0; visible = 0; controlErrors = 0; traversalErrors = 0; lastError = "" }
+  $diagnostics = @{ visited = 0; sameProcess = 0; visible = 0; controlErrors = 0; traversalErrors = 0; lastError = ""; providers = @() }
   while ($queue.Count -gt 0 -and $visited -lt 450 -and $results.Count -lt 60 -and $watch.ElapsedMilliseconds -lt 4000) {
     $e = $queue.Dequeue()
     $visited++
@@ -54,6 +53,9 @@ function Scan($root, $targetPid) {
         $diagnostics.visible++
         if ($visited -eq 1) { continue }
         $role = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
+        if ($diagnostics.providers.Count -lt 12) {
+          try { $diagnostics.providers += @{ role = $role; patterns = @($e.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) } } catch {}
+        }
         $ops = @()
         $state = ''
         $value = Get-Pattern $e ([System.Windows.Automation.ValuePattern]::Pattern)
