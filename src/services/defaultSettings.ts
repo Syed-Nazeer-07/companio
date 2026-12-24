@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   voice: {
     wakePhraseEnabled: false,
+    heyCompanio: false,
     autoSendSafeSpeech: true,
     continuousConversation: false,
     naturalPauseToleranceMs: 2200,

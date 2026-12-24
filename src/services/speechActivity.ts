@@ -37,6 +37,7 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
   let lastVoiceMs = 0;
   let noiseFloor = 0.0025;
   let noiseSamples = 0;
+  let speechPeak = 0;
 
   return (rms: number, elapsedMs: number): SpeechActivitySample => {
     const energy = Number.isFinite(rms) ? Math.max(0, rms) : 0;
@@ -53,7 +54,10 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
       noiseSamples++;
     }
 
-    if (energy >= threshold) {
+    // Once someone is talking, background noise well below their voice counts as a pause.
+    const voiced = detected ? Math.max(threshold, Math.min(0.03, speechPeak * 0.18)) : threshold;
+    if (energy >= voiced) {
+      speechPeak = Math.max(speechPeak * 0.995, energy);
       sustainedFrames++;
       // Require two consecutive energetic samples to *begin* detecting
       // speech, but refresh the pause timer on every energetic sample after

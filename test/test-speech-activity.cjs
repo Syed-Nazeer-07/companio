@@ -69,3 +69,11 @@ test('custom pauseToleranceMs extends speaking headroom and adaptive noise floor
   assert.equal(sampleAfterHum.detected, false);
   assert.ok(sampleAfterHum.threshold >= 0.005);
 });
+
+test('a noisy room does not hold the recording open after speech ends', () => {
+  const sample = createSpeechActivityTracker({ pauseToleranceMs: 1500 });
+  sample(0.12, 100); sample(0.12, 200);
+  assert.equal(sample(0.018, 1000).stop, false);
+  assert.equal(sample(0.018, 1699).stop, false);
+  assert.equal(sample(0.018, 1700).stop, true);
+});

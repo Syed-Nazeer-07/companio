@@ -15,6 +15,8 @@ import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
 import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
 import { ChatScreen } from '../chat/ChatScreen';
+import { startWakeListener } from '../../services/wakeWord';
+import { LocalWhisperRecorder } from '../../services/whisperRecorder';
 
 interface Props {
   settings: AppSettings;
@@ -448,6 +450,36 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setBubbleText('Voice stopped.');
   };
 
+  /** Runs clearly safe speech; anything else is shown for review first. */
+  const handleVoiceResult = (
+    final: string,
+    details: { language?: string; confidence?: number; alternatives?: string[]; warning?: string } | undefined,
+    autoSendEnabled: boolean
+  ) => {
+    const confirmedBasic = canonicalBasicVoiceCommand(
+      final, details?.confidence, autoSendEnabled,
+      details?.alternatives || []
+    );
+    if (confirmedBasic || (
+      !details?.alternatives?.length &&
+      shouldAutoSubmitVoice(final, details?.confidence, autoSendEnabled)
+    )) {
+      setVoiceTranscript(null);
+      void handleExecuteQuery(confirmedBasic || final, { fromVoice: true });
+      return;
+    }
+    continuousActiveRef.current = false;
+    setVoiceTranscript(final);
+    setVoiceAlternatives(details?.alternatives?.slice(0, 3) || []);
+    setIsInputOpen(true);
+    const source = details?.language ? ' (' + details.language + ')' : '';
+    const warningNote = details?.warning ? ' ' + details.warning : '';
+    const uncertain = typeof details?.confidence === 'number' && details.confidence < 0.65
+      ? ' Low recognition confidence; please correct any mistakes.'
+      : '';
+    setBubbleText('Heard' + source + ': "' + final + '". Review or choose another match below, then Send.' + warningNote + uncertain);
+  };
+
   const startVoiceSession = (allowFromSleeping = false) => {
     if (isSleeping && !allowFromSleeping) {
       setBubbleText('Wake me first to use the microphone.');
@@ -505,29 +537,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setIsListeningVoice(false);
         setAudioLevel(0);
         setCharacterState('idle');
-        const autoSendEnabled = !manualFinishRef.current && (settings.voice.autoSendSafeSpeech === true || settings.voice.continuousConversation === true);
-        const confirmedBasic = canonicalBasicVoiceCommand(
-          final, details?.confidence, autoSendEnabled,
-          details?.alternatives || []
-        );
-        if (confirmedBasic || (
-          !details?.alternatives?.length &&
-          shouldAutoSubmitVoice(final, details?.confidence, autoSendEnabled)
-        )) {
-          setVoiceTranscript(null);
-          void handleExecuteQuery(confirmedBasic || final, { fromVoice: true });
-          return;
-        }
-        continuousActiveRef.current = false;
-        setVoiceTranscript(final);
-        setVoiceAlternatives(details?.alternatives?.slice(0, 3) || []);
-        setIsInputOpen(true);
-        const source = details?.language ? ' (' + details.language + ')' : '';
-        const warningNote = details?.warning ? ' ' + details.warning : '';
-        const uncertain = typeof details?.confidence === 'number' && details.confidence < 0.65
-          ? ' Low recognition confidence; please correct any mistakes.'
-          : '';
-        setBubbleText('Heard' + source + ': "' + final + '". Review or choose another match below, then Send.' + warningNote + uncertain);
+        handleVoiceResult(final, details, !manualFinishRef.current && (settings.voice.autoSendSafeSpeech === true || settings.voice.continuousConversation === true));
       },
       (err) => {
         continuousActiveRef.current = false;
@@ -563,6 +573,40 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       }
     );
   };
+
+  const voiceResultRef = useRef(handleVoiceResult);
+  const startSessionRef = useRef(startVoiceSession);
+  voiceResultRef.current = handleVoiceResult;
+  startSessionRef.current = startVoiceSession;
+
+  const wakeReady = !isChat && isNativeDesktop() && settings.voice.heyCompanio === true &&
+    !isListeningVoice && !isProcessing && !isSleeping && !pendingApproval &&
+    characterState !== 'talking' && characterState !== 'thinking';
+
+  useEffect(() => {
+    if (!wakeReady) return;
+    return startWakeListener({
+      createRecorder: () => {
+        const recorder = new LocalWhisperRecorder();
+        return {
+          capture: () => recorder.capture(undefined, {
+            initialTimeoutMs: 12000, pauseToleranceMs: 900, maxDurationMs: 12000,
+            deviceId: settings.voice.microphoneDeviceId
+          }),
+          cancel: () => recorder.cancel()
+        };
+      },
+      transcribe: (wav) => desktopBridge.transcribeWithWhisper(wav),
+      cancelTranscribe: () => { void desktopBridge.cancelWhisper(); },
+      isSpeaking: () => speechService.isSpeaking(),
+      onWake: (command) => {
+        setIsInputOpen(true);
+        if (command) voiceResultRef.current(command, undefined, true);
+        else startSessionRef.current(false);
+      },
+      onError: (message) => setBubbleText('"Hey Companio" stopped listening. ' + message)
+    });
+  }, [wakeReady, settings.voice.microphoneDeviceId]);
 
   const handleCaptureScreen = async () => {
     if (settings.screenAwareness?.enabled !== true) {

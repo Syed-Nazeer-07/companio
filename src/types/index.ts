@@ -79,6 +79,8 @@ export interface MemoryItem {
 export interface VoiceConfig {
   wakePhraseEnabled: boolean;
   wakePhrase: string;
+  /** Opt-in: keep listening for "Hey Companio" with offline Whisper. */
+  heyCompanio?: boolean;
   /** Opt-in: only high-confidence non-automation dictation can auto-send. */
   autoSendSafeSpeech?: boolean;
   pushToTalkKey: string;
