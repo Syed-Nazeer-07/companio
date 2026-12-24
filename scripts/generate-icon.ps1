@@ -15,10 +15,12 @@ function New-CompanioImage([int]$size) {
     $graphics.Clear([System.Drawing.Color]::Transparent)
     $graphics.ScaleTransform(($size / 128.0), ($size / 128.0))
 
-    $blue = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(36, 77, 243))
+    $disc = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(11, 11, 12))
+    $ring = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(108, 108, 118), [float]3)
     $wave = [System.Drawing.Pen]::new([System.Drawing.Color]::White, [float]13)
     try {
-      $graphics.FillEllipse($blue, 2, 2, 124, 124)
+      $graphics.FillEllipse($disc, 2, 2, 124, 124)
+      $graphics.DrawEllipse($ring, 2, 2, 124, 124)
       $graphics.TranslateTransform(64, 64)
       $graphics.RotateTransform(13)
       $graphics.TranslateTransform(-64, -64)
@@ -30,7 +32,8 @@ function New-CompanioImage([int]$size) {
       $graphics.DrawLine($wave, 94, 48, 94, 60)
     } finally {
       $wave.Dispose()
-      $blue.Dispose()
+      $disc.Dispose()
+      $ring.Dispose()
     }
   } finally {
     $graphics.Dispose()

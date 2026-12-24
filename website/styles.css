@@ -57,7 +57,7 @@ h3 { font-size: 24px; font-weight: 600; letter-spacing: -.035em; line-height: 1.
 .scrolled, .site-header:has(.mobile-nav:not([hidden])) { background: var(--paper); color: var(--ink) }
 .nav { height: var(--bar); padding-inline: var(--gutter); display: flex; align-items: center; gap: clamp(20px, 3vw, 44px) }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 700; letter-spacing: -.05em }
-.brand img { border-radius: 50%; box-shadow: 0 0 0 2px #ffffff59; filter: grayscale(1) contrast(1.8) }
+.brand img { border-radius: 50%; box-shadow: 0 0 0 2px #ffffff59 }
 .nav-links { display: flex; gap: clamp(18px, 2.2vw, 34px); margin-left: auto }
 .nav-links a { position: relative; padding-block: 12px; font-size: 15px; font-weight: 600; white-space: nowrap }
 .nav-links a::after { content: ""; position: absolute; inset: auto 0 6px; height: 3px; border-radius: 3px; background: currentColor; transform: scaleX(0); transition: transform .2s }
