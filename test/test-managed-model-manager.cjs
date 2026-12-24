@@ -279,3 +279,72 @@ test('legacy vision selection, recommended reset and deletion never select visio
     assert.equal(mgr.listModels().some(m=>m.active),false);
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('resumable transfer retries an interrupted body with validated Range and never appends a mismatched response', async () => {
+  const { downloadToPart } = require('../electron/automation/resumableTransfer.cjs');
+  const { createHash } = require('node:crypto');
+  const bytes = Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(100000, 41)]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-transfer-'));
+  const partPath = path.join(tmp, 'test.part');
+  let requests = 0;
+  let rangeSeen = null;
+  let wrong = false;
+  const server = http.createServer((req, res) => {
+    requests++;
+    if (requests === 1) {
+      res.writeHead(200, { 'Content-Length': bytes.length });
+      res.write(bytes.subarray(0, 48000), () => setTimeout(() => res.destroy(), 30));
+      return;
+    }
+    rangeSeen = req.headers.range;
+    const start = Number(/bytes=(\d+)-/.exec(rangeSeen || '')?.[1] || 0);
+    const actual = wrong ? start + 1 : start;
+    const body = bytes.subarray(actual);
+    res.writeHead(206, { 'Content-Length': body.length, 'Content-Range': 'bytes ' + actual + '-' + (bytes.length - 1) + '/' + bytes.length });
+    res.end(body);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const options = { url: 'http://127.0.0.1:' + server.address().port, partPath, expectedBytes: bytes.length,
+    allowed: url => url.startsWith('http://127.0.0.1:'), signal: new AbortController().signal, retryDelayMs: 5 };
+  try {
+    await downloadToPart(options);
+    assert.match(rangeSeen, /^bytes=[1-9]\d*-/);
+    assert.equal(createHash('sha256').update(fs.readFileSync(partPath)).digest('hex'), createHash('sha256').update(bytes).digest('hex'));
+    fs.writeFileSync(partPath, bytes.subarray(0, 1000)); wrong = true;
+    await assert.rejects(downloadToPart(options), /inconsistent resume range/);
+    assert.equal(fs.statSync(partPath).size, 1000);
+  } finally { await new Promise(resolve => server.close(resolve)); fs.rmSync(tmp, {recursive:true, force:true}); }
+});
+
+test('immediate resume waits for the paused writer and installs a verified marker without a second download', async () => {
+  const payload = Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(131072, 92)]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-immediate-resume-'));
+  let gotRange = false;
+  const server = http.createServer((req,res) => {
+    if (req.headers.range) {
+      gotRange = true;
+      const start = Number(/bytes=(\d+)-/.exec(req.headers.range)[1]);
+      res.writeHead(206, {'Content-Range': 'bytes ' + start + '-' + (payload.length-1) + '/' + payload.length, 'Content-Length':payload.length-start});
+      res.end(payload.subarray(start)); return;
+    }
+    res.writeHead(200, {'Content-Length':payload.length});
+    res.write(payload.subarray(0,65536));
+  });
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const mgr = new ManagedModelManager({userData:tmp,allowLocalhostForTests:true,catalog:{sample:{id:'sample',name:'Sample',filename:'sample.gguf',sizeBytes:payload.length,url:'http://127.0.0.1:'+server.address().port,sha256:crypto.createHash('sha256').update(payload).digest('hex')}}});
+  try {
+    const first = mgr.installModel('sample');
+    const partial = path.join(mgr.modelsDir, 'sample.gguf.part');
+    for (let i = 0; i < 100 && (!fs.existsSync(partial) || fs.statSync(partial).size === 0); i++) {
+      await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    assert.ok(fs.statSync(partial).size > 0);
+    assert.equal(mgr.pauseDownload().success, true);
+    const resume = mgr.resumeDownload();
+    assert.equal((await first).paused,true);
+    assert.equal((await resume).success,true);
+    assert.equal(mgr.isModelInstalled('sample'),true);
+    assert.equal(mgr.getOperationState().status,'ready');
+    assert.equal(gotRange,true);
+  } finally { await new Promise(resolve=>server.close(resolve)); fs.rmSync(tmp,{recursive:true,force:true}); }
+});

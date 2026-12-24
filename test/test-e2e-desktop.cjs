@@ -236,7 +236,13 @@ async function run() {
 
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-e2e-'));
   const port = await getFreePort();
-  const child = spawn(binary, [`--user-data-dir=${profileDir}`, `--remote-debugging-port=${port}`], {
+  const setupOnly = process.argv.includes('--setup-only');
+  if (setupOnly) {
+    fs.writeFileSync(path.join(profileDir, 'installer-ai-setup.json'), JSON.stringify({ mode: 'local_now', isUpgrade: false }));
+    fs.mkdirSync(path.join(profileDir, 'managed-ai'), { recursive: true });
+    fs.writeFileSync(path.join(profileDir, 'managed-ai', 'config.json'), '{}');
+  }
+  const child = spawn(binary, [`--user-data-dir=${profileDir}`, `--remote-debugging-port=${port}`, ...(setupOnly ? ['--installer-setup'] : [])], {
     cwd: root,
     env: { ...process.env, NODE_ENV: 'production' },
     windowsHide: true,
@@ -255,6 +261,35 @@ async function run() {
   try {
     await waitForCdp(port, 25000);
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+
+    if (setupOnly) {
+      const setup = await findPageByView(browser, 'setup', 15000);
+      await setup.waitForSelector('[data-companio-setup-bootstrapper="true"]');
+      const output = path.join(root, 'release', 'ui-evidence');
+      fs.mkdirSync(output, {recursive:true});
+      await setup.getByRole('button', {name:'Continue', exact:true}).click();
+      await setup.getByRole('radio', {name:/Continue without AI/}).click();
+      await setup.getByRole('button', {name:'Continue', exact:true}).click();
+      await setup.getByRole('button', {name:'Test microphone'}).waitFor();
+      await setup.screenshot({path:path.join(output,'setup-appearance-microphone.png'),animations:'disabled'});
+      await setup.getByRole('button',{name:'Back',exact:true}).click();
+      assert.equal(await setup.getByRole('radio',{name:/Continue without AI/}).getAttribute('aria-checked'),'true');
+      await setup.getByRole('button',{name:'Continue',exact:true}).click();
+      await setup.getByRole('button',{name:'Continue',exact:true}).click();
+      assert.equal(fs.existsSync(path.join(profileDir,'setup-complete.json')),false);
+      await setup.screenshot({path:path.join(output,'setup-review.png'),animations:'disabled'});
+      await setup.getByRole('button',{name:'Launch Companio',exact:true}).click();
+      const completedOverlay = await findPageByView(browser,'overlay',15000);
+      await completedOverlay.waitForSelector('[data-companio-ready="true"]', {timeout:15000});
+      assert.equal(JSON.parse(fs.readFileSync(path.join(profileDir,'setup-complete.json'),'utf8')).completed,true);
+      assert.equal(fs.existsSync(path.join(profileDir,'installer-ai-setup.json')),false);
+      const completedDashboard = await findPageByView(browser,'dashboard',15000);
+      await completedDashboard.getByRole('textbox',{name:'Draft a request'}).waitFor();
+      await completedDashboard.screenshot({path:path.join(output,'setup-completed.png'),animations:'disabled'});
+      report.steps.push('pending_setup_survives_config_then_completes_basic_mode');
+      console.log('COMPANIO_SETUP_OK:',JSON.stringify(report));
+      return;
+    }
 
     const overlay = await findPageByView(browser, 'overlay', 15000);
     await overlay.waitForSelector('[data-companio-ready="true"]', { timeout: 15000 });

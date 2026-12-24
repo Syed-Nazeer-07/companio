@@ -6,7 +6,10 @@ const os = require('node:os');
 const https = require('node:https');
 const http = require('node:http');
 const crypto = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
+const { downloadToPart } = require('./resumableTransfer.cjs');
 const { LLAMA_CPP_VERSION, LLAMA_CPP_LICENSE, RUNTIME_VARIANTS } = require('./managedLlmRuntime.cjs');
 
 const ALLOWED_DOWNLOAD_HOSTS = Object.freeze([
@@ -236,6 +239,8 @@ class ManagedModelManager {
     this.logPath = path.join(this.baseDir, 'install.log');
 
     this.activeTransfer = null;
+    this.job = null;
+    this.lastStandaloneRequest = null;
     this.lastTransferRequest = null;
     this.lastBundleRequest = null;
     this.lastProgressCallback = null;
@@ -601,6 +606,7 @@ class ManagedModelManager {
 
     return {
       ready: Boolean(runtimeInstalled && activeModel),
+      inferenceVerified: Boolean(runtimeInstalled && activeModel && cfg.lastHealthCheck?.ok && cfg.lastHealthCheck?.verified && cfg.lastHealthCheck?.modelId === activeModel.id),
       runtimeInstalled,
       runtimeVersion: LLAMA_CPP_VERSION,
       runtimeLicense: LLAMA_CPP_LICENSE,
@@ -664,7 +670,8 @@ class ManagedModelManager {
     if (this.catalog[modelId]?.multimodal) {
       return { success: false, error: 'Vision is optional and cannot replace the conversational model.' };
     }
-    this.writeConfig({ activeModelId: modelId });
+    const config = this.readConfig();
+    this.writeConfig({ activeModelId: modelId, ...(config.activeModelId !== modelId ? { lastHealthCheck: null } : {}) });
     this.appendLog(`Activated local model: ${modelId}`);
     return { success: true, activeModelId: modelId };
   }
@@ -707,8 +714,7 @@ class ManagedModelManager {
       paused: false,
       cancelled: false,
       discardOnCancel: false,
-      req: null,
-      stream: null
+      controller: new AbortController()
     };
     this.activeTransfer = transfer;
     this.lastTransferRequest = { id, kind, url, targetPath, expectedSha256, expectedSizeBytes, onProgress };
@@ -768,164 +774,18 @@ class ManagedModelManager {
     };
 
     try {
-      await new Promise((resolve, reject) => {
-        const startedAt = Date.now();
-        let bytesThisSession = 0;
-
-        const cleanupStreams = () => {
-          if (transfer.stream) {
-            try { transfer.stream.end(); } catch {}
-            transfer.stream = null;
-          }
-          transfer.req = null;
-        };
-
-        const fetchUrl = (currentUrl, redirects = 0) => {
-          if (transfer.paused || transfer.cancelled) {
-            cleanupStreams();
-            const err = new Error(transfer.paused ? 'Download paused.' : 'Download cancelled.');
-            err.paused = transfer.paused;
-            err.cancelled = transfer.cancelled;
-            return reject(err);
-          }
-          if (!isAllowedDownloadUrl(currentUrl, this.allowLocalhostForTests) || redirects > 8) {
-            cleanupStreams();
-            return reject(new Error('Download redirect rejected (untrusted host or too many redirects).'));
-          }
-
-          const parsed = new URL(currentUrl);
-          const client = parsed.protocol === 'http:' ? http : https;
-          const headers = { 'User-Agent': 'Companio-Desktop/1.1' };
-          const resumeOffset = fs.existsSync(partPath) ? fs.statSync(partPath).size : 0;
-          if (resumeOffset > 0) {
-            headers.Range = `bytes=${resumeOffset}-`;
-          }
-
-          const req = client.get(parsed, { headers }, (res) => {
-            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-              res.resume();
-              return fetchUrl(new URL(res.headers.location, parsed).toString(), redirects + 1);
-            }
-
-            if (res.statusCode === 416 && resumeOffset > 0 && expectedSizeBytes && resumeOffset >= expectedSizeBytes) {
-              res.resume();
-              return resolve();
-            }
-
-            if (res.statusCode !== 200 && res.statusCode !== 206) {
-              res.resume();
-              cleanupStreams();
-              return reject(new Error(`Download failed with HTTP ${res.statusCode} ${res.statusMessage || ''}`.trim()));
-            }
-
-            const appending = res.statusCode === 206 && resumeOffset > 0;
-            if (!appending && resumeOffset > 0) {
-              // Server ignored Range; restart cleanly from byte 0
-              transfer.receivedBytes = 0;
-            } else {
-              transfer.receivedBytes = appending ? resumeOffset : 0;
-            }
-
-            const contentLength = parseInt(res.headers['content-length'] || '', 10);
-            if (Number.isFinite(contentLength) && contentLength > 0) {
-              transfer.totalBytes = appending ? resumeOffset + contentLength : contentLength;
-            }
-
-            const stream = fs.createWriteStream(partPath, { flags: appending ? 'a' : 'w' });
-            transfer.stream = stream;
-
-            stream.on('error', (err) => {
-              res.destroy();
-              cleanupStreams();
-              reject(err);
-            });
-
-            let lastEmitAt = 0;
-            res.on('data', (chunk) => {
-              if (transfer.paused || transfer.cancelled) {
-                res.destroy();
-                return;
-              }
-              transfer.receivedBytes += chunk.length;
-              bytesThisSession += chunk.length;
-              if (!stream.write(chunk)) {
-                res.pause();
-                stream.once('drain', () => res.resume());
-              }
-              const now = Date.now();
-              if (now - lastEmitAt >= 180 || transfer.receivedBytes === transfer.totalBytes) {
-                lastEmitAt = now;
-                const elapsedSec = Math.max(0.1, (now - startedAt) / 1000);
-                const speedBps = Math.round(bytesThisSession / elapsedSec);
-                const remainingBytes = Math.max(0, (transfer.totalBytes || 0) - transfer.receivedBytes);
-                const etaSeconds = speedBps > 0 ? Math.ceil(remainingBytes / speedBps) : null;
-                emit('downloading', { speedBytesPerSec: speedBps, etaSeconds });
-              }
-            });
-
-            res.on('end', () => {
-              if (transfer.paused || transfer.cancelled) {
-                stream.end(() => {
-                  transfer.stream = null;
-                  const err = new Error(transfer.paused ? 'Download paused.' : 'Download cancelled.');
-                  err.paused = transfer.paused;
-                  err.cancelled = transfer.cancelled;
-                  reject(err);
-                });
-                return;
-              }
-              stream.end(() => {
-                transfer.stream = null;
-                if (transfer.totalBytes > 0 && transfer.receivedBytes < transfer.totalBytes) {
-                  return reject(new Error('Connection interrupted before download completed.'));
-                }
-                resolve();
-              });
-            });
-
-            res.on('error', (err) => {
-              stream.end(() => {
-                transfer.stream = null;
-                if (transfer.paused) {
-                  const pErr = new Error('Download paused.');
-                  pErr.paused = true;
-                  return reject(pErr);
-                }
-                if (transfer.cancelled) {
-                  const cErr = new Error('Download cancelled.');
-                  cErr.cancelled = true;
-                  return reject(cErr);
-                }
-                reject(err);
-              });
-            });
-          });
-
-          req.setTimeout(35000, () => {
-            req.destroy(new Error('Network connection timed out while downloading.'));
-          });
-
-          req.on('error', (err) => {
-            cleanupStreams();
-            if (transfer.paused) {
-              const pErr = new Error('Download paused.');
-              pErr.paused = true;
-              return reject(pErr);
-            }
-            if (transfer.cancelled) {
-              const cErr = new Error('Download cancelled.');
-              cErr.cancelled = true;
-              return reject(cErr);
-            }
-            reject(err);
-          });
-
-          transfer.req = req;
-        };
-
-        fetchUrl(url);
+      await downloadToPart({
+        url, partPath, expectedBytes: expectedSizeBytes,
+        allowed: value => isAllowedDownloadUrl(value, this.allowLocalhostForTests),
+        signal: transfer.controller.signal,
+        onProgress: ({ received, total, speed, eta }) => {
+          if (transfer.paused || transfer.cancelled) return;
+          transfer.receivedBytes = received;
+          transfer.totalBytes = total;
+          emit('downloading', { speedBytesPerSec: speed, etaSeconds: eta });
+        }
       });
-
+      transfer.controller.signal.throwIfAborted();
       emit('verifying');
       const actualHash = await sha256File(partPath);
       if (expectedSha256 && actualHash.toLowerCase() !== expectedSha256.toLowerCase()) {
@@ -937,12 +797,14 @@ class ManagedModelManager {
       }
 
       const finalSize = fs.statSync(partPath).size;
-      if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
       fs.renameSync(partPath, targetPath);
       this.appendLog(`Downloaded and SHA-256 verified ${id} (${finalSize} bytes)`);
       emit('verified', { receivedBytes: finalSize, totalBytes: finalSize });
       return { success: true, filePath: targetPath, fileSize: finalSize, sha256: actualHash };
     } catch (err) {
+      if (transfer.paused || transfer.cancelled) {
+        err = Object.assign(Error(transfer.paused ? 'Download paused.' : 'Download cancelled.'), { paused: transfer.paused, cancelled: transfer.cancelled });
+      }
       if (err.cancelled && transfer.discardOnCancel) {
         try { fs.unlinkSync(partPath); } catch {}
       }
@@ -959,7 +821,7 @@ class ManagedModelManager {
       return { success: false, error: 'Only an active download can be paused.', operation: this.getOperationState() };
     }
     this.activeTransfer.paused = true;
-    try { this.activeTransfer.req?.destroy(); } catch {}
+    this.activeTransfer.controller.abort();
     this.appendLog(`Paused download: ${this.activeTransfer.id}`);
     const op = this.#setOperation({
       status: 'paused',
@@ -982,43 +844,41 @@ class ManagedModelManager {
   }
 
   async resumeDownload() {
-    if (this.isOperationActive()) {
-      return { success: false, error: 'Download is already running.', operation: this.getOperationState() };
-    }
-    if (this.lastBundleRequest) {
-      this.activeTransfer = null;
-      const { options, onProgress } = this.lastBundleRequest;
-      this.appendLog(`Resuming local AI bundle: ${options?.modelId || this.defaultModelId}`);
-      return this.installLocalAiBundle(options, onProgress, { isResume: true });
-    }
-    const req = this.lastTransferRequest;
-    if (!req) {
-      return { success: false, error: 'Nothing to resume.' };
-    }
+    if (this.operation.status !== 'paused') return { success: false, error: 'Nothing paused to resume.', operation: this.getOperationState() };
+    if (this.job) await this.job;
+    // Recheck after all old writer/operation callbacks have settled.
+    if (this.operation.status !== 'paused' || this.job) return { success: false, error: 'Download state changed.', operation: this.getOperationState() };
     this.activeTransfer = null;
-    this.appendLog(`Resuming download: ${req.id}`);
-    return this.#downloadFileResilient(req);
+    if (this.lastBundleRequest) {
+      const { options, onProgress } = this.lastBundleRequest;
+      return this.installLocalAiBundle(options, onProgress);
+    }
+    if (this.lastStandaloneRequest) {
+      const { modelId, onProgress, options } = this.lastStandaloneRequest;
+      return this.installModel(modelId, onProgress, options);
+    }
+    return { success: false, error: 'Nothing to resume.', operation: this.getOperationState() };
   }
 
   cancelDownload({ discardPartial = false } = {}) {
     const wasPaused = this.operation.status === 'paused';
     const target = this.activeTransfer;
-    if (!target && !wasPaused) {
+    if ((!target && !wasPaused) || (!wasPaused && !this.operation.cancellable)) {
       return { success: false, cancelled: false, error: 'No download in progress.', operation: this.getOperationState() };
     }
     if (target) {
       target.paused = false;
       target.cancelled = true;
       target.discardOnCancel = discardPartial;
-      try { target.req?.destroy(); } catch {}
-      if (discardPartial) {
-        try { fs.unlinkSync(target.partPath); } catch {}
-      }
-      this.activeTransfer = null;
+      target.controller.abort();
+      // A live writer deletes its own partial only after pipeline closes it.
+      if (!this.job && discardPartial) { try { fs.unlinkSync(target.partPath); } catch {} }
+      if (!this.job) this.activeTransfer = null;
     } else if (discardPartial && this.lastTransferRequest?.targetPath) {
       try { fs.unlinkSync(this.lastTransferRequest.targetPath + '.part'); } catch {}
     }
     this.lastBundleRequest = null;
+    this.lastStandaloneRequest = null;
     this.lastTransferRequest = null;
     const op = this.#setOperation({
       status: 'cancelled',
@@ -1045,11 +905,14 @@ class ManagedModelManager {
       }
     }
 
+    const backupDir = variantDir + '.previous';
+    if (!fs.existsSync(variantDir) && fs.existsSync(backupDir)) fs.renameSync(backupDir, variantDir);
     fs.mkdirSync(variantDir, { recursive: true });
     const zipPath = path.join(this.runtimeDir, targetVariant.file);
 
     try {
-      await this.#downloadFileResilient({
+      const reusableArchive = !forceReinstall && fs.existsSync(zipPath) && await sha256File(zipPath) === targetVariant.sha256;
+      if (!reusableArchive) await this.#downloadFileResilient({
         id: targetVariant.id,
         kind: 'runtime',
         url: targetVariant.url,
@@ -1087,7 +950,7 @@ class ManagedModelManager {
     try {
       fs.rmSync(extractStage, { recursive: true, force: true });
       fs.mkdirSync(extractStage, { recursive: true });
-      const listing = execFileSync('tar.exe', ['-tf', zipPath], { encoding: 'utf8', windowsHide: true });
+      const { stdout: listing } = await execFileAsync('tar.exe', ['-tf', zipPath], { encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
       for (const line of listing.split(/\r?\n/)) {
         const entry = line.trim();
         if (!entry) continue;
@@ -1095,24 +958,25 @@ class ManagedModelManager {
           throw new Error(`Unsafe archive path rejected: ${entry}`);
         }
       }
-      execFileSync('tar.exe', ['-xf', zipPath, '-C', extractStage], { windowsHide: true });
-      fs.rmSync(variantDir, { recursive: true, force: true });
-      fs.renameSync(extractStage, variantDir);
-      try { fs.unlinkSync(zipPath); } catch {}
-
-      const exe = this.getRuntimeExecutablePath(targetVariant.id);
-      if (!exe) {
-        throw new Error('Runtime archive did not contain llama-server.exe.');
+      await execFileAsync('tar.exe', ['-xf', zipPath, '-C', extractStage], { windowsHide: true, timeout: 180000 });
+      const stagedExe = [extractStage, ...fs.readdirSync(extractStage, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(extractStage, e.name))]
+        .some(dir => fs.existsSync(path.join(dir, 'llama-server.exe')));
+      if (!stagedExe) throw Error('Runtime archive did not contain llama-server.exe.');
+      fs.writeFileSync(path.join(extractStage, '.verified.json'), JSON.stringify({
+        variantId: targetVariant.id, version: targetVariant.version, sha256: targetVariant.sha256, installedAt: new Date().toISOString()
+      }, null, 2));
+      // Keep the previous verified runtime until the replacement is complete.
+      const backup = variantDir + '.previous';
+      fs.rmSync(backup, { recursive: true, force: true });
+      if (fs.existsSync(variantDir)) fs.renameSync(variantDir, backup);
+      try { fs.renameSync(extractStage, variantDir); }
+      catch (error) {
+        if (fs.existsSync(backup)) fs.renameSync(backup, variantDir);
+        throw error;
       }
-      fs.writeFileSync(
-        path.join(variantDir, '.verified.json'),
-        JSON.stringify({
-          variantId: targetVariant.id,
-          version: targetVariant.version,
-          sha256: targetVariant.sha256,
-          installedAt: new Date().toISOString()
-        }, null, 2)
-      );
+      fs.rmSync(backup, { recursive: true, force: true });
+      try { fs.unlinkSync(zipPath); } catch {}
+      const exe = this.getRuntimeExecutablePath(targetVariant.id);
       this.appendLog(`Installed runtime ${targetVariant.id} (${targetVariant.version})`);
       return { success: true, reused: false, variant: targetVariant, executablePath: exe };
     } catch (err) {
@@ -1122,7 +986,28 @@ class ManagedModelManager {
     }
   }
 
-  async installModel(modelId, onProgress, { forceReinstall = false } = {}) {
+  async installModel(modelId, onProgress, options = {}) {
+    if (this.job || this.isOperationActive()) return { success: false, busy: true, error: 'An AI installation is already running.', operation: this.getOperationState() };
+    this.activeTransfer = null;
+    this.lastBundleRequest = null;
+    this.lastStandaloneRequest = { modelId, onProgress, options };
+    this.#setOperation({ status: 'downloading_model', active: true, pausable: false, cancellable: false, modelId, componentId: modelId,
+      percent: 0, receivedBytes: 0, totalBytes: 0, speedBytesPerSec: 0, etaSeconds: null, error: null, message: 'Preparing model download…' }, onProgress);
+    this.job = this.#installModel(modelId, onProgress, options);
+    try {
+      const result = await this.job;
+      if (!result.paused) {
+        this.lastStandaloneRequest = null;
+        this.#setOperation({ status: result.success ? 'ready' : result.cancelled ? 'cancelled' : 'error',
+          active: false, pausable: false, cancellable: false, speedBytesPerSec: 0, etaSeconds: null,
+          error: result.cancelled ? null : result.error || null, percent: result.success ? 100 : this.operation.percent,
+          message: result.success ? 'Model verified and installed.' : result.error || 'Download stopped.' }, onProgress);
+      }
+      return { ...result, operation: this.getOperationState() };
+    } finally { this.job = null; }
+  }
+
+  async #installModel(modelId, onProgress, { forceReinstall = false } = {}) {
     const meta = this.catalog[modelId];
     if (!meta) {
       return { success: false, error: `Unknown managed model: ${modelId}` };
@@ -1196,7 +1081,10 @@ class ManagedModelManager {
         mmprojSize = mmDl.fileSize || 0;
       }
 
-      if (!meta.multimodal) this.setActiveModel(meta.id, { allowDuringOperation: true });
+      if (!meta.multimodal) {
+        this.setActiveModel(meta.id, { allowDuringOperation: true });
+        this.writeConfig({ lastHealthCheck: null });
+      }
       return { success: true, reused: false, model: meta, filePath: targetPath, fileSize: dl.fileSize + mmprojSize };
     } catch (err) {
       return {
@@ -1209,8 +1097,22 @@ class ManagedModelManager {
     }
   }
 
-  async installLocalAiBundle(options = {}, onProgress = null, internal = {}) {
-    if (this.isOperationActive() && !internal.isResume) {
+  async installLocalAiBundle(options = {}, onProgress = null) {
+    if (this.job || this.isOperationActive()) return { success: false, busy: true, error: 'An AI installation is already running.', operation: this.getOperationState() };
+    this.activeTransfer = null;
+    this.lastStandaloneRequest = null;
+    this.job = this.#installBundle(options, onProgress);
+    try { return await this.job; }
+    catch (error) {
+      const message = error.message || 'AI setup failed.';
+      this.lastBundleRequest = null;
+      const op = this.#setOperation({ status: 'error', active: false, pausable: false, cancellable: false, error: message, message });
+      return { success: false, error: message, operation: op };
+    } finally { this.job = null; }
+  }
+
+  async #installBundle(options, onProgress) {
+    if (this.isOperationActive()) {
       return {
         success: false,
         busy: true,
@@ -1224,16 +1126,18 @@ class ManagedModelManager {
     const hw = this.detectHardware();
     const modelId = options.modelId || hw.recommendedModelId || this.defaultModelId;
     const variantId = options.variantId || hw.defaultRuntimeVariantId;
+    if (!this.catalog[modelId]) return { success: false, error: 'Unknown managed model.', operation: this.getOperationState() };
+    if (!RUNTIME_VARIANTS[variantId] || RUNTIME_VARIANTS[variantId].arch !== this.arch) return { success: false, error: 'Runtime does not match this Windows architecture.', operation: this.getOperationState() };
     const forceReinstall = Boolean(options.forceReinstall);
     this.lastBundleRequest = { options: { ...options, modelId, variantId }, onProgress: onProgress || this.lastProgressCallback };
     this.#setOperation({
       status: 'downloading_runtime',
       pausable: false,
-      cancellable: true,
+      cancellable: false,
       active: true,
       modelId,
       componentId: variantId,
-      percent: 0,
+      percent: 0, receivedBytes: 0, totalBytes: 0, speedBytesPerSec: 0, etaSeconds: null,
       error: null,
       message: `Preparing ${modelId}…`
     }, this.lastBundleRequest.onProgress);
@@ -1256,15 +1160,15 @@ class ManagedModelManager {
     this.#setOperation({
       status: 'downloading_model',
       pausable: false,
-      cancellable: true,
+      cancellable: false,
       active: true,
       modelId,
       componentId: modelId,
-      percent: 0,
+      percent: 0, receivedBytes: 0, totalBytes: 0, speedBytesPerSec: 0, etaSeconds: null,
       message: `Preparing ${modelId} download…`
     }, this.lastBundleRequest.onProgress);
 
-    const modelResult = await this.installModel(modelId, this.lastBundleRequest.onProgress, { forceReinstall });
+    const modelResult = await this.#installModel(modelId, this.lastBundleRequest.onProgress, { forceReinstall });
     if (!modelResult.success) {
       if (modelResult.paused) {
         return { success: false, stage: 'model', runtimeInstalled: true, operation: this.getOperationState(), ...modelResult };
@@ -1298,7 +1202,7 @@ class ManagedModelManager {
       health = await this.runtime.verifyHealth(runtimeCfg);
       this.writeConfig({
         verifiedRuntimeVariant: runtimeResult.variant.id,
-        lastHealthCheck: { ...health, checkedAt: new Date().toISOString() }
+        lastHealthCheck: { ...health, modelId, checkedAt: new Date().toISOString() }
       });
       if (!health.ok) {
         this.lastBundleRequest = null;
@@ -1355,7 +1259,7 @@ class ManagedModelManager {
   }
 
   deleteModel(modelId) {
-    if (this.isOperationActive() && (this.operation.modelId === modelId || this.operation.componentId === modelId)) {
+    if ((this.job || this.isOperationActive() || this.operation.status === 'paused') && (this.operation.modelId === modelId || this.operation.componentId === modelId)) {
       return { success: false, busy: true, error: 'Cancel the active download before removing this model.' };
     }
     const cfg = this.readConfig();

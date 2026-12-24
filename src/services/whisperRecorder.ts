@@ -2,6 +2,7 @@ import { createSpeechActivityTracker, type SpeechActivityOptions } from './speec
 
 export interface WhisperCaptureOptions extends SpeechActivityOptions {
   deviceId?: string;
+  onStarted?: () => void;
 }
 
 // One-shot microphone capture for offline whisper.cpp inference.
@@ -82,10 +83,43 @@ export class LocalWhisperRecorder {
       autoGainControl:true
     };
     if (options.deviceId && options.deviceId !== 'default') {
-      audioConstraint.deviceId = { ideal: options.deviceId };
+      audioConstraint.deviceId = { exact: options.deviceId };
     }
-    const stream=await navigator.mediaDevices.getUserMedia({
-      audio:audioConstraint
+    // Permission prompts and disconnected audio devices can leave getUserMedia
+    // pending indefinitely. Cancel/timeout releases any *late* stream.
+    const stream = await new Promise<MediaStream>((resolve, reject) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const fail = (error: Error) => {
+        if (done) return;
+        done = true;
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+        if (this.pendingCancellation === fail) this.pendingCancellation = null;
+        reject(error);
+      };
+      this.pendingCancellation = fail;
+      navigator.mediaDevices.getUserMedia({ audio: audioConstraint }).then(value => {
+        if (done || this.cancelled || request !== this.request) {
+          value.getTracks().forEach(track => track.stop());
+          fail(Error('Recording cancelled.'));
+          return;
+        }
+        done = true;
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+        if (this.pendingCancellation === fail) this.pendingCancellation = null;
+        resolve(value);
+      }, error => {
+        const name = error?.name;
+        fail(Error(name === 'NotAllowedError'
+          ? 'Microphone access denied. Enable microphone access for desktop apps in Windows Privacy settings.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'Selected microphone is unavailable. Reconnect it or select the default microphone in Voice settings.'
+            : name === 'NotReadableError'
+              ? 'Microphone is unavailable or in use. Check Windows Sound settings and try again.'
+              : error?.message || 'Could not open the microphone.'));
+      });
+      // Some unit-test environments intentionally provide no timer functions.
+      if (typeof setTimeout === 'function') timer = setTimeout(() => fail(Error('Microphone did not open. Check permissions and try again.')), 12000);
     });
     if(this.cancelled || request!==this.request){
       stream.getTracks().forEach(track=>track.stop());
@@ -97,6 +131,8 @@ export class LocalWhisperRecorder {
       if(!Context)throw Error('Audio decoding is unavailable in this Electron build.');
       const context=new Context() as AudioContext;
       this.context=context;
+      if (context.state === 'suspended') await context.resume();
+      if (this.cancelled || request !== this.request) throw Error('Recording cancelled.');
       const analyser=context.createAnalyser();
       analyser.fftSize=2048;
       context.createMediaStreamSource(stream).connect(analyser);
@@ -121,11 +157,11 @@ export class LocalWhisperRecorder {
           if(this.monitor)clearInterval(this.monitor);
           this.monitor=null;
           stream.getTracks().forEach(track=>track.stop());
-          this.stream=null;
+          if (this.stream === stream) this.stream=null;
           onLevel?.(0);
           try{
             if(error||this.cancelled||request!==this.request)throw error || Error('Recording cancelled.');
-            if(!heardSpeech)throw Error('No clear speech detected. Try speaking closer to your microphone.');
+            if(!heardSpeech)throw Object.assign(Error('No clear speech detected. Try speaking closer to your microphone.'), { name: 'NoSpeechDetectedError' });
             const payload=new Blob(chunks,{type:mediaType||recorder.mimeType});
             if(payload.size<100)throw Error('Microphone recording was empty.');
             const decoded=await context.decodeAudioData(await payload.arrayBuffer());
@@ -158,11 +194,15 @@ export class LocalWhisperRecorder {
           }
         };
         this.pendingCancellation = cancelPending;
-        this.finishCapture = () => { heardSpeech = true; finishRecording(); };
+        this.finishCapture = finishRecording;
         recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
         recorder.onerror=()=>{finishRecording();void settle(Error('Microphone recorder encountered an error.'));};
         recorder.onstop=()=>{void settle();};
-        try{recorder.start(250);}catch(error){
+        // A disconnected device must settle rather than wait for the VAD cap.
+        for (const track of stream.getTracks()) {
+          track.addEventListener?.('ended', () => { if (!finished) void settle(Error('Microphone disconnected. Reconnect it and try again.')); }, { once: true });
+        }
+        try{recorder.start(250); options.onStarted?.();}catch(error){
           void settle(error instanceof Error?error:Error('Could not start local microphone recording.'));return;
         }
         this.monitor=setInterval(()=>{
@@ -180,7 +220,7 @@ export class LocalWhisperRecorder {
         },90);
       });
     }catch(error){
-      this.cancel();
+      if (request === this.request) this.cancel();
       throw error;
     }
   }

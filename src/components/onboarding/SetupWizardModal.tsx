@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SetupMicrophoneCheck } from './SetupMicrophoneCheck';
 import { AppearancePicker } from '../ui/AppearancePicker';
 import { AppSettings, CharacterId } from '../../types';
 import { CharacterRenderer } from '../characters/CharacterRenderer';
@@ -48,7 +49,7 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
  useEffect(()=>{
    if(!isOpen)return;
    const onKeyDown=(e:KeyboardEvent)=>{
-     if(e.key==='Escape'&&!busy){e.preventDefault();onClose();return;}
+     if(e.key==='Escape'&&!busy&&!installingAi){e.preventDefault();onClose();return;}
      if(e.key==='Tab'&&dialogRef.current){
        const items=Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
        if(items.length===0){e.preventDefault();return;}
@@ -60,7 +61,7 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
    };
    window.addEventListener('keydown',onKeyDown);
    return ()=>{window.removeEventListener('keydown',onKeyDown);};
- },[isOpen,busy,onClose]);
+ },[isOpen,busy,installingAi,onClose]);
  if(!isOpen)return null;
  const finish=()=>{
    void desktopBridge.consumeInstallerAiSetup?.();
@@ -80,7 +81,7 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
    if(installingAi)return;
    setInstallingAi(true);setError('');
    try{
-     const res=await desktopBridge.installManagedAiBundle({modelId:managedStatus?.recommendedModelId||'qwen2.5-1.5b'});
+     const res=await desktopBridge.installManagedAiBundle({modelId:managedStatus?.hardware?.recommendedModelId||'qwen2.5-1.5b'});
      setInstallProgress(null);
      const updated=await desktopBridge.getManagedAiStatus();
      setManagedStatus(updated);
@@ -105,7 +106,7 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
      <div className="flex items-center justify-between gap-2">
       <strong className="text-sm text-slate-900">Private On-Device Local AI</strong>
-      <span className="text-[11px] font-semibold text-zinc-800">{managedStatus?.ready?'Installed & Ready':'Optional · ~1.05 GB'}</span>
+      <span className="text-[11px] font-semibold text-zinc-800">{managedStatus?.lastHealthCheck?.verified?'Inference verified':'Optional · ~1.05 GB'}</span>
      </div>
      <p className="text-xs text-slate-600">Built-in desktop commands, math, timers, notes, and searches work offline now without Ollama or API keys. Optionally install Managed Local AI (Qwen 2.5 1.5B) for full conversations.</p>
      {!managedStatus?.ready&&isNativeDesktop()&&<div className="flex flex-wrap items-center gap-2 pt-1">
@@ -113,7 +114,7 @@ export const SetupWizardModal: React.FC<Props> = ({isOpen, settings, onUpdateLiv
       {installingAi&&<button type="button" onClick={()=>void desktopBridge.cancelManagedAiDownload({discardPartial:false})} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">Pause / Later</button>}
      </div>}
     </div>
-    <p className="text-sm text-slate-700">Voice input uses offline Whisper when bundled, otherwise Windows speech. Companio listens only when activated. You can test recognition in Voice Settings after setup.</p>
+    <SetupMicrophoneCheck settings={settings} />
     <label className="flex items-center gap-3 rounded-lg border border-slate-200 p-4"><input type="checkbox" checked={!muted} onChange={e=>setMuted(!e.target.checked)}/><span><strong className="block text-sm">Enable spoken responses</strong><span className="text-xs text-slate-600">Controls text-to-speech, not microphone access.</span></span></label>
     {error&&<p role="alert" className="text-xs text-rose-700">{error}</p>}
    </div>}

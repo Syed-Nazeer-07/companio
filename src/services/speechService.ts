@@ -153,7 +153,7 @@ export class SpeechService {
     }
 
     if (playActivationChime) this.playChime('activate');
-    onInterim('Listening…');
+    onInterim('Preparing microphone…');
 
     let cachedWhisperStatus: Awaited<ReturnType<typeof desktopBridge.getWhisperStatus>> | null = null;
     let useOfflineWhisper = engine === 'whisper';
@@ -174,6 +174,10 @@ export class SpeechService {
           complete('error', readiness.message || 'Set up local Whisper in Voice Settings before recording.');
           return;
         }
+        if ((recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN') && readiness.multilingual !== true) {
+          complete('error', 'Hindi and Tamil require the Multilingual Base Whisper model. Install it in Voice settings or choose English.');
+          return;
+        }
         // Own the recorder per request: an older cancelled recording must
         // never clear the recorder belonging to a newer push-to-talk session.
         const capture = new LocalWhisperRecorder();
@@ -181,7 +185,8 @@ export class SpeechService {
         this.whisperCapture = capture;
         const wav = await capture.capture(onAudioLevel, {
           pauseToleranceMs: listenOptions.pauseToleranceMs,
-          deviceId: listenOptions.deviceId
+          deviceId: listenOptions.deviceId,
+          onStarted: () => { if (active()) onInterim('Listening…'); }
         });
         if (!active()) return;
         if (this.whisperCapture === capture) this.whisperCapture = null;
@@ -200,7 +205,8 @@ export class SpeechService {
           complete('error', result.error || 'Local Whisper transcription failed.');
         }
       } catch(error) {
-        complete('error', error instanceof Error ? error.message : 'Could not capture microphone audio for Whisper.');
+        if (error instanceof Error && error.name === 'NoSpeechDetectedError') complete('silence');
+        else complete('error', error instanceof Error ? error.message : 'Could not capture microphone audio for Whisper.');
       } finally {
         if (this.whisperCapture === captureForCleanup) this.whisperCapture = null;
       }
@@ -209,10 +215,15 @@ export class SpeechService {
 
     if (isNativeDesktop()) {
       try {
-        const nativeLang = (recognitionLanguage === 'auto' || recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN')
+        if (recognitionLanguage === 'hi-IN' || recognitionLanguage === 'ta-IN') {
+          complete('error', 'Windows dictation in Companio supports English. Install Multilingual Base Whisper in Voice settings for Hindi or Tamil.');
+          return;
+        }
+        const nativeLang = recognitionLanguage === 'auto'
           ? 'en-IN'
           : recognitionLanguage;
         this.nativeListening = true;
+        onInterim('Listening with Windows dictation…');
         const res = await desktopBridge.startNativeSpeech(9, nativeLang);
         if (!active()) return; // Discard transcripts from cancelled sessions.
         if (res.success && res.text?.trim()) {

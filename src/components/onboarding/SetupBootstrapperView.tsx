@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Cpu,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterId } from '../../types';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
+import { SetupMicrophoneCheck } from './SetupMicrophoneCheck';
 import { AppearancePicker } from '../ui/AppearancePicker';
 import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
 import { StudioCharacter } from '../characters/StudioCharacter';
@@ -117,10 +118,21 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
   const [cloudFeedback, setCloudFeedback] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [cloudBusy, setCloudBusy] = useState(false);
 
-  const [launchDashboardAfter, setLaunchDashboardAfter] = useState<boolean>(false);
+  const [launchDashboardAfter, setLaunchDashboardAfter] = useState<boolean>(true);
+  const [actionError, setActionError] = useState('');
+  const [launching, setLaunching] = useState(false);
+  const initialized = useRef(false);
+  const modeTouched = useRef(false);
+  const modelTouched = useRef(false);
+  const lastOperationAt = useRef(0);
+  const starting = useRef(false);
+  const completing = useRef(false);
 
   const syncOperationFrom = (rawOp: any) => {
     if (!rawOp || typeof rawOp !== 'object') return;
+    const stamp = Number(rawOp.updatedAt || 0);
+    if (stamp && stamp < lastOperationAt.current) return;
+    if (stamp) lastOperationAt.current = stamp;
     setOperation({
       status: (rawOp.status || 'idle') as OperationStatus,
       pausable: Boolean(rawOp.pausable),
@@ -155,24 +167,25 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
       setCatalogModels(textModels);
       setCloudStatus(cStatus);
 
-      const installerMode = status?.installerSetup?.mode;
-      if (installerMode === 'later') setMode('builtin');
-      else if (installerMode === 'cloud') setMode('cloud');
-      else if (installerMode === 'local_now') setMode('local');
-
-      if (status?.ready && status?.activeModelId && status?.lastHealthCheck?.ok) {
+      if (!initialized.current && status) {
+        initialized.current = true;
+        const installerMode = status?.installerSetup?.mode;
+        if (!modeTouched.current) {
+          if (installerMode === 'later') setMode('builtin');
+          else if (installerMode === 'cloud') setMode('cloud');
+          else if (installerMode === 'local_now') setMode('local');
+        }
+        const pending = textModels.find((m: any) => m.partialBytes > 0 && !m.installed);
+        const preferred = status?.operation?.modelId || pending?.id || status?.activeModelId || status?.hardware?.recommendedModelId;
+        if (!modelTouched.current && preferred && textModels.some((m: any) => m.id === preferred)) setSelectedModelId(preferred);
+      }
+      if (status?.lastHealthCheck?.ok && status?.lastHealthCheck?.verified && status.lastHealthCheck.modelId === status.activeModelId) {
         setHealthVerifiedModelId(status.activeModelId);
         setHealthLatencyMs(status.lastHealthCheck.latencyMs ?? null);
       }
-
-      const rec = status?.hardware?.recommendedModelId;
-      if (rec && !settings.ai.managedModelId && textModels.some((m: any) => m.id === rec)) {
-        setSelectedModelId(rec);
-      } else if (status?.activeModelId && textModels.some((m: any) => m.id === status.activeModelId)) {
-        setSelectedModelId(status.activeModelId);
-      }
       return status;
     } catch {
+      setActionError('Could not read device or AI status. Retry or continue with basic commands.');
       return null;
     }
   };
@@ -211,88 +224,73 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
   const isLocalReady = Boolean(
     isRuntimeInstalled &&
     isModelInstalled &&
-    (healthVerifiedModelId === selectedModelId || operation.status === 'ready')
+    healthVerifiedModelId === selectedModelId && managedStatus?.activeModelId === selectedModelId && !operation.active
   );
 
   const handleInstallResult = async (res: any) => {
     if (res?.operation) syncOperationFrom(res.operation);
     await refreshAll();
-    if (res?.success) {
+    if (res?.success && res?.health?.ok && res?.health?.verified && res.health.modelId === selectedModelId) {
       setHealthVerifiedModelId(selectedModelId);
-      setHealthLatencyMs(res?.health?.latencyMs ?? null);
-      onUpdateSettings({
-        firstTimeSetupDone: true,
-        ai: {
-          ...settings.ai,
-          provider: 'auto',
-          managedModelId: selectedModelId
-        }
-      });
+      setHealthLatencyMs(res.health.latencyMs ?? null);
+    } else if (!res?.success && !res?.paused && !res?.cancelled) {
+      setActionError(res?.error || 'Could not complete local AI setup. Try again.');
     }
   };
 
   const handleStartLocalDownload = async () => {
-    if (!isNativeDesktop() || operation.active) return;
-    setHealthVerifiedModelId(null);
-    const res = await desktopBridge.installManagedAiBundle({
-      modelId: selectedModelId,
-      skipHealthCheck: false
-    });
-    await handleInstallResult(res);
+    if (!isNativeDesktop() || operation.active || starting.current) return;
+    starting.current = true; setActionError(''); setHealthVerifiedModelId(null);
+    try {
+      const res = await desktopBridge.installManagedAiBundle({ modelId: selectedModelId, skipHealthCheck: false });
+      await handleInstallResult(res);
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not start model download.'); await refreshAll(); }
+    finally { starting.current = false; }
   };
 
   const handleResumeLocalDownload = async () => {
     if (!isNativeDesktop() || operation.status !== 'paused') return;
-    const res = await desktopBridge.resumeManagedAiDownload();
-    await handleInstallResult(res);
+    setActionError('');
+    try { await handleInstallResult(await desktopBridge.resumeManagedAiDownload()); }
+    catch (error) { setActionError(error instanceof Error ? error.message : 'Could not resume download.'); await refreshAll(); }
   };
 
   const handlePauseLocalDownload = async () => {
     if (!isNativeDesktop() || !operation.pausable) return;
-    const res = await desktopBridge.pauseManagedAiDownload();
-    if (res?.operation) syncOperationFrom(res.operation);
+    try {
+      const res = await desktopBridge.pauseManagedAiDownload();
+      if (res?.operation) syncOperationFrom(res.operation);
+      if (!res?.success) setActionError(res?.error || 'Could not pause download.');
+    } catch { setActionError('Could not pause download.'); }
   };
 
   const handleCancelLocalDownload = async () => {
     if (!isNativeDesktop() || (!operation.cancellable && operation.status !== 'paused')) return;
-    const res = await desktopBridge.cancelManagedAiDownload({ discardPartial: false });
-    if (res?.operation) syncOperationFrom(res.operation);
+    try {
+      const res = await desktopBridge.cancelManagedAiDownload({ discardPartial: false });
+      if (res?.operation) syncOperationFrom(res.operation);
+      if (!res?.success) setActionError(res?.error || 'Could not cancel download.');
+    } catch { setActionError('Could not cancel download.'); }
   };
 
   const handleVerifyInstalledLocalAi = async () => {
-    if (!isNativeDesktop() || operation.active) return;
-    syncOperationFrom({
-      ...operation,
-      status: 'testing_inference',
-      active: true,
-      pausable: false,
-      cancellable: false,
-      percent: 100,
-      message: 'Testing local AI response…',
-      error: null
-    });
-    await desktopBridge.setActiveManagedAiModel(selectedModelId);
-    const check = await desktopBridge.verifyManagedAiHealth();
-    await refreshAll();
-    if (check?.ok && check?.verified) {
+    if (!isNativeDesktop() || operation.active || starting.current) return;
+    starting.current = true; setActionError(''); setHealthVerifiedModelId(null);
+    syncOperationFrom({ ...DEFAULT_OP, status: 'testing_inference', active: true, modelId: selectedModelId, percent: 100, message: 'Testing local AI response…' });
+    try {
+      const activated = await desktopBridge.setActiveManagedAiModel(selectedModelId);
+      if (!activated?.success) throw Error(activated?.error || 'Could not select model.');
+      const check = await desktopBridge.verifyManagedAiHealth();
+      await refreshAll();
+      if (!check?.ok || !check?.verified || check.modelId !== selectedModelId) throw Error(check?.error || 'Selected model did not pass inference test.');
       setHealthVerifiedModelId(selectedModelId);
       setHealthLatencyMs(check.latencyMs ?? null);
-      syncOperationFrom({
-        ...DEFAULT_OP,
-        status: 'ready',
-        modelId: selectedModelId,
-        percent: 100,
-        message: `Local AI ready (${selectedModelId}).`
-      });
-    } else {
-      syncOperationFrom({
-        ...DEFAULT_OP,
-        status: 'error',
-        modelId: selectedModelId,
-        error: check?.error || 'Local AI inference test failed.',
-        message: check?.error || 'Local AI inference test failed.'
-      });
-    }
+      syncOperationFrom({ ...DEFAULT_OP, status: 'ready', modelId: selectedModelId, percent: 100, message: 'Selected model passed inference test.' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Local AI inference test failed.';
+      syncOperationFrom({ ...DEFAULT_OP, status: 'error', modelId: selectedModelId, error: message, message });
+      setActionError(message);
+    } finally { starting.current = false; }
   };
 
   const handleSaveAndTestCloud = async (runTest: boolean) => {
@@ -309,15 +307,6 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
         setCloudApiKey('');
         setCloudStatus(await desktopBridge.getCloudAiStatus());
       }
-      onUpdateSettings({
-        ai: {
-          ...settings.ai,
-          provider: cloudProvider,
-          model: cloudModel.trim() || CLOUD_DEFAULT_MODELS[cloudProvider],
-          cloudCustomEndpoint: cloudProvider === 'custom_openai' ? cloudCustomUrl.trim() : settings.ai.cloudCustomEndpoint,
-          apiKey: ''
-        }
-      });
       if (runTest) {
         const testRes = await desktopBridge.testCloudAi({
           provider: cloudProvider,
@@ -332,13 +321,17 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
       } else {
         setCloudFeedback({ kind: 'success', text: 'Encrypted key saved in Windows Credential Vault.' });
       }
+    } catch (error) {
+      setCloudFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Cloud connection failed.' });
     } finally {
       setCloudBusy(false);
     }
   };
 
   const finishSetup = async (overrideMode?: SetupMode) => {
+    if (completing.current || operation.active) return;
     const finalMode = overrideMode || mode;
+    if (finalMode === 'local' && !isLocalReady) { setActionError('Test the selected local model successfully before launch.'); return; }
     let aiPatch: AppSettings['ai'] = { ...settings.ai };
     if (finalMode === 'local') {
       aiPatch = { ...aiPatch, provider: 'auto', managedModelId: selectedModelId };
@@ -358,12 +351,22 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
       aiPatch = { ...aiPatch, provider: 'mock' };
     }
 
-    onUpdateSettings({ firstTimeSetupDone: true, ai: aiPatch });
-    await desktopBridge.consumeInstallerAiSetup().catch(() => {});
-    await desktopBridge.completeSetupBootstrapper({
-      launchDashboard: launchDashboardAfter,
-      launchOverlay: true
-    });
+    completing.current = true; setLaunching(true); setActionError('');
+    try {
+      if (operation.status === 'paused') {
+        const cancelled = await desktopBridge.cancelManagedAiDownload({ discardPartial: false });
+        if (!cancelled?.success) throw Error(cancelled?.error || 'Could not safely stop the paused download.');
+      }
+      onUpdateSettings({ firstTimeSetupDone: true, ai: aiPatch });
+      if (!await desktopBridge.completeSetupBootstrapper({ launchDashboard: launchDashboardAfter, launchOverlay: true })) {
+        onUpdateSettings({ firstTimeSetupDone: false });
+        throw Error('Could not finish setup. Your files are kept. Retry Launch.');
+      }
+    } catch (error) {
+      onUpdateSettings({ firstTimeSetupDone: false });
+      setActionError(error instanceof Error ? error.message : 'Could not finish setup.');
+    } finally { completing.current = false; setLaunching(false); }
+
   };
 
   const handleSelectCharacter = (id: CharacterId) => {
@@ -392,10 +395,12 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
     : '';
 
   const renderPrimaryFooterAction = () => {
+    if (launching) return <button type="button" disabled className="desktop-btn-primary">Launching…</button>;
     if (step < 3) {
       return (
         <button
           type="button"
+          disabled={step === 1 && mode === 'local' && (!selectedModelObj || selectedModelObj.compatible === false)}
           onClick={() => setStep((s) => Math.min(3, s + 1))}
           className="desktop-btn-primary"
         >
@@ -473,7 +478,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
     return (
       <button
         type="button"
-        disabled={!isNativeDesktop()}
+        disabled={!isNativeDesktop() || !selectedModelObj || selectedModelObj.compatible === false}
         onClick={() => void handleStartLocalDownload()}
         className="desktop-btn-primary"
       >
@@ -610,8 +615,8 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      disabled={operation.active}
-                      onClick={() => setMode(item.id)}
+                      disabled={operation.active || operation.status === 'paused'}
+                      onClick={() => { modeTouched.current = true; setMode(item.id); }}
                       className={`p-4 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-60 ${
                         selected
                           ? 'border-[var(--studio-accent)] bg-[var(--studio-accent-soft)]'
@@ -637,8 +642,9 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                           key={model.id}
                           type="button"
                           aria-pressed={selected}
-                          disabled={operation.active}
+                          disabled={operation.active || operation.status === 'paused' || model.compatible === false}
                           onClick={() => {
+                            modelTouched.current = true;
                             setSelectedModelId(model.id);
                             setHealthVerifiedModelId(null);
                           }}
@@ -653,7 +659,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
                                 {tier}
                               </span>
-                              {model.id === 'qwen2.5-1.5b' && (
+                              {model.id === hw.recommendedModelId && (
                                 <span className="text-[10px] font-medium text-[var(--studio-muted)]">Recommended</span>
                               )}
                             </div>
@@ -664,7 +670,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                           </div>
                           <div className="text-[11px] text-[var(--studio-muted)] pt-2 border-t border-[var(--studio-border)]">
                             Download {model.totalRequiredDisplay || model.sizeDisplay} · Min {model.minRamGB || 4} GB RAM
-                            {model.installed ? ' · Installed' : ''}
+                            {model.installed ? ' · Installed' : model.partialBytes > 0 ? ' · ' + Math.round(model.partialBytes / 1048576) + ' MB saved' : ''}
                           </div>
                         </button>
                       );
@@ -690,8 +696,9 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                                 key={model.id}
                                 type="button"
                                 aria-pressed={selected}
-                                disabled={operation.active}
+                                disabled={operation.active || operation.status === 'paused' || model.compatible === false}
                                 onClick={() => {
+                                  modelTouched.current = true;
                                   setSelectedModelId(model.id);
                                   setHealthVerifiedModelId(null);
                                 }}
@@ -852,6 +859,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                   );
                 })}
               </div>
+              <SetupMicrophoneCheck settings={settings} onUpdateSettings={onUpdateSettings} />
             </section>
           )}
 
@@ -922,7 +930,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                         <div className="w-full h-2 rounded-full bg-[var(--studio-surface-3)] overflow-hidden">
                           <div
                             className="h-full bg-[var(--studio-accent)] transition-all duration-200"
-                            style={{ width: `${Math.max(4, Math.min(100, operation.percent))}%` }}
+                            style={{ width: `${Math.max(0, Math.min(100, operation.percent))}%` }}
                           />
                         </div>
                       )}
@@ -980,6 +988,9 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
         </div>
       </main>
 
+      {actionError && <div className="shrink-0 px-6 py-2 text-xs bg-[var(--studio-vermilion-soft)] text-[var(--studio-vermilion)]" role="alert">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3"><span>{actionError}</span><button type="button" onClick={() => { setActionError(''); void refreshAll(); }} className="underline shrink-0">Refresh status</button></div>
+      </div>}
       {/* Permanently Visible Sticky Footer */}
       <footer className="shrink-0 border-t border-[var(--studio-border)] bg-[var(--studio-surface)] px-6 py-3.5">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
@@ -987,7 +998,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             {step > 0 && (
               <button
                 type="button"
-                disabled={operation.active || cloudBusy}
+                disabled={operation.active || launching || cloudBusy}
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
                 className="desktop-btn-secondary"
               >
@@ -1001,7 +1012,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
             {mode !== 'builtin' && step === 3 && !isLocalReady && (
               <button
                 type="button"
-                disabled={operation.active || cloudBusy}
+                disabled={operation.active || launching || cloudBusy}
                 onClick={() => void finishSetup('builtin')}
                 className="desktop-btn-secondary"
               >

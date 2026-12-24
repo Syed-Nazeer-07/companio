@@ -94,3 +94,20 @@ test('missing MediaRecorder stop event settles with actionable error instead of 
   assert.equal(observed.stops,1);
   assert.ok(observed.released>=1);
 });
+
+test('cancelling while microphone permission is pending settles immediately and releases any late stream', async()=>{
+ let grant, released=0;
+ const out={};
+ vm.runInNewContext(js,{
+   exports:out,require:loadDependency,Float32Array,Uint8Array,DataView,Math,Number,Error,
+   MediaRecorder:class {},window:{},navigator:{mediaDevices:{getUserMedia:()=>new Promise(resolve=>{grant=resolve;})}},
+   setTimeout,clearTimeout,setInterval,clearInterval,Promise,Date,Blob
+ });
+ const recorder = new out.LocalWhisperRecorder();
+ const pending = recorder.capture();
+ recorder.cancel();
+ await assert.rejects(pending,/cancelled/);
+ grant({getTracks:()=>[{stop(){released++;}}]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(released,1);
+});

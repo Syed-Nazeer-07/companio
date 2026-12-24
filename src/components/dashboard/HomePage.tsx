@@ -57,7 +57,7 @@ export const HomePage: React.FC<Props> = ({ settings, onNavigate, onLaunchOverla
   const provider = settings.ai.provider;
   const modelLabel = provider === 'mock' ? 'Basic commands'
     : provider === 'auto' || provider === 'managed_local'
-      ? status?.ready ? 'Local AI · ' + (status.activeModel?.name || status.activeModelId || 'Ready') : 'Local AI not ready'
+      ? status?.ready ? (status.inferenceVerified ? 'Local AI · ' + (status.activeModel?.name || status.activeModelId || 'Ready') : 'Local AI installed · Test in Settings') : 'Local AI not ready'
       : provider === 'local' ? 'External local AI' : 'Cloud AI · ' + provider;
   const download = progress?.operation || progress || status?.operation;
   const downloading = download && ['downloading_runtime', 'extracting_runtime', 'downloading_model', 'verifying_checksum', 'testing_inference', 'paused', 'downloading', 'verifying', 'starting'].includes(download.status || download.stage);

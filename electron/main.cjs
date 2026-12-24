@@ -36,6 +36,7 @@ const { createStartupController } = require('./automation/startupController.cjs'
 const { planCompanionMove } = require('./automation/companionMovement.cjs');
 const { registerSingleInstance } = require('./automation/singleInstance.cjs');
 const { createDebouncedWork } = require('./automation/debouncedWork.cjs');
+const { hasCompletedSetup, shouldOpenSetup, markSetupComplete } = require('./automation/setupState.cjs');
 const { createActivationGate, validAssistantDraft } = require('./automation/activationGate.cjs');
 const { captureScreenshotWithFallback } = require('./automation/screenshotFallback.cjs');
 const { sanitizeInteractiveRects, shouldIgnoreOverlayMouse, computeOverlayPollDelayMs } = require('./automation/overlayHitTest.cjs');
@@ -405,19 +406,7 @@ async function loadWindowContent(win, viewName) {
 }
 
 function hasExistingUserSetup() {
-  try {
-    const userData = app.getPath('userData');
-    const markers = [
-      path.join(userData, 'managed-ai', 'config.json'),
-      path.join(userData, 'companio_history_v1.json'),
-      path.join(userData, 'companio_memory_v1.json'),
-      path.join(userData, 'companio_secrets_v1.json')
-    ];
-    if (markers.some((p) => fs.existsSync(p))) return true;
-    const manifest = managedModelManager.readInstallerSetupManifest();
-    if (manifest?.isUpgrade === true) return true;
-  } catch {}
-  return false;
+  return hasCompletedSetup(app.getPath('userData'), managedModelManager.readInstallerSetupManifest());
 }
 
 function getCenteredWorkAreaBounds(preferredWidth, preferredHeight, minWidth = 720, minHeight = 520) {
@@ -502,7 +491,7 @@ function createSetupBootstrapperWindow() {
 
   setupWindow.on('closed', () => {
     setupWindow = null;
-    if (INSTALLER_SETUP_MODE && (!overlayWindow || overlayWindow.isDestroyed()) && !app.isQuitting) {
+    if ((!overlayWindow || overlayWindow.isDestroyed()) && !app.isQuitting) {
       app.quit();
     }
   });
@@ -839,6 +828,8 @@ secureHandle('managed-ai-pause', () => managedModelManager.pauseDownload());
 secureHandle('managed-ai-resume', () => managedModelManager.resumeDownload());
 secureHandle('managed-ai-cancel', (_event, options) => managedModelManager.cancelDownload(options || {}));
 secureHandle('managed-ai-repair', async (_event, modelId) => {
+  if (managedModelManager.isOperationActive()) return { success: false, error: 'Wait for the current AI setup to finish.' };
+  if (managedLlmRuntime.getStatus().modelId === modelId) await managedLlmRuntime.stop();
   return await managedModelManager.repairModel(modelId, (progress) => {
     broadcastManagedAiEvent('managed-ai-progress', progress);
   });
@@ -890,13 +881,14 @@ secureHandle('managed-ai-stop', async () => {
   return { success: true };
 });
 secureHandle('managed-ai-health', async () => {
+  if (managedModelManager.isOperationActive()) return { ok: false, verified: false, error: 'Wait for model setup to finish.' };
   const cfg = managedModelManager.getActiveRuntimeConfig();
   if (!cfg) {
     return { ok: false, verified: false, error: 'No managed local AI runtime and model installed yet.' };
   }
   const health = await managedLlmRuntime.verifyHealth(cfg);
   managedModelManager.writeConfig({
-    lastHealthCheck: { ...health, checkedAt: new Date().toISOString() }
+    lastHealthCheck: { ...health, modelId: cfg.modelId, checkedAt: new Date().toISOString() }
   });
   return health;
 });
@@ -1079,7 +1071,17 @@ secureHandle('open-setup-bootstrapper', async () => {
   return true;
 });
 
-secureHandle('complete-setup-bootstrapper', async (_, options = {}) => {
+secureHandle('complete-setup-bootstrapper', async (event, options = {}) => {
+  if (event.sender !== setupWindow?.webContents || managedModelManager.isOperationActive()) return false;
+  if (managedModelManager.job) await managedModelManager.job.catch(() => {});
+  if (managedModelManager.isOperationActive()) return false;
+  try {
+    markSetupComplete(app.getPath('userData'));
+    managedModelManager.consumeInstallerSetupManifest();
+  } catch (error) {
+    console.error('[Companio] Could not persist setup completion:', error.message);
+    return false;
+  }
   const launchDashboard = Boolean(options && options.launchDashboard);
   const launchOverlay = options?.launchOverlay !== false;
   if (launchOverlay && (!overlayWindow || overlayWindow.isDestroyed())) {
@@ -1738,8 +1740,10 @@ app.whenReady().then(async () => {
     return;
   }
 
-  const shouldRunSetupWizard = !SMOKE_TEST && INSTALLER_SETUP_MODE && (FORCE_SETUP_MODE || !hasExistingUserSetup());
-  if (INSTALLER_SETUP_MODE && !shouldRunSetupWizard) {
+  const setupManifest = managedModelManager.readInstallerSetupManifest();
+  const shouldRunSetupWizard = shouldOpenSetup({ userData: app.getPath('userData'), manifest: setupManifest,
+    installer: INSTALLER_SETUP_MODE, force: FORCE_SETUP_MODE, smoke: SMOKE_TEST });
+  if (!shouldRunSetupWizard && hasExistingUserSetup() && setupManifest && !SMOKE_TEST) {
     try { managedModelManager.consumeInstallerSetupManifest(); } catch {}
   }
 
@@ -1753,7 +1757,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      if (shouldRunSetupWizard) {
+      if (shouldRunSetupWizard && !hasExistingUserSetup()) {
         createSetupBootstrapperWindow();
       } else {
         createOverlayWindow();

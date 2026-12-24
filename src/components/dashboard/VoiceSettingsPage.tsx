@@ -350,7 +350,8 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
       },
       settings.voice.recognitionLanguage || 'en-IN',
       settings.overlay.soundEffects,
-      settings.voice.recognitionEngine === 'whisper' ? 'whisper' : settings.voice.recognitionEngine === 'windows' ? 'windows' : 'auto'
+      settings.voice.recognitionEngine === 'whisper' ? 'whisper' : settings.voice.recognitionEngine === 'windows' ? 'windows' : 'auto',
+      { deviceId: settings.voice.microphoneDeviceId, pauseToleranceMs: settings.voice.naturalPauseToleranceMs }
     );
   };
 

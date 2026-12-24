@@ -447,7 +447,7 @@ export const desktopBridge = {
   async getWhisperStatus() {
     const api = getDesktopAPI();
     return api?.getWhisperStatus ? await api.getWhisperStatus() :
-      { supported:false, configured:false, busy:false, executable:null, model:null, message:'Local Whisper requires the Windows desktop app.' };
+      { supported:false, configured:false, multilingual:false, busy:false, executable:null, model:null, message:'Local Whisper requires the Windows desktop app.' };
   },
   async chooseWhisperFile(kind: 'binary' | 'model') {
     const api = getDesktopAPI();

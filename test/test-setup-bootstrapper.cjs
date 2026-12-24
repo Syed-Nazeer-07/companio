@@ -75,3 +75,19 @@ test('ManagedModelManager listModels exposes all 5 catalog models with runtime s
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('pending installation survives partial AI configuration and relaunch; only completion or a legacy upgrade skips setup', () => {
+  const { shouldOpenSetup, markSetupComplete, hasCompletedSetup } = require('../electron/automation/setupState.cjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-pending-setup-'));
+  try {
+    const manifest = {mode:'local_now',isUpgrade:false};
+    fs.mkdirSync(path.join(tmp,'managed-ai'),{recursive:true});
+    fs.writeFileSync(path.join(tmp,'managed-ai','config.json'),'{}');
+    assert.equal(shouldOpenSetup({userData:tmp,manifest,installer:false,force:false,smoke:false}),true);
+    assert.equal(hasCompletedSetup(tmp,{isUpgrade:true}),true);
+    markSetupComplete(tmp);
+    assert.equal(shouldOpenSetup({userData:tmp,manifest,installer:true,force:false,smoke:false}),false);
+    assert.equal(shouldOpenSetup({userData:tmp,manifest,installer:false,force:true,smoke:false}),true);
+    assert.equal(shouldOpenSetup({userData:tmp,manifest,installer:true,force:true,smoke:true}),false);
+  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+});

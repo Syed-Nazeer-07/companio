@@ -335,3 +335,15 @@ test('manual Whisper finish preserves captured audio and recognizes in-flight tr
   assert.deepEqual(seen,['Recorded question']);
   assert.equal(await h.service.finishListening(),undefined);
 });
+
+test('explicit Hindi or Tamil never silently records with English-only recognizer', async () => {
+  let captured = 0;
+  const h = setup({native:true,recorderClass:class { capture(){captured++; throw Error('must not capture');} cancel(){} }});
+  h.api.getWhisperStatus = async () => ({supported:true,configured:true,multilingual:false});
+  const errors=[];
+  await h.service.startListening(()=>{},()=>{},e=>errors.push(e),undefined,undefined,'hi-IN',false,'auto');
+  assert.equal(captured,0);
+  assert.match(errors[0],/Multilingual Base/);
+  await h.service.startListening(()=>{},()=>{},e=>errors.push(e),undefined,undefined,'ta-IN',false,'windows');
+  assert.match(errors[1],/supports English/);
+});
