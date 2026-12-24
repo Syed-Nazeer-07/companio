@@ -23,6 +23,7 @@ import {
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
+import { CLOUD_DEFAULT_MODELS } from '../../services/cloudDefaults';
 
 const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434/v1';
 
@@ -37,14 +38,7 @@ const CLOUD_PROVIDER_LIST: CloudProviderId[] = [
   'custom_openai'
 ];
 
-const CLOUD_DEFAULT_MODELS: Record<CloudProviderId, string> = {
-  openai: 'gpt-4o-mini',
-  gemini: 'gemini-2.0-flash',
-  anthropic: 'claude-3-5-haiku-latest',
-  groq: 'llama-3.3-70b-versatile',
-  openrouter: 'openai/gpt-4o-mini',
-  custom_openai: 'gpt-4o-mini'
-};
+
 
 interface Props {
   settings: AppSettings;

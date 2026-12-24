@@ -373,11 +373,33 @@
   color: var(--studio-ink);
 }
 
-.setup-card {
-  background: var(--studio-surface);
-  border: 1px solid var(--studio-border);
-  box-shadow: var(--studio-shadow);
-}
+.setup-column { max-width: 620px; margin: 0 auto; padding: 36px 24px; display: grid; gap: 14px; }
+.setup-column header img { width: 40px; height: 40px; }
+.setup-column h1 { margin-top: 14px; font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.setup-column header p, .setup-panel p, .setup-column small { color: var(--studio-muted); }
+.setup-column section { border: 1px solid var(--studio-border); border-radius: 16px; background: var(--studio-surface); }
+.setup-column small { display: block; font-size: 12px; font-weight: 500; line-height: 1.5; }
+.setup-pick { padding: 18px; display: grid; gap: 12px; }
+.setup-pick-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.setup-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.setup-progress span { flex: 1; }
+.setup-bar { width: 100%; height: 6px; border-radius: 99px; overflow: hidden; background: var(--studio-surface-2); }
+.setup-bar i { display: block; height: 100%; background: var(--studio-accent); transition: width .2s; }
+.setup-ok, .setup-bad { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.setup-column .setup-ok { color: var(--studio-success); }
+.setup-column .setup-bad { color: var(--studio-vermilion); }
+.setup-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; text-align: left; cursor: pointer; }
+.setup-row[aria-expanded="true"] svg { transform: rotate(180deg); }
+.setup-panel { display: grid; gap: 10px; padding: 0 18px 18px; font-size: 12px; }
+.setup-panel select, .setup-panel input[type="text"], .setup-panel input[type="url"], .setup-panel input[type="password"] { width: 100%; border: 1px solid var(--studio-border); border-radius: 10px; background: var(--studio-bg); color: var(--studio-ink); padding: 9px 12px; }
+.setup-model { border: 1px solid var(--studio-border); border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer; }
+.setup-model[aria-checked="true"], .setup-pets [aria-checked="true"] { border-color: var(--studio-ink); background: var(--studio-surface-2); }
+.setup-model:disabled { opacity: .5; cursor: not-allowed; }
+.setup-pets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.setup-pets button { display: grid; justify-items: center; border: 1px solid var(--studio-border); border-radius: 12px; padding: 8px; cursor: pointer; }
+.setup-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--studio-border); background: var(--studio-surface); font-size: 13px; }
+.setup-footer label { display: flex; align-items: center; gap: 10px; }
 
 /* ===========================
    Character Reactions & GPU Idle Animations

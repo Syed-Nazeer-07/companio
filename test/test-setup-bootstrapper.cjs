@@ -9,7 +9,7 @@ const { ManagedModelManager, MODEL_CATALOG } = require('../electron/automation/m
 
 const root = path.join(__dirname, '..');
 
-test('Sequential 4-step setup wizard handles upgrade skipping, workArea bounds, tiers, authoritative operation state, and non-vision filtering', () => {
+test('One-screen setup handles upgrade skipping, workArea bounds, tiers, authoritative operation state, and non-vision filtering', () => {
   const mainSrc = fs.readFileSync(path.join(root, 'electron/main.cjs'), 'utf8');
   assert.match(mainSrc, /INSTALLER_SETUP_MODE\s*=\s*process\.argv\.includes\('--installer-setup'\)/);
   assert.match(mainSrc, /hasExistingUserSetup/);
@@ -25,17 +25,15 @@ test('Sequential 4-step setup wizard handles upgrade skipping, workArea bounds, 
   assert.match(preloadSrc, /completeSetupBootstrapper:\s*\(options\)\s*=>\s*ipcRenderer\.invoke\('complete-setup-bootstrapper',\s*options\)/);
 
   const viewSrc = fs.readFileSync(path.join(root, 'src/components/onboarding/SetupBootstrapperView.tsx'), 'utf8');
-  for (const stepLabel of ['Welcome', 'Choose intelligence', 'Appearance', 'Install and launch']) {
-    assert.ok(viewSrc.includes(stepLabel), `Missing sequential wizard step: ${stepLabel}`);
+  for (const section of ['Set up Companio', 'Recommended for this PC', 'Other models', 'Cloud AI for harder tasks', 'Personalise', 'Skip for now']) {
+    assert.ok(viewSrc.includes(section), `Missing setup section: ${section}`);
   }
-  for (const modeLabel of ['Local AI', 'Cloud AI', 'Continue without AI']) {
-    assert.ok(viewSrc.includes(modeLabel), `Missing mode option: ${modeLabel}`);
-  }
+  assert.doesNotMatch(viewSrc, /WIZARD_STEPS/);
   // Excludes vision models from conversational setup tiers & renders independent scroll + sticky footer
   assert.match(viewSrc, /filter\(\(m:\s*any\)\s*=>\s*!m\.multimodal\)/);
   assert.match(viewSrc, /h-screen w-screen flex flex-col overflow-hidden/);
   assert.match(viewSrc, /data-setup-scroll-body="true"/);
-  assert.match(viewSrc, /More models \(Advanced\)/);
+  assert.match(viewSrc, /role="radiogroup" aria-label="Local models"/);
   assert.match(viewSrc, /operation\.pausable/);
   assert.match(viewSrc, /operation\.status\s*===\s*'paused'/);
   assert.match(viewSrc, /setCloudAiKey/);

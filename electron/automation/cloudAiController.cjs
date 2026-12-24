@@ -4,13 +4,33 @@ const { CLOUD_PROVIDERS } = require('./secretStore.cjs');
 const { proposeActions } = require('./localActionPlanner.cjs');
 
 const DEFAULT_MODELS = Object.freeze({
-  openai: 'gpt-4o-mini',
-  gemini: 'gemini-2.0-flash',
-  anthropic: 'claude-3-5-haiku-latest',
-  groq: 'llama-3.3-70b-versatile',
-  openrouter: 'openai/gpt-4o-mini',
-  custom_openai: 'gpt-4o-mini'
+  openai: 'gpt-6-luna',
+  gemini: 'gemini-3.5-flash-lite',
+  anthropic: 'claude-haiku-5-5',
+  groq: 'openai/gpt-oss-120b',
+  openrouter: 'openai/gpt-6-luna',
+  custom_openai: 'gpt-6-luna'
 });
+
+// Earlier defaults that providers have shut down or deprecated. Saved settings move to the current
+// default. Custom endpoints are left alone because the user's own server decides what it serves.
+const RETIRED_MODELS = Object.freeze({
+  openai: ['gpt-4o-mini'],
+  gemini: ['gemini-2.0-flash', 'gemini-2.5-flash'],
+  anthropic: ['claude-3-5-haiku-latest'],
+  groq: ['llama-3.3-70b-versatile'],
+  openrouter: ['openai/gpt-4o-mini']
+});
+
+function resolveModel(provider, requested) {
+  const model = typeof requested === 'string' ? requested.trim() : '';
+  if (!model || RETIRED_MODELS[provider]?.includes(model)) return DEFAULT_MODELS[provider];
+  return model;
+}
+
+// Current models think before answering and that counts against the output limit, so a small
+// limit can produce an empty reply. This is a ceiling, not an amount that gets billed.
+const MIN_OUTPUT_TOKENS = 1024;
 
 const OPENAI_COMPAT_ENDPOINTS = Object.freeze({
   openai: 'https://api.openai.com/v1/chat/completions',
@@ -131,9 +151,7 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
     if (!apiKey) {
       throw new Error(`No encrypted ${provider} API key configured. Save a key in AI Intelligence settings first.`);
     }
-    const model = options.model && typeof options.model === 'string' && options.model.trim()
-      ? validateText(options.model, 'model name', 120)
-      : DEFAULT_MODELS[provider];
+    const model = validateText(resolveModel(provider, options.model), 'model name', 120);
     const prompt = validateText(options.prompt, 'message', 4000);
     const systemPrompt = options.systemPrompt == null
       ? 'You are Companio, a helpful Windows desktop companion. Be concise and accurate. Do not claim to have performed a computer action.'
@@ -160,11 +178,13 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
           ? { 'HTTP-Referer': 'https://companio7.vercel.app', 'X-Title': 'Companio' }
           : {})
       };
+      const outputLimit = Math.max(maxTokens, MIN_OUTPUT_TOKENS);
       const body = {
         model,
         messages: [{ role: 'system', content: systemPrompt }, ...turns, { role: 'user', content: prompt }],
-        temperature: Math.min(2, temperature),
-        max_tokens: maxTokens,
+        ...(provider === 'openai'
+          ? { max_completion_tokens: outputLimit, ...(model.startsWith('gpt-6') ? { reasoning_effort: 'none' } : {}) }
+          : { temperature: Math.min(2, temperature), max_tokens: outputLimit }),
         ...(options.jsonMode === true ? { response_format: { type: 'json_object' } } : {})
       };
       const data = await fetchCloudJson(endpoint, {
@@ -187,7 +207,7 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
           contents,
           generationConfig: {
             temperature: Math.min(2, temperature),
-            maxOutputTokens: maxTokens,
+            maxOutputTokens: Math.max(maxTokens, MIN_OUTPUT_TOKENS),
             ...(options.jsonMode === true ? { responseMimeType: 'application/json' } : {})
           }
         })
@@ -205,8 +225,7 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
           model,
           system: systemPrompt,
           messages: [...turns, { role: 'user', content: prompt }],
-          temperature: Math.min(1, temperature),
-          max_tokens: maxTokens
+          max_tokens: Math.max(maxTokens, MIN_OUTPUT_TOKENS)
         })
       }, 45000, fetchImpl, apiKey);
       reply = data?.content?.find(b => b?.type === 'text')?.text;
@@ -251,7 +270,7 @@ async function testCloudConnection(options = {}, deps = {}) {
   return {
     success: res.success,
     provider,
-    model: res.model || options.model || DEFAULT_MODELS[provider] || '',
+    model: res.model || resolveModel(provider, options.model) || '',
     latencyMs: Date.now() - started,
     ...(res.reply ? { reply: res.reply } : {}),
     ...(res.error ? { error: res.error } : {})
@@ -260,6 +279,8 @@ async function testCloudConnection(options = {}, deps = {}) {
 
 module.exports = {
   DEFAULT_MODELS,
+  RETIRED_MODELS,
+  resolveModel,
   redactSecret,
   validateCustomHttpsEndpoint,
   chatCloud,

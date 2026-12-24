@@ -79,7 +79,7 @@ test('cloudAiController talks only to official endpoints, redacts secrets, and e
       }
     );
     assert.equal(reply.success, true);
-    assert.match(calledUrl, /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.0-flash:generateContent$/);
+    assert.match(calledUrl, /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
     assert.equal(calledHeaders['x-goog-api-key'], 'AIzaSyTestSecretKeyValue12345');
     assert.ok(!calledUrl.includes('AIza'));
 
@@ -160,4 +160,18 @@ test('expanded cloud providers (Groq, OpenRouter, custom HTTPS) block SSRF and r
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('cloud defaults are current, shared with the interface, and retired names move forward', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { DEFAULT_MODELS, RETIRED_MODELS, resolveModel } = require('../electron/automation/cloudAiController.cjs');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'src/services/cloudDefaults.ts'), 'utf8');
+  for (const [provider, model] of Object.entries(DEFAULT_MODELS)) {
+    assert.ok(ui.includes(`${provider}: '${model}'`), `interface default differs for ${provider}`);
+    for (const retired of RETIRED_MODELS[provider] || []) assert.equal(resolveModel(provider, retired), model);
+    assert.ok(!(RETIRED_MODELS[provider] || []).includes(model), `${provider} default is retired`);
+  }
+  assert.equal(resolveModel('openai', 'my-own-model'), 'my-own-model');
+  assert.equal(resolveModel('custom_openai', 'gpt-4o-mini'), 'gpt-4o-mini');
 });
