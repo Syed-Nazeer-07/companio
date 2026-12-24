@@ -438,6 +438,13 @@ class ManagedLlmRuntime {
     }
     const operation = { controller: new AbortController(), done: null };
     this.chatOperation = operation;
+    // The native computer-task session can cancel only its own generation.
+    const external = options.signal instanceof AbortSignal ? options.signal : null;
+    const cancelOwned = () => operation.controller.abort();
+    if (external) {
+      external.addEventListener('abort', cancelOwned, { once: true });
+      if (external.aborted) cancelOwned();
+    }
     operation.done = (async () => {
       if (prior) await prior.done.catch(() => {});
       if (operation.controller.signal.aborted) return { success: false, cancelled: true, error: 'Local AI generation cancelled.' };
@@ -446,6 +453,7 @@ class ManagedLlmRuntime {
     try {
       return await operation.done;
     } finally {
+      external?.removeEventListener('abort', cancelOwned);
       if (this.chatOperation === operation) this.chatOperation = null;
       this.#resetInactivityTimer();
     }

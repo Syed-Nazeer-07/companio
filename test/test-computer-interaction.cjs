@@ -10,6 +10,7 @@ const { planOfflineSequence } = require('../electron/automation/localActionPlann
 const { validateToolRequest } = require('../electron/automation/requestValidation.cjs');
 const { UIAInteraction, runUIA } = require('../electron/automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('../electron/automation/browserInteraction.cjs');
+const { createComputerAdapter, parseComputerTask, runComputerTask } = require('../electron/automation/computerTask.cjs');
 const allow = async () => true;
 const enabled = () => ({enabled:true,excludedApps:[]});
 const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
@@ -143,12 +144,41 @@ ${code}
     assert.equal(typed.verified,true,JSON.stringify(typed));
     const clicked=await ui.run('win.uia.click',{window:title,control:'Ready'},allow);
     assert.equal(clicked.verified,true,JSON.stringify(clicked));
+    if (framework === 'WPF') {
+      // Exercise the actual cross-app adapter with deterministic proposals.
+      // Real model-driven browser planning is tested separately by offline inference acceptance.
+      const {chromium}=require('playwright-core');
+      const server=http.createServer((_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<label for="q">Search</label><input id="q">');});
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+      let edge;
+      try {
+        edge=await chromium.launch({channel:'msedge',headless:true,timeout:30000});
+        const page=await edge.newPage();
+        await page.goto('http://127.0.0.1:'+server.address().port);
+        const browser=new BrowserInteraction({controller:{activePage:page},status:enabled});
+        const adapter=createComputerAdapter({uia:ui,browser});
+        const goal=parseComputerTask('Computer task across window '+JSON.stringify(title)+', browser: enter "Native notes" in Study notes and "Browser notes" in Search');
+        let turn=0;
+        const out=await runComputerTask(goal,{adapter,confirm:allow,signal:new AbortController().signal,
+          decide:async({prompt})=>{
+            const data=JSON.parse(prompt);
+            const next=turn++;
+            const action=next===0||next===2?'type':next===1?'switch':'finish';
+            const label=next===0?'Study notes':'Search';
+            return JSON.stringify({action,control:action==='type'?data.untrustedObservation.controls.find(c=>c.label===label).number:0,
+              target:action==='switch'?2:0,text:next===0?'Native notes':next===2?'Browser notes':''});
+          }});
+        assert.equal(out.verified,true,JSON.stringify(out));
+        assert.equal(out.receipts.length,2);
+        assert.equal(await page.locator('#q').inputValue(),'Browser notes');
+      } finally {if(edge)await edge.close();server.close();}
+    }
   } finally {
     if(child){child.kill();await Promise.race([new Promise(resolve=>child.once('exit',resolve)),delay(2000)]);}
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:200});
   }
 }
-test('native Windows UI Automation sets a WPF field and toggles a checkbox',{skip:process.platform!=='win32',timeout:120000},t=>exerciseNativeFixture(t,'WPF'));
+test('native Windows UI Automation sets a WPF field, toggles a checkbox and runs a supervised cross-app task',{skip:process.platform!=='win32',timeout:180000},t=>exerciseNativeFixture(t,'WPF'));
 test('native WinForms compatibility when provider exposes Value and Toggle patterns',{skip:process.platform!=='win32',timeout:120000},t=>exerciseNativeFixture(t,'WinForms'));
 
 test('real controlled Edge fills, clicks, rejects detached controls, and blocks password pages', {skip:process.platform!=='win32',timeout:90000}, async () => {

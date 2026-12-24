@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const http = require('node:http');
 const zlib = require('node:zlib');
 const { performance } = require('node:perf_hooks');
 const { WhisperSpeechController, validateWave } = require('../electron/automation/whisperSpeech.cjs');
@@ -42,6 +43,43 @@ async function voice(userData) {
   } finally {
     controller.cancel();
   }
+}
+
+async function exerciseManagedComputerTask(runtime,config) {
+  const {chromium}=require('playwright-core');
+  const {BrowserInteraction}=require('../electron/automation/browserInteraction.cjs');
+  const {UIAInteraction}=require('../electron/automation/uiaInteraction.cjs');
+  const {createComputerAdapter,parseComputerTask,runComputerTask}=require('../electron/automation/computerTask.cjs');
+  const server=http.createServer((_req,res)=>{
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    res.end('<label for="q">Search</label><input id="q"><button id="go" onclick="document.getElementById(\'result\').textContent=document.getElementById(\'q\').value">Go</button><p id="result">Waiting</p>');
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let edge;
+  try {
+    edge=await chromium.launch({channel:'msedge',headless:true,timeout:30000});
+    const page=await edge.newPage();
+    await page.goto('http://127.0.0.1:'+server.address().port);
+    const status=()=>({enabled:true,excludedApps:[]});
+    const browser=new BrowserInteraction({controller:{activePage:page},status});
+    const adapter=createComputerAdapter({uia:new UIAInteraction({status}),browser});
+    const task=parseComputerTask('Computer task in browser: Enter "study session" in the Search field, then click Go.');
+    const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),240000);
+    try{
+      const outcome=await runComputerTask(task,{adapter,signal:abort.signal,
+        confirm:async message=>message!=='Is this task complete?'||await page.locator('#result').innerText()==='study session',
+        decide:async options=>{
+          const r=await runtime.chat({...options,runtimeConfig:config,temperature:0,maxTokens:240,stream:false,timeoutMs:45000});
+          if(!r.success)throw Error(r.error);
+          return r.reply;
+        }
+      });
+      assert.equal(outcome.verified,true,JSON.stringify(outcome));
+      assert.deepEqual(outcome.receipts.map(r=>r.action),['type','click']);
+      assert.equal(await page.locator('#result').innerText(),'study session');
+      return 'real local model planned and verified two real Edge actions';
+    } finally{clearTimeout(timeout);}
+  } finally{if(edge)await edge.close();server.close();}
 }
 
 async function model(userData) {
@@ -86,10 +124,11 @@ async function model(userData) {
     const recovered = await runtime.chat({ ...promptBase, prompt: 'What is 3 plus 3? Reply with only the number.', stream: false });
     assert.equal(recovered.success, true, recovered.error);
     assert.match(norm(recovered.reply), /\b6\b|\bsix\b/);
+    const computerTask = await exerciseManagedComputerTask(runtime,config);
     report({ engine: 'llama.cpp', architecture: process.arch, backend: config.backend, model: config.modelId,
       setupAndHealthMs: setupMs, nonStreamingMs: math.totalMs, streamingMs: streamed.totalMs,
       firstVisibleTokenMs: streamed.ttftMs, measuredGenerationTokensPerSecond: streamed.tokensPerSec,
-      cancellationAndRecovery: 'passed', result: 'passed' });
+      cancellationAndRecovery: 'passed', computerTask, result: 'passed' });
   } finally {
     await runtime.dispose();
   }

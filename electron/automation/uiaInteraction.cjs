@@ -67,7 +67,7 @@ class UIAInteraction {
       if (params.window) { this.snapshot = null; target = await this.target(params.window); controls = await this.scan(target); }
       else {
         const snapshot = this.snapshot; this.snapshot = null;
-        if (!snapshot || snapshot.expires <= this.now()) return fail('Inspect the window first. Control numbers expire after two minutes or after an action.');
+        if (!snapshot || snapshot.expires <= this.now()) return {...fail('Inspect the window first. Control numbers expire after two minutes or after an action.'),retrySafe:true};
         ({ target, controls } = snapshot); this.guard(target);
       }
       const control = choose(controls, params.control, op);
@@ -76,7 +76,7 @@ class UIAInteraction {
       const result = await this.request({ mode: 'action', window: target.windowTitle, target, control, operation: op, text: params.text });
       if (!result.performed || !result.verified) return fail('The control action could not be verified. It may have happened; inspect again before continuing.');
       return { success: true, verified: true, message: op === 'type' ? 'Text entered and field value verified in ' + clean(target.windowTitle) + '.' : 'Control activated; an observable UI change was verified in ' + clean(target.windowTitle) + '.' };
-    } catch (error) { return fail(error.message); }
+    } catch (error) { return {...fail(error.message), ...(error.message === 'Control is no longer uniquely available or its state changed. Inspect again.' ? {retrySafe:true} : {})}; }
   }
 }
 module.exports = { UIAInteraction, runUIA, choose, clean };

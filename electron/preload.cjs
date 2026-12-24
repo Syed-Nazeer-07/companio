@@ -3,6 +3,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 const desktopAPI = {
   // Tool execution
   executeTool: (toolName, params) => ipcRenderer.invoke('execute-tool', { toolName, params }),
+  cancelComputerTask: (runId) => ipcRenderer.invoke('computer-task-cancel',runId),
+  onComputerTaskProgress: (callback) => {
+    const handler = (_event, update) => callback(update);
+    ipcRenderer.on('computer-task-progress', handler);
+    return () => ipcRenderer.removeListener('computer-task-progress', handler);
+  },
 
   // System volume
   getVolume: () => ipcRenderer.invoke('get-volume'),

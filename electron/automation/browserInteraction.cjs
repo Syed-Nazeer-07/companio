@@ -101,10 +101,10 @@ class BrowserInteraction {
         controls = snapshot.controls; this.snapshot = null;
       } else { await this.clear(); controls = await this.scan(page); }
       const c = choose(controls, params.control, op);
-      if (!await confirm(op === 'type' ? 'Replace text in this browser field?' : 'Activate this browser control?', safeAddress(url) + '\n' + clean(c.name || 'Unnamed control') + ' [' + clean(c.role) + ']' + (op === 'type' ? '\nText to enter:\n' + params.text : ''))) return fail('Action cancelled.');
+      if (!await confirm(op === 'type' ? 'Replace text in this browser field?' : 'Activate this browser control?', safeAddress(url) + '\n' + clean(c.name || 'Unnamed control') + ' [' + clean(c.role) + ']' + (c.href ? '\nLink destination: ' + clean(safeAddress(c.href),180) : '') + (op === 'type' ? '\nText to enter:\n' + params.text : ''))) return fail('Action cancelled.');
       await this.guard(page, url);
       const fresh = await metadata(c.handle);
-      if (!allowed(fresh) || fingerprint(fresh) !== fingerprint(c) || !fresh.ops.includes(op)) return fail('The browser control changed. Inspect again.');
+      if (!allowed(fresh) || fingerprint(fresh) !== fingerprint(c) || !fresh.ops.includes(op)) return {...fail('The browser control changed before activation. Inspect again.'),retrySafe:true};
       if (op === 'type') {
         // Playwright fills the exact observed element, not the foreground window.
         await c.handle.fill(params.text, { timeout: 5000 });

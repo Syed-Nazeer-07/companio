@@ -39,7 +39,7 @@ export const ActionApprovalDialog: React.FC<ActionApprovalDialogProps> = ({
         <div className="min-w-0 flex-1">
           <h2 id="companio-approval-title" className="text-sm font-bold">Review this task</h2>
           <p id="companio-approval-description" className="mt-0.5 text-[11px] leading-relaxed text-zinc-600">
-            Nothing has run yet. Review these actions before proceeding.
+            {plan.steps.some(step => step.tool === 'win.agent.run') ? 'Review the scope. Companio will ask before each action.' : 'Nothing has run yet. Review these actions before proceeding.'}
           </p>
         </div>
         <button type="button" onClick={onCancel} aria-label="Cancel actions"
@@ -70,7 +70,7 @@ export const ActionApprovalDialog: React.FC<ActionApprovalDialogProps> = ({
           </li>
         ))}
       </ol>
-      <p className="px-4 pb-2 text-[10px] leading-relaxed text-zinc-600">Actions run in order. A failed or unverified action stops the remaining steps; Windows launch requests only verify handoff.</p>
+      <p className="px-4 pb-2 text-[10px] leading-relaxed text-zinc-600">{plan.steps.some(step => step.tool === 'win.agent.run') ? 'Local AI only. Up to six actions. You must confirm the final outcome.' : 'Actions run in order. A failed or unverified action stops the remaining steps; Windows launch requests only verify handoff.'}</p>
       <footer className="flex gap-2 border-t border-zinc-200 bg-white p-3">
         <button type="button" autoFocus onClick={onCancel}
           className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-800 focus-visible:ring-offset-1">
@@ -79,7 +79,7 @@ export const ActionApprovalDialog: React.FC<ActionApprovalDialogProps> = ({
         <button type="button" onClick={onApprove}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2.5 text-xs font-bold text-white hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-800 focus-visible:ring-offset-1">
           <Play size={13} aria-hidden="true" />
-          Run {plan.steps.length} {plan.steps.length === 1 ? 'action' : 'actions'}
+          {plan.steps.some(step => step.tool === 'win.agent.run') ? 'Start reviewed task' : 'Run ' + plan.steps.length + (plan.steps.length === 1 ? ' action' : ' actions')}
         </button>
       </footer>
     </section>

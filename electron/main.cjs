@@ -10,6 +10,7 @@ const { DefaultBrowserController } = require('./automation/defaultBrowserControl
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { TOOL: COMPUTER_TASK_TOOL, MAX_DURATION: COMPUTER_TASK_TIMEOUT, parseComputerTask, createComputerAdapter, runComputerTask } = require('./automation/computerTask.cjs');
 const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
 const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('./automation/browserInteraction.cjs');
@@ -584,6 +585,31 @@ function registerHotkeys(requested = currentShortcut) {
 // IPC Handlers
 // All renderers share one native action lease, including confirmation dialogs.
 let nativeActionBusy = false;
+let activeComputerTask = null;
+async function reviewComputerInteraction(event, message, detail, signal) {
+  if (signal?.aborted || event.sender.isDestroyed()) return false;
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  const timeout = setTimeout(stop, 30000);
+  signal?.addEventListener('abort', stop, { once: true });
+  if (signal?.aborted) stop();
+  try {
+    if (abort.signal.aborted) return false;
+    const result = await Promise.race([
+      dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+        type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
+        title: 'Review computer interaction', message, detail, signal: abort.signal
+      }),
+      new Promise(resolve => abort.signal.addEventListener('abort', () => resolve({ response: 0 }), { once: true }))
+    ]);
+    return !abort.signal.aborted && !event.sender.isDestroyed() && result.response === 1;
+  } finally { clearTimeout(timeout); signal?.removeEventListener('abort', stop); }
+}
+secureHandle('computer-task-cancel', (event, runId) => {
+  if (!activeComputerTask || activeComputerTask.owner !== event.sender.id || activeComputerTask.runId !== runId) return {success:false,cancelled:false};
+  activeComputerTask.controller.abort();
+  return {success:true,cancelled:true};
+});
 secureHandle('execute-tool', async (event, payload) => {
   const validated = validateToolRequest(payload);
   if (!validated.success) return { success: false, verified: false, error: validated.error };
@@ -591,23 +617,39 @@ secureHandle('execute-tool', async (event, payload) => {
   if (nativeActionBusy) return { success: false, verified: false, error: 'Another desktop action is still running. Wait for it to finish.' };
   nativeActionBusy = true;
   try {
+  if (toolName === COMPUTER_TASK_TOOL) {
+    const cfg = managedModelManager.getActiveRuntimeConfig();
+    if (!cfg || managedModelManager.isOperationActive()) return {success:false,verified:false,error:'Install and activate Managed Local AI in Settings before starting a computer task.'};
+    if (!screenContextController.getStatus().enabled) return {success:false,verified:false,error:'Enable Screen awareness before starting a computer task.'};
+    const controller = new AbortController();
+    const runId = params.runId || 'direct';
+    const session = {owner:event.sender.id,runId,controller};
+    activeComputerTask = session;
+    const stop = () => controller.abort();
+    const timeout = setTimeout(stop, COMPUTER_TASK_TIMEOUT);
+    event.sender.once('destroyed', stop);
+    try {
+      const adapter = createComputerAdapter({uia:uiaInteraction,browser:browserInteraction});
+      return await runComputerTask(parseComputerTask(params.request), {
+        adapter,signal:controller.signal,
+        confirm:(message,detail)=>reviewComputerInteraction(event,message,detail,controller.signal),
+        progress:update=>{if(!event.sender.isDestroyed())event.sender.send('computer-task-progress',{runId,...update});},
+        decide:async ({prompt,systemPrompt,responseFormat,signal})=>{
+          const result=await managedLlmRuntime.chat({prompt,systemPrompt,responseFormat,signal,runtimeConfig:cfg,temperature:0,maxTokens:240,stream:false,timeoutMs:45000});
+          if(!result.success || !result.reply)throw Error('The managed local model could not plan this step.');
+          return result.reply;
+        }
+      });
+    } finally {
+      clearTimeout(timeout);event.sender.removeListener('destroyed',stop);
+      if(activeComputerTask===session)activeComputerTask=null;
+    }
+  }
   if (Object.hasOwn(INTERACTION_TOOLS, toolName)) {
     const controller = toolName.startsWith('win.') ? uiaInteraction : browserInteraction;
-    return await controller.run(toolName, params, async (message, detail) => {
-      const abort = new AbortController();
-      const timeout = setTimeout(() => abort.abort(), 30000);
-      try {
-        const result = await Promise.race([
-          dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
-            type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
-            title: 'Review computer interaction', message, detail, signal: abort.signal
-          }),
-          new Promise(resolve => abort.signal.addEventListener('abort', () => resolve({ response: 0 }), { once: true }))
-        ]);
-        return !abort.signal.aborted && result.response === 1;
-      } finally { clearTimeout(timeout); }
-    });
+    return await controller.run(toolName, params, (message,detail)=>reviewComputerInteraction(event,message,detail));
   }
+
   if (Object.hasOwn(NEW_TOOLS, toolName)) {
     return await desktopWorkflow.run(toolName, params, async (message, detail) => {
       const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
@@ -1369,6 +1411,7 @@ secureHandle('whisper-cancel', () => whisperSpeech.cancel());
 // Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)
 secureHandle('screen-context-get-status', () => screenContextController.getStatus());
 secureHandle('screen-context-set-config', async (_event, config) => {
+  if(activeComputerTask)activeComputerTask.controller.abort();
   const status = screenContextController.setConfig(config);
   uiaInteraction.snapshot = null;
   await browserInteraction.clear();

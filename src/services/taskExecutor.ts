@@ -12,7 +12,7 @@ export async function runWithActionDeadline<T>(
   signal: AbortSignal
 ): Promise<{kind:'done';value:T}|{kind:'timeout'}|{kind:'cancelled'}|{kind:'error';error:unknown}> {
   if(signal.aborted) return {kind:'cancelled'};
-  if(!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) {
+  if(!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300000) {
     return {kind:'error',error:Error('Invalid action timeout.')};
   }
   let operation:Promise<T>;
@@ -41,12 +41,14 @@ export function actionTimeoutMs(tool:string):number {
   // permission for ordinary app launches or default-browser handoffs.
   if(tool==='browser.youtube.search_and_play')return 90000;
   if(tool==='browser.open_tabs')return 60000;
+  if(tool==='win.agent.run')return 300000;
   if(tool.startsWith('win.uia.')||tool.startsWith('browser.interact.'))return 90000;
   return 30000;
 }
 
 export class TaskExecutor {
   private activeAbortController: AbortController | null = null;
+  private activeComputerTaskId: string | null = null;
   private nativeInFlight: Promise<unknown> | null = null;
   private activePomodoroTimers = new Set<ReturnType<typeof setTimeout>>();
   private activeTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; label: string; minutes: number; endsAt: number }>();
@@ -55,6 +57,7 @@ export class TaskExecutor {
   cancelActiveTask() {
     if (this.activeAbortController && !this.activeAbortController.signal.aborted) {
       this.activeAbortController.abort();
+      if (this.activeComputerTaskId) void desktopBridge.cancelComputerTask?.(this.activeComputerTaskId).catch(() => {});
       return true;
     }
     return false;
@@ -276,11 +279,22 @@ export class TaskExecutor {
           };
         } else {
           const timeout=actionTimeoutMs(step.tool);
+          const isComputerTask = step.tool === 'win.agent.run';
+          const baseDescription = step.description;
+          let unsubscribe = () => {};
+          if (isComputerTask) {
+            this.activeComputerTaskId = plan.id;
+            unsubscribe = desktopBridge.onComputerTaskProgress?.(update => {
+              if (update.runId !== plan.id || signal.aborted) return;
+              step.description = baseDescription + ' — ' + update.stage + ' (' + update.verifiedCount + ' verified)';
+              publish();
+            }) || (() => {});
+          }
           const outcome=await runWithActionDeadline(
             () => {
               // A UI timeout/cancel cannot interrupt a native IPC call. Hold the
               // native lease until the real operation settles, not just the race.
-              const pending = Promise.resolve(desktopBridge.executeTool(step.tool, step.params));
+              const pending = Promise.resolve(desktopBridge.executeTool(step.tool, isComputerTask ? {...step.params,runId:plan.id} : step.params));
               this.nativeInFlight = pending;
               const release = () => { if (this.nativeInFlight === pending) this.nativeInFlight = null; };
               void pending.then(release, release);
@@ -289,6 +303,12 @@ export class TaskExecutor {
             timeout,
             signal
           );
+          unsubscribe();
+          step.description = baseDescription;
+          if (isComputerTask) {
+            if(outcome.kind==='timeout'||outcome.kind==='cancelled') void desktopBridge.cancelComputerTask?.(plan.id).catch(() => {});
+            if(this.activeComputerTaskId===plan.id)this.activeComputerTaskId=null;
+          }
           if(outcome.kind==='done') result=outcome.value;
           else if(outcome.kind==='cancelled'){
             step.status='cancelled';

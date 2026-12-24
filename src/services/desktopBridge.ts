@@ -5,8 +5,12 @@ export type ReleaseCheckResult =
   | { status: 'available'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number; preview: boolean; assetName: string; sizeBytes: number; sha256: string; releaseUrl: string }
   | { status: 'error'; error: string; installedVersion?: string; architecture?: string; checkedAt: number };
 
+export type ComputerTaskProgress = { runId: string; stage: string; verifiedCount: number; turn: number; target: string };
+
 interface CompanioDesktopAPI {
   executeTool: (toolName: string, params: Record<string, any>) => Promise<any>;
+  cancelComputerTask?: (runId: string) => Promise<{ success: boolean; cancelled: boolean }>;
+  onComputerTaskProgress?: (callback: (update: ComputerTaskProgress) => void) => () => void;
   getVolume: () => Promise<any>;
   setVolume: (level: number) => Promise<any>;
   setMute: (mute: boolean) => Promise<any>;
@@ -229,6 +233,15 @@ export const desktopBridge = {
       ? await api.setStartupEnabled(enabled)
       : { success: false, supported: false, enabled: false, error: 'Windows startup settings require the installed desktop app.' };
   },
+  async cancelComputerTask(runId: string) {
+    const api = getDesktopAPI();
+    return api?.cancelComputerTask ? api.cancelComputerTask(runId) : {success:false,cancelled:false};
+  },
+
+  onComputerTaskProgress(callback: (update: ComputerTaskProgress) => void): () => void {
+    return getDesktopAPI()?.onComputerTaskProgress?.(callback) || (() => {});
+  },
+
   async executeTool(toolName: string, params: Record<string, any> = {}) {
     const api = getDesktopAPI();
     if (api) return await api.executeTool(toolName, params);

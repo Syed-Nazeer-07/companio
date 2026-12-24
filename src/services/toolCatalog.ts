@@ -56,6 +56,13 @@ export const TOOL_CATALOG: ToolSchema[] = [
     samplePrompts: ['Open text file "plan.txt"']
   },
   {
+    id: 'win.agent.run', name: 'Supervised computer task', category: 'Windows Apps',
+    description: 'Uses the installed local model to choose and verify actions in explicitly approved windows or the controlled browser.',
+    permissionsRequired: ['Screen awareness','Managed Local AI','Confirmation'],
+    parameters: [{name:'request',type:'string',required:true,description:'Scoped task with a goal'}],
+    samplePrompts: ['Computer task in browser: Enter "computer science" in the Search field, then activate Search.', 'Computer task in window "Calculator": Calculate 3 plus 4.']
+  },
+  {
     id: 'win.uia.inspect', name: 'Inspect window controls', category: 'Windows Apps',
     description: 'Lists available controls in an exact Windows app window using accessibility patterns. Does not read field values.',
     permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'window',type:'string',required:true,description:'Exact window title from List open windows'}],

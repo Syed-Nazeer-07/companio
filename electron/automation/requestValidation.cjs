@@ -1,4 +1,5 @@
 'use strict';
+const { validateComputerTask } = require('./computerTask.cjs');
 const { validateInteraction } = require('./interactionCommands.cjs');
 const { validateDesktopWorkflow } = require('./desktopWorkflow.cjs');
 // Validates all renderer-supplied data before invoking native Windows commands.
@@ -45,6 +46,8 @@ function safeHttpUrl(input) {
 function validateToolRequest(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.toolName !== 'string' || !/^(browser|win)\.[a-z0-9_.]+$/.test(payload.toolName)) return error('Invalid tool request');
   const toolName = payload.toolName;
+  const computerTask = validateComputerTask(toolName, payload.params ?? {});
+  if (computerTask) return computerTask;
   const special = validateDesktopWorkflow(toolName, payload.params ?? {});
   if (special) return special;
   const interaction = validateInteraction(toolName, payload.params ?? {});

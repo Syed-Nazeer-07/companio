@@ -1,6 +1,7 @@
 'use strict';
 
 const { validateToolRequest, safeHttpUrl } = require('./requestValidation.cjs');
+const { parseComputerTask, TOOL: COMPUTER_TASK_TOOL } = require('./computerTask.cjs');
 const localAi = require('./localAiController.cjs');
 const { NEW_TOOLS, parseDesktopWorkflow, describeDesktopWorkflow } = require('./desktopWorkflow.cjs');
 const { INTERACTION_TOOLS, parseInteraction, describeInteraction } = require('./interactionCommands.cjs');
@@ -528,6 +529,14 @@ function planOfflineSequence(options = {}) {
     if (!isPlainObject(options) || typeof options.query !== 'string' ||
         options.query.length > 10000 || !options.query.trim()) {
       throw new Error('Invalid offline action request.');
+    }
+    const computerTask = parseComputerTask(options.query);
+    if (computerTask) {
+      const validated=validateToolRequest({toolName:COMPUTER_TASK_TOOL,params:{request:options.query.trim()}});
+      if(!validated.success)throw Error(validated.error);
+      return {success:true,recognized:true,requiresConfirmation:true,steps:[{
+        tool:COMPUTER_TASK_TOOL,params:validated.params,description:'Run supervised computer task in '+computerTask.scopes.length+' approved target(s) using local AI'
+      }]};
     }
     const parts = splitActionClauses(options.query.trim());
     if (parts.length === 1 && !parseDesktopWorkflow(parts[0]) && !parseInteraction(parts[0])) return { success: false, recognized: false, steps: [] };

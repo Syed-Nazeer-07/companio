@@ -130,3 +130,16 @@ Companio uses a separate Microsoft Edge profile, not the user's default browser 
 Combine up to five exact commands using `then`. For example: `Open controlled browser https://www.wikipedia.org then inspect browser`. Use the actual labels from inspection to build a later workflow. Numbered controls expire after two minutes and after each action; don't reuse stale numbers. If a target changes, consent is denied, a field is protected, or an effect cannot be verified, Companio stops the workflow. Earlier actions are not automatically undone. Never enter secrets through Companio; chat and task receipts are stored locally.
 
 This is a supervised accessibility/DOM interaction foundation, not a universal autonomous agent. Apps must expose supported patterns and browser pages must be in the controlled profile. Generic arbitrary operation, unseen controls, credential entry, system administration and unsupported UI are intentionally excluded.
+
+## Supervised natural-language computer tasks (Phase 6)
+
+Enable Screen awareness and install/activate Managed Local AI in Settings. Open the target windows first; for web tasks use **Open controlled browser https://example.com** (substitute the actual site). The local AI receives only bounded, sanitized control labels/roles/state, not field contents, screenshots or browser cookies. It never sends the observation to a cloud provider.
+
+Try:
+- `Computer task in browser: Enter "computer science" in the Search field, then activate Search.` (use the page's actual visible controls).
+- `Computer task in window "Calculator": Calculate 3 plus 4.` (use the exact open window title; some apps do not expose the necessary controls).
+- `Computer task across window "Your notes window", browser: Enter "lecture notes" into the notes field, then search for "computer science" in the browser.`
+
+Review the goal and approved targets. Companio observes the current target, asks the local model for one next action, validates it against the fresh numbered controls, asks you to approve that exact action, then verifies its outcome. It can switch between up to three explicitly scoped targets. A bounded fresh replan is allowed for an invalid proposal or a stale pre-action target; it will not retry an action whose effect is unknown. Maximum six verified actions, ten proposals and four minutes. Stop cancels future steps; an in-flight OS operation may already have taken effect. The task is reported complete only after you confirm the actual result.
+
+Text must be literal content supplied in your goal. The planner cannot invent commands, selectors, browser destinations or credentials, run shell scripts, send messages, publish, download or make sensitive transactions. No global coordinate clicking or screenshot-driven action is introduced. It cannot interact with unsupported controls, and a changed native window identity or browser origin ends the approved scope. This is supervised local model planning, not a universal autonomous agent. Smaller local models may stop or require a simpler request. Use the exact Phase 5 commands when needed.
