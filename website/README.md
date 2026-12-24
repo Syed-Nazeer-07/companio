@@ -25,4 +25,4 @@ Visit `http://localhost:4173`. No build step is required.
 
 ## Design
 
-The page opens with an illustrated Windows desktop: the day or night artwork is the wallpaper, and the Companio panel plays a simulated volume command. The command examples show each outcome as a small HTML/CSS illustration. Character artwork and app screenshots are intentionally left off the landing page; the original captures remain available as repository assets. Type is locally bundled Manrope (SIL OFL; notices under `assets/fonts`).
+The visual language comes from the waveform in the logo: cobalt colour fields, rounded bars and a peach accent. The hero waveform is HTML and CSS, not an image. It moves during the simulated volume command and settles at 40% when the command completes. Command outcomes are small HTML/CSS illustrations. Character artwork and app screenshots are intentionally left off the landing page; the original captures remain available as repository assets. `assets/social.png` (1200 x 630) is the link preview image. Type is locally bundled Manrope (SIL OFL; notices under `assets/fonts`).

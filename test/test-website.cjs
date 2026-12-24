@@ -49,14 +49,16 @@ test('all internal navigation targets exist, command switcher works cleanly, and
   assert.doesNotMatch(js, /dataset\.screenSrc/);
 });
 
-test('day and night artwork and brand assets are packaged with the site', () => {
+test('waveform artwork, social image and brand assets are packaged with the site', () => {
   const root = path.join(__dirname, '../website');
-  for (const file of ['day.webp', 'night.webp']) {
-    assert.ok(css.includes('assets/' + file));
-    const bytes = fs.readFileSync(path.join(root, 'assets', file));
-    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
-    assert.ok(bytes.length < 300 * 1024, 'Keep each background under 300 KiB');
-  }
+  assert.match(html, /class="bars" aria-hidden="true"/);
+  assert.match(css, /\.hero:has\(\.complete\) \.bars i::before \{ height: 40%/);
+  for (const [, asset] of css.matchAll(/url\("([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(root, asset)), asset);
+  assert.ok(html.includes('content="https://companio7.vercel.app/assets/social.png"'));
+  const social = fs.readFileSync(path.join(root, 'assets/social.png'));
+  assert.equal(social.toString('ascii', 1, 4), 'PNG');
+  assert.deepEqual([social.readUInt32BE(16), social.readUInt32BE(20)], [1200, 630]);
+  assert.ok(social.length < 300 * 1024, 'Keep the social image under 300 KiB');
   assert.equal(fs.readFileSync(path.join(root, 'assets/mark.svg'), 'utf8'),
     fs.readFileSync(path.join(root, '../public/companio-icon.svg'), 'utf8'));
   assert.match(html, /class="theme-toggle"/);
