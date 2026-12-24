@@ -10,10 +10,11 @@ on:
 permissions:
   contents: read
 
-# Every feature commit validates the app. Cancel only obsolete runs on the
-# same branch, keeping the newest check and installer artifacts authoritative.
+# A regular branding/site push must not cancel a native acceptance run
+# gathering installer, ARM64, voice and model evidence. Keep independent
+# concurrency lanes; newer native candidates still supersede older ones.
 concurrency:
-  group: companio-quality-${{ github.workflow }}-${{ github.ref }}
+  group: companio-quality-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')) && 'native' || 'standard' }}
   cancel-in-progress: true
 
 jobs:
@@ -83,7 +84,7 @@ jobs:
   arm64-native-smoke:
     name: Verify packaged Electron on native Windows ARM64
     if: >-
-      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')))
+      github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')))
     needs: [verify, package-preview]
     runs-on: windows-11-arm
     timeout-minutes: 45
@@ -157,7 +158,7 @@ jobs:
   package-preview:
     name: Build unsigned Windows ${{ matrix.arch }} preview
     if: >-
-      github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')))
+      github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')))
     needs: verify
     runs-on: windows-latest
     timeout-minutes: 35
