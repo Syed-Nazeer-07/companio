@@ -16,7 +16,7 @@ export function requiresActionReview(plan: Pick<TaskPlan, 'intent' | 'query' | '
   const sensitive = new Set(['win.recyclebin.empty','win.clipboard.clear','win.system.lock','win.screenshot','win.clipboard.read','utility.notes.clear','utility.memory.forget','utility.memory.clear','browser.close_tab','win.calculator.close','win.apps.open_installed','win.windows.list','win.windows.focus','win.clipboard.write','win.textfile.create','win.textfile.open']);
   // The cloud agent shows its own checklist and asks once before doing anything.
   if (plan.steps.length === 1 && plan.steps[0].tool === 'win.agent.cloud') return false;
-  if (plan.steps.length > 1 || plan.steps.some(step => sensitive.has(step.tool) || step.tool === 'win.agent.run' || step.tool.startsWith('win.uia.') || step.tool.startsWith('browser.interact.'))) return true;
+  if (plan.steps.length > 1 || plan.steps.some(step => sensitive.has(step.tool) || step.tool === 'win.agent.run' || step.tool.startsWith('win.uia.') || step.tool.startsWith('browser.interact.') || step.tool.startsWith('browser.tab.'))) return true;
   if (plan.intent !== 'local_ai_actions' && plan.intent !== 'builtin_sequence') return false;
   if (plan.steps.length !== 1) return true;
   const action = plan.steps[0];

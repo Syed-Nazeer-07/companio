@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Companio tab connector",
+  "version": "1.0.0",
+  "description": "Lets the Companio desktop app read and press controls on a tab you choose to share.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Share this tab with Companio" }
+}

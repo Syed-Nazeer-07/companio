@@ -1,4 +1,6 @@
-// Safe bridge to native desktop capabilities via Electron IPC or web fallback
+
+
+export type BrowserBridgeStatus = { enabled: boolean; connected: boolean; code: string; error?: string };// Safe bridge to native desktop capabilities via Electron IPC or web fallback
 
 export type ReleaseCheckResult =
   | { status: 'current'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number }
@@ -9,6 +11,9 @@ export type ComputerTaskProgress = { runId: string; stage: string; verifiedCount
 
 interface CompanioDesktopAPI {
   executeTool: (toolName: string, params: Record<string, any>) => Promise<any>;
+  getBrowserBridge?: () => Promise<BrowserBridgeStatus>;
+  setBrowserBridge?: (enabled: boolean) => Promise<BrowserBridgeStatus>;
+  openBrowserExtensionFolder?: () => Promise<{ success: boolean }>;
   cancelComputerTask?: (runId: string) => Promise<{ success: boolean; cancelled: boolean }>;
   onComputerTaskProgress?: (callback: (update: ComputerTaskProgress) => void) => () => void;
   getVolume: () => Promise<any>;
@@ -240,6 +245,18 @@ export const desktopBridge = {
 
   onComputerTaskProgress(callback: (update: ComputerTaskProgress) => void): () => void {
     return getDesktopAPI()?.onComputerTaskProgress?.(callback) || (() => {});
+  },
+
+  async getBrowserBridge(): Promise<BrowserBridgeStatus | null> {
+    const api = (window as any).companioDesktop;
+    return api?.getBrowserBridge ? api.getBrowserBridge() : null;
+  },
+  async setBrowserBridge(enabled: boolean): Promise<BrowserBridgeStatus | null> {
+    const api = (window as any).companioDesktop;
+    return api?.setBrowserBridge ? api.setBrowserBridge(enabled) : null;
+  },
+  async openBrowserExtensionFolder(): Promise<void> {
+    await (window as any).companioDesktop?.openBrowserExtensionFolder?.();
   },
 
   async executeTool(toolName: string, params: Record<string, any> = {}) {

@@ -10,6 +10,7 @@ const { DefaultBrowserController } = require('./automation/defaultBrowserControl
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { BrowserBridge, TabInteraction } = require('./automation/browserBridge.cjs');
 const { TOOL: AGENT_TOOL, MAX_DURATION: AGENT_TIMEOUT, runAgent } = require('./automation/agentLoop.cjs');
 const { TOOL: COMPUTER_TASK_TOOL, MAX_DURATION: COMPUTER_TASK_TIMEOUT, parseComputerTask, createComputerAdapter, runComputerTask } = require('./automation/computerTask.cjs');
 const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
@@ -107,6 +108,30 @@ const captureScreenshot = () => captureScreenshotWithFallback({winAppsController
 const screenContextController = new ScreenContextController({ desktopCapturer, screen });
 const uiaInteraction = new UIAInteraction({ status: () => screenContextController.getStatus() });
 const browserInteraction = new BrowserInteraction({ controller: browserController, status: () => screenContextController.getStatus() });
+const browserBridge = new BrowserBridge();
+const tabInteraction = new TabInteraction({ bridge: browserBridge, status: () => screenContextController.getStatus() });
+const BRIDGE_PATH = path.join(app.getPath('userData'), 'companio_browser_bridge.json');
+let bridgeError = '';
+function readBridgeConfig() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(BRIDGE_PATH, 'utf8'));
+    if (/^[a-f0-9]{32}$/.test(saved.code)) return { enabled: saved.enabled === true, code: saved.code };
+  } catch { /* first use */ }
+  return { enabled: false, code: require('node:crypto').randomBytes(16).toString('hex') };
+}
+async function applyBridge(config) {
+  bridgeError = '';
+  try {
+    if (config.enabled) await browserBridge.start(config.code);
+    else await browserBridge.stop();
+  } catch {
+    bridgeError = 'Could not open the local connection. Another program may be using port ' + browserBridge.port + '.';
+  }
+}
+const bridgeStatus = () => {
+  const config = readBridgeConfig();
+  return { enabled: config.enabled, code: config.enabled ? config.code : '', connected: browserBridge.status().connected, ...(bridgeError ? { error: bridgeError } : {}) };
+};
 
 function broadcastManagedAiEvent(channel, payload) {
   for (const win of [dashboardWindow, overlayWindow, setupWindow]) {
@@ -653,7 +678,7 @@ secureHandle('execute-tool', async (event, payload) => {
 
 async function dispatchTool(event, toolName, params, review) {
   if (Object.hasOwn(INTERACTION_TOOLS, toolName)) {
-    const controller = toolName.startsWith('win.') ? uiaInteraction : browserInteraction;
+    const controller = toolName.startsWith('win.') ? uiaInteraction : toolName.startsWith('browser.tab.') ? tabInteraction : browserInteraction;
     return await controller.run(toolName, params, review || ((message,detail)=>reviewComputerInteraction(event,message,detail)));
   }
   if (Object.hasOwn(NEW_TOOLS, toolName)) {
@@ -1451,11 +1476,25 @@ secureHandle('whisper-transcribe', (_event, wav, language = 'en') => {
 secureHandle('whisper-cancel', () => whisperSpeech.cancel());
 
 // Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)
+secureHandle('browser-bridge-status', () => bridgeStatus());
+secureHandle('browser-bridge-set', async (_event, enabled) => {
+  const config = { ...readBridgeConfig(), enabled: enabled === true };
+  fs.writeFileSync(BRIDGE_PATH, JSON.stringify(config), 'utf8');
+  tabInteraction.snapshot = null;
+  await applyBridge(config);
+  return bridgeStatus();
+});
+secureHandle('browser-bridge-open-folder', async () => {
+  const folder = app.isPackaged ? path.join(process.resourcesPath, 'browser-extension') : path.join(__dirname, '..', 'browser-extension');
+  const error = await shell.openPath(folder);
+  return { success: !error };
+});
 secureHandle('screen-context-get-status', () => screenContextController.getStatus());
 secureHandle('screen-context-set-config', async (_event, config) => {
   if(activeComputerTask)activeComputerTask.controller.abort();
   const status = screenContextController.setConfig(config);
   uiaInteraction.snapshot = null;
+  tabInteraction.snapshot = null;
   await browserInteraction.clear();
   return status;
 });
@@ -1577,6 +1616,7 @@ const primaryInstance = registerSingleInstance(app, () => {
 app.commandLine.appendSwitch('enable-speech-dispatcher');
 
 app.whenReady().then(async () => {
+  if (readBridgeConfig().enabled) void applyBridge(readBridgeConfig());
   if (!primaryInstance) return;
   if (process.platform === 'win32') app.setAppUserModelId('com.companio.desktop');
   try {
@@ -1903,6 +1943,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  void browserBridge.stop();
   globalShortcut.unregisterAll();
   stopOverlayHitPolling();
   screenContextController.cancelCapture();

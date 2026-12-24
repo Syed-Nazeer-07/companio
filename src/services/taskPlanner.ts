@@ -225,7 +225,7 @@ export class TaskPlanner {
     const rawCommand = query.trim()
       .replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '')
       .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '');
-    const workflowStart = /^(?:computer\s+task\b|inspect\s+(?:window|browser)\b|open\s+controlled\s+browser\b|click\s+|type\s+into\s+|(?:list|show)\s+(?:(?:my|all)\s+)?(?:installed\s+(?:apps|applications)|(?:open|running)\s+(?:windows|apps))|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard\s*:|create\s+(?:a\s+)?text\s+file\b|open\s+(?:the\s+)?text\s+file\b)/i;
+    const workflowStart = /^(?:computer\s+task\b|inspect\s+(?:window|browser|(?:my\s+)?tab)\b|open\s+controlled\s+browser\b|click\s+|type\s+into\s+|(?:list|show)\s+(?:(?:my|all)\s+)?(?:installed\s+(?:apps|applications)|(?:open|running)\s+(?:windows|apps))|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard\s*:|create\s+(?:a\s+)?text\s+file\b|open\s+(?:the\s+)?text\s+file\b)/i;
     // Direct Office launches are resolved against the actual Start menu, not
     // executable names guessed by an AI.
     const officeApp = rawCommand.match(/^(?:open|launch|start)\s+(?:microsoft\s+)?(word|excel|powerpoint|onenote|teams)[.!?]?$/i);

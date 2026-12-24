@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../../services/defaultSettings';
 import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 import { ReleaseUpdateCard } from './ReleaseUpdateCard';
+import { BrowserConnectCard } from './BrowserConnectCard';
 
 interface Props {
   settings: AppSettings;
@@ -499,6 +500,8 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
       </SectionCard>
 
       {/* Read-only diagnostics */}
+      <BrowserConnectCard />
+
       <SectionCard
         title="Device Diagnostics"
         description="Read-only checks for your installed Windows app."

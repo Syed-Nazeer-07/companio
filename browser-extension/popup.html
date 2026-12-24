@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Companio</title>
+<style>
+  body { width: 260px; margin: 0; padding: 14px; font: 13px/1.4 system-ui, sans-serif; color: #111; background: #fff; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  input, button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; border-radius: 8px; border: 1px solid #c9c9c9; }
+  button { background: #111; color: #fff; border-color: #111; cursor: pointer; }
+  button.quiet { background: #fff; color: #111; }
+  p { margin: 8px 0 0; color: #555; }
+  @media (prefers-color-scheme: dark) { body { background: #000; color: #fff; } input, button.quiet { background: #000; color: #fff; } button { background: #fff; color: #000; } p { color: #aaa; } }
+</style>
+<h1>Share this tab with Companio</h1>
+<input id="code" type="password" placeholder="Pairing code from Companio Settings" autocomplete="off" spellcheck="false">
+<button id="share">Share this tab</button>
+<button id="stop" class="quiet">Stop sharing</button>
+<p id="note">Companio can only touch the tab you share, and only while its own setting is on.</p>
+<script src="popup.js"></script>

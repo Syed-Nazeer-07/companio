@@ -7,7 +7,10 @@ const INTERACTION_TOOLS = Object.freeze({
   'browser.interact.open': ['url'],
   'browser.interact.inspect': [],
   'browser.interact.click': ['control'],
-  'browser.interact.type': ['control', 'text']
+  'browser.interact.type': ['control', 'text'],
+  'browser.tab.inspect': [],
+  'browser.tab.click': ['control'],
+  'browser.tab.type': ['control', 'text']
 });
 const NUMBER = /^[1-9]\d?$/;
 const PROTECTED = /\b(?:password|passcode|pin|otp|secret|credential|recovery phrase|seed phrase|api[ _-]?key|access token|credit card|card number|cvv|banking|sign in|log in|checkout|payment)\b/i;
@@ -43,6 +46,9 @@ function parseInteraction(raw) {
   let m;
   if ((m = s.match(new RegExp('^inspect window (' + Q + ')$', 'i')))) return { tool: 'win.uia.inspect', params: { window: decode(m[1]) } };
   if ((m = s.match(/^open controlled browser (https?:\/\/\S+)$/i))) return { tool: 'browser.interact.open', params: { url: m[1] } };
+  if (/^inspect (?:my )?tab[.!]?$/i.test(s)) return { tool: 'browser.tab.inspect', params: {} };
+  if ((m = s.match(new RegExp('^click tab control ' + C + '$', 'i')))) return { tool: 'browser.tab.click', params: { control: decode(m[1]) } };
+  if ((m = s.match(new RegExp('^type into tab control ' + C + '\\s*:\\s*(' + Q + ')$', 'i')))) return { tool: 'browser.tab.type', params: { control: decode(m[1]), text: decode(m[2]) } };
   if (/^inspect browser[.!]?$/i.test(s)) return { tool: 'browser.interact.inspect', params: {} };
   if ((m = s.match(new RegExp('^click browser control ' + C + '$', 'i')))) return { tool: 'browser.interact.click', params: { control: decode(m[1]) } };
   if ((m = s.match(new RegExp('^type into browser control ' + C + '\\s*:\\s*(' + Q + ')$', 'i')))) return { tool: 'browser.interact.type', params: { control: decode(m[1]), text: decode(m[2]) } };
@@ -53,6 +59,10 @@ function parseInteraction(raw) {
   return null;
 }
 function describeInteraction(tool, p) {
+  if (tool.startsWith('browser.tab.')) {
+    if (tool.endsWith('.inspect')) return 'Inspect your shared browser tab';
+    return (tool.endsWith('.type') ? 'Enter literal text into control ' : 'Press control ') + p.control + ' on your shared tab';
+  }
   if (tool.endsWith('.open')) return 'Open controlled browser: ' + p.url;
   if (tool.endsWith('.inspect')) return 'Inspect ' + (p.window || 'controlled browser') + ' for available controls';
   return (tool.endsWith('.type') ? 'Enter literal text into ' : 'Activate ') + (NUMBER.test(p.control) ? 'control #' : 'control ') + p.control + (p.window ? ' in ' + p.window : ' in the inspected ' + (tool.startsWith('win.') ? 'window' : 'browser'));

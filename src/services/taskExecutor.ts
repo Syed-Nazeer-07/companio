@@ -42,7 +42,7 @@ export function actionTimeoutMs(tool:string):number {
   if(tool==='browser.youtube.search_and_play')return 90000;
   if(tool==='browser.open_tabs')return 60000;
   if(tool==='win.agent.run'||tool==='win.agent.cloud')return 300000;
-  if(tool.startsWith('win.uia.')||tool.startsWith('browser.interact.'))return 90000;
+  if(tool.startsWith('win.uia.')||tool.startsWith('browser.interact.')||tool.startsWith('browser.tab.'))return 90000;
   return 30000;
 }
 

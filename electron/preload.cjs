@@ -185,7 +185,10 @@ const desktopAPI = {
     ipcRenderer.on('sync-state', handler);
     return () => ipcRenderer.removeListener('sync-state', handler);
   },
-  sendStateUpdate: (state) => ipcRenderer.send('sync-state-broadcast', state)
+  sendStateUpdate: (state) => ipcRenderer.send('sync-state-broadcast', state),
+  getBrowserBridge: () => ipcRenderer.invoke('browser-bridge-status'),
+  setBrowserBridge: (enabled) => ipcRenderer.invoke('browser-bridge-set', enabled),
+  openBrowserExtensionFolder: () => ipcRenderer.invoke('browser-bridge-open-folder')
 };
 
 contextBridge.exposeInMainWorld('companioDesktop', desktopAPI);
