@@ -129,13 +129,13 @@ test('all 10 required character states are defined, rendered, and triggered on r
  assert.match(overlaySrc,/setCharacterState\('thinking'\)/);
 });
 
-test('Desktop uses crisp Neutral Light & Graphite Dark design system while checking the waveform website palette', () => {
+test('Desktop uses crisp Neutral Light & Graphite Dark design system while checking the monochrome website palette', () => {
   const desktop = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
   const site = fs.readFileSync(path.join(root, 'website/styles.css'), 'utf8');
   for (const token of ['#f6f7f9', '#111215', '#17191e', '#244df3', '#99bcff']) {
     assert.ok(desktop.includes(token), 'Desktop missing ' + token);
   }
-  for (const token of ['#244df3', '#e6ebff', '#0d1440', '#ffc4ad', '#080c26']) {
+  for (const token of ['#0b0b0c', '#f1f1f3', '#55555e', '#0f0f11', '#f5f5f6']) {
     assert.ok(site.includes(token), 'Website missing ' + token);
   }
   for (const font of ['Manrope', 'Inter']) {
