@@ -126,7 +126,7 @@ kbd:last-child { background: var(--field); color: #fff }
 .commands h2 { font-size: 24px; letter-spacing: -.035em; color: #b9b9c1 }
 .demo-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: center; margin-top: 28px }
 .options { display: grid; justify-items: start }
-.example-option { padding: .1em 0; font-size: clamp(38px, 6vw, 92px); font-weight: 500; letter-spacing: -.06em; line-height: 1.12; text-align: left; color: #6c6c76; transition: color .15s }
+.example-option { padding: .1em 0; font-size: clamp(38px, 5.3vw, 92px); font-weight: 500; letter-spacing: -.06em; line-height: 1.12; text-align: left; color: #6c6c76; transition: color .15s }
 .example-option:hover { color: #b9b9c1 }
 .example-option[aria-pressed=true] { color: #fff }
 .workflow-stage { display: grid; gap: 24px }
@@ -159,8 +159,15 @@ kbd:last-child { background: var(--field); color: #fff }
 .hit i { width: 88px; height: 50px; border-radius: 10px; background: var(--line) }
 .hit span { flex: 1; height: 10px; border-radius: 5px; background: var(--line) }
 .hit:last-child { padding-bottom: 18px }
-.shot { display: flex; align-items: flex-end; gap: 5px; height: 160px; margin-inline: 16px; padding: 24px 16px 0; border-radius: 10px; background: var(--line); overflow: hidden }
-.shot i { flex: 1; height: var(--h); border-radius: 20px 20px 0 0; background: var(--ink) }
+.shot { position: relative; height: 170px; margin-inline: 16px; border-radius: 10px; overflow: hidden; background: linear-gradient(150deg, #8d8d97, #2b2b31) }
+.shot b { position: absolute }
+.app { left: 9%; top: 14%; width: 56%; height: 58%; border-radius: 7px; background: linear-gradient(#c9c9cf 0 14px, transparent 14px), repeating-linear-gradient(transparent 0 11px, #d9d9de 11px 16px) 10px 18px / 72% 64% no-repeat, #fff }
+.app.two { left: 50%; top: 32%; width: 40%; height: 48%; background: linear-gradient(#55555e 0 14px, transparent 14px), #f1f1f3; box-shadow: 0 6px 16px #0006 }
+.dock { left: 0; right: 0; bottom: 0; height: 16px; background: radial-gradient(circle, #0b0b0c 3.5px, #0000 4px) center / 16px 16px no-repeat, #ffffffd9 }
+.frame { --c: #fff; inset: 8px; filter: drop-shadow(0 0 2px #000a); animation: snap .7s cubic-bezier(.2, .8, .2, 1) both;
+  background: linear-gradient(var(--c) 0 0) left top, linear-gradient(var(--c) 0 0) left top, linear-gradient(var(--c) 0 0) right top, linear-gradient(var(--c) 0 0) right top, linear-gradient(var(--c) 0 0) left bottom, linear-gradient(var(--c) 0 0) left bottom, linear-gradient(var(--c) 0 0) right bottom, linear-gradient(var(--c) 0 0) right bottom;
+  background-repeat: no-repeat; background-size: 20px 3px, 3px 20px }
+@keyframes snap { from { inset: -14px; opacity: 0 } }
 .file { display: flex; justify-content: space-between; padding: 14px 18px 18px; font-weight: 700 }
 .file span, .source { color: var(--copy); font-weight: 600 }
 .who { display: flex; align-items: center; gap: 8px }
@@ -241,10 +248,8 @@ h1 span { display: inline-block; animation: rise .8s cubic-bezier(.2, .8, .2, 1)
 .hit { animation: rise .5s both }
 .hit:nth-of-type(4) { animation-delay: .15s }
 .hit:nth-of-type(5) { animation-delay: .3s }
-.shot { position: relative }
-.shot::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 3s infinite }
-@keyframes flash { 6% { opacity: 1 } 20% { opacity: 0 } }
-.shot i { transform-origin: bottom; animation: grow .7s both }
+.shot::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash .6s .6s }
+@keyframes flash { 30% { opacity: .9 } }
 .reply { animation: type 2.4s steps(40) both }
 @keyframes type { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0) } }
 @supports (animation-timeline: view()) {
