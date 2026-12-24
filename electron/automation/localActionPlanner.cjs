@@ -3,6 +3,8 @@
 const { validateToolRequest, safeHttpUrl } = require('./requestValidation.cjs');
 const localAi = require('./localAiController.cjs');
 const { NEW_TOOLS, parseDesktopWorkflow, describeDesktopWorkflow } = require('./desktopWorkflow.cjs');
+const { INTERACTION_TOOLS, parseInteraction, describeInteraction } = require('./interactionCommands.cjs');
+const SPECIAL_TOOLS = {...NEW_TOOLS, ...INTERACTION_TOOLS};
 
 // Deliberately small and non-destructive. A model cannot request PowerShell,
 // screenshots, clipboard access, file mutations, or arbitrary app execution.
@@ -362,7 +364,7 @@ async function proposeActions(options = {}, chatImpl = localAi.chat) {
 
 // Offline compound commands use fixed grammar and the exact same native
 // allowlist/parameter validator. They need neither Ollama nor any API key.
-const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|create|switch|focus|activate|list|ask|summarize|click|navigate|lock|stop|skip)\b))/i;
+const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|create|switch|focus|activate|list|ask|summarize|inspect|click|navigate|lock|stop|skip)\b))/i;
 
 // Do not split command connectors inside quoted filenames or literal text.
 function splitActionClauses(query) {
@@ -387,7 +389,7 @@ function splitActionClauses(query) {
 }
 
 function offlineClause(raw) {
-  const workflow = parseDesktopWorkflow(raw);
+  const workflow = parseInteraction(raw) || parseDesktopWorkflow(raw);
   if (workflow) return workflow;
   const text = raw.trim()
     .replace(/^please\s+/i, '')
@@ -510,7 +512,7 @@ function validateRequestCoverage(query, steps) {
   }
   for (let i=0;i<known.length;i++) {
     if (!known[i]) continue;
-    if (Object.hasOwn(NEW_TOOLS, known[i].tool)) throw Error('Use the direct desktop workflow command instead of a model proposal.');
+    if (Object.hasOwn(SPECIAL_TOOLS, known[i].tool)) throw Error('Use the direct desktop workflow command instead of a model proposal.');
     const expected = validatedAction(known[i]);
     const actual = steps[i];
     if (!actual || expected.tool !== actual.tool ||
@@ -528,7 +530,7 @@ function planOfflineSequence(options = {}) {
       throw new Error('Invalid offline action request.');
     }
     const parts = splitActionClauses(options.query.trim());
-    if (parts.length === 1 && !parseDesktopWorkflow(parts[0])) return { success: false, recognized: false, steps: [] };
+    if (parts.length === 1 && !parseDesktopWorkflow(parts[0]) && !parseInteraction(parts[0])) return { success: false, recognized: false, steps: [] };
     if (parts.length > 5) throw new Error('A workflow can have at most five actions.');
     // Unquoted text could contain a connector that looks like an instruction.
     // Require quotes in compound content-writing requests rather than guessing.
@@ -538,10 +540,10 @@ function planOfflineSequence(options = {}) {
     const steps = parts.map(part => {
       const guessed = offlineClause(part);
       if (!guessed) throw new Error('Part of this workflow is not supported by the built-in engine.');
-      if (Object.hasOwn(NEW_TOOLS, guessed.tool)) {
+      if (Object.hasOwn(SPECIAL_TOOLS, guessed.tool)) {
         const validated = validateToolRequest({ toolName: guessed.tool, params: guessed.params });
         if (!validated.success) throw Error(validated.error);
-        return { tool: guessed.tool, params: validated.params, description: describeDesktopWorkflow(guessed.tool, validated.params) };
+        return { tool: guessed.tool, params: validated.params, description: Object.hasOwn(INTERACTION_TOOLS, guessed.tool) ? describeInteraction(guessed.tool, validated.params) : describeDesktopWorkflow(guessed.tool, validated.params) };
       }
       const action = validatedAction(guessed);
       return { ...action, description: descriptionFor(action) };

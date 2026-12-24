@@ -1,4 +1,5 @@
 'use strict';
+const { validateInteraction } = require('./interactionCommands.cjs');
 const { validateDesktopWorkflow } = require('./desktopWorkflow.cjs');
 // Validates all renderer-supplied data before invoking native Windows commands.
 const texts = {
@@ -46,6 +47,8 @@ function validateToolRequest(payload) {
   const toolName = payload.toolName;
   const special = validateDesktopWorkflow(toolName, payload.params ?? {});
   if (special) return special;
+  const interaction = validateInteraction(toolName, payload.params ?? {});
+  if (interaction) return interaction;
   const input = payload.params == null ? {} : payload.params;
   if (!input || typeof input !== 'object' || Array.isArray(input)) return error('Invalid tool parameters');
   const allowed = new Set([...(texts[toolName] || []), ...Object.keys(numbers[toolName] || {}), ...Object.keys(choices[toolName] || {})]);

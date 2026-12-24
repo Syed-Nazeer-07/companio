@@ -12,7 +12,7 @@ const CHAT_ONLY = new Set([
 ]);
 
 export function isChatOnly(toolId: string): boolean {
-  return toolId.startsWith('utility.') || CHAT_ONLY.has(toolId);
+  return toolId.startsWith('utility.') || toolId.startsWith('win.uia.') || toolId.startsWith('browser.interact.') || CHAT_ONLY.has(toolId);
 }
 
 export function toolMatches(tool: ToolSchema, query: string): boolean {

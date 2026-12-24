@@ -30,7 +30,7 @@ export function getDelightfulSuccessMessage(plan: TaskPlan): string {
   const lines = completed.map((step, index) => {
     if (step.result?.handoffOnly) return (index+1)+'. Sent — '+step.description+' (destination unverified)'+(nativeMessage(step) ? ' — '+nativeMessage(step)!.slice(0,350) : '');
     const detail = nativeMessage(step);
-    return (index+1)+'. Verified — '+step.description+(detail?' — '+detail.slice(0,350):'');
+    return (index+1)+'. Verified — '+step.description+(detail?' — '+(step.tool.endsWith('.inspect') ? detail : detail.slice(0,350)):'');
   });
   return [verified.length+' verified; '+sent.length+' handed off to Windows.', ...lines].join('\n');
 }

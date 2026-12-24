@@ -56,6 +56,48 @@ export const TOOL_CATALOG: ToolSchema[] = [
     samplePrompts: ['Open text file "plan.txt"']
   },
   {
+    id: 'win.uia.inspect', name: 'Inspect window controls', category: 'Windows Apps',
+    description: 'Lists available controls in an exact Windows app window using accessibility patterns. Does not read field values.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'window',type:'string',required:true,description:'Exact window title from List open windows'}],
+    samplePrompts: ['Inspect window "Calculator"']
+  },
+  {
+    id: 'win.uia.click', name: 'Activate window control', category: 'Windows Apps',
+    description: 'Activates an observed button, toggle or selection; checks for an observable change.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'control',type:'string',required:true,description:'Observed control number or exact label'},{name:'window',type:'string',required:false,description:'Exact window title for label-based actions'}],
+    samplePrompts: ['Click control 2', 'Click "Equals" in window "Calculator"']
+  },
+  {
+    id: 'win.uia.type', name: 'Enter text in window control', category: 'Windows Apps',
+    description: 'Replaces text in a supported writable accessibility field and verifies its value.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'control',type:'string',required:true,description:'Observed control number or exact label'},{name:'window',type:'string',required:false,description:'Exact window title for label-based actions'},{name:'text',type:'string',required:true,description:'Literal replacement text'}],
+    samplePrompts: ['Type into control 1: "Lecture notes"']
+  },
+  {
+    id: 'browser.interact.open', name: 'Open controlled browser', category: 'Browser',
+    description: 'Loads the requested HTTP(S) page in Companio’s separate Microsoft Edge profile.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'url',type:'string',required:true,description:'Absolute HTTP(S) URL'}],
+    samplePrompts: ['Open controlled browser https://www.wikipedia.org']
+  },
+  {
+    id: 'browser.interact.inspect', name: 'Inspect browser controls', category: 'Browser',
+    description: 'Observes available links, buttons and supported editable fields on the controlled page.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [],
+    samplePrompts: ['Inspect browser']
+  },
+  {
+    id: 'browser.interact.click', name: 'Click browser control', category: 'Browser',
+    description: 'Clicks an observed DOM element and verifies an observable page change or navigation.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'control',type:'string',required:true,description:'Observed control number or exact label'}],
+    samplePrompts: ['Click browser control 2', 'Click browser control "Search"']
+  },
+  {
+    id: 'browser.interact.type', name: 'Enter text in browser field', category: 'Browser',
+    description: 'Fills a supported text or search field on the controlled page and verifies readback.',
+    permissionsRequired: ['Screen awareness', 'Confirmation'], parameters: [{name:'control',type:'string',required:true,description:'Observed control number or exact label'},{name:'text',type:'string',required:true,description:'Literal replacement text'}],
+    samplePrompts: ['Type into browser control 1: "Artificial intelligence"']
+  },
+  {
     id: 'browser.youtube.open',
     name: 'Open YouTube',
     category: 'Browser',

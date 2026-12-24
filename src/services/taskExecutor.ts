@@ -41,6 +41,7 @@ export function actionTimeoutMs(tool:string):number {
   // permission for ordinary app launches or default-browser handoffs.
   if(tool==='browser.youtube.search_and_play')return 90000;
   if(tool==='browser.open_tabs')return 60000;
+  if(tool.startsWith('win.uia.')||tool.startsWith('browser.interact.'))return 90000;
   return 30000;
 }
 

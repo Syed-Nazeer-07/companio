@@ -205,7 +205,7 @@ export class TaskPlanner {
     const rawCommand = query.trim()
       .replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '')
       .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '');
-    const workflowStart = /^(?:(?:list|show)\s+(?:(?:my|all)\s+)?(?:installed\s+(?:apps|applications)|(?:open|running)\s+(?:windows|apps))|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard\s*:|create\s+(?:a\s+)?text\s+file\b|open\s+(?:the\s+)?text\s+file\b)/i;
+    const workflowStart = /^(?:inspect\s+(?:window|browser)\b|open\s+controlled\s+browser\b|click\s+|type\s+into\s+|(?:list|show)\s+(?:(?:my|all)\s+)?(?:installed\s+(?:apps|applications)|(?:open|running)\s+(?:windows|apps))|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard\s*:|create\s+(?:a\s+)?text\s+file\b|open\s+(?:the\s+)?text\s+file\b)/i;
     // Direct Office launches are resolved against the actual Start menu, not
     // executable names guessed by an AI.
     const officeApp = rawCommand.match(/^(?:open|launch|start)\s+(?:microsoft\s+)?(word|excel|powerpoint|onenote|teams)[.!?]?$/i);
@@ -493,13 +493,13 @@ export class TaskPlanner {
     const explicitAction = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|make|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
-    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
+    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|inspect|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
     if (explicitAction && multiAction) {
       const offline = await desktopBridge.planOfflineSequence({ query: rawCommand });
       if (offline.success && offline.steps?.length && offline.requiresConfirmation === true) {
         return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'excited');
       }
-      if (/\b(?:copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard|(?:create|open)\s+(?:a\s+|the\s+)?text\s+file|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window|(?:list|show)\s+(?:installed\s+apps|open\s+windows))\b/i.test(rawCommand)) {
+      if (/\b(?:inspect\s+(?:window|browser)|open\s+controlled\s+browser|click\s+|type\s+into\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard|(?:create|open)\s+(?:a\s+|the\s+)?text\s+file|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window|(?:list|show)\s+(?:installed\s+apps|open\s+windows))\b/i.test(rawCommand)) {
         throw new Error(offline.error || 'The full desktop workflow is not supported. Nothing was executed.');
       }
       const naturalMulti = interpretBuiltInNaturalCommand(query, recentMsgs);

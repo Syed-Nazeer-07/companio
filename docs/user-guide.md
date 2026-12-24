@@ -100,4 +100,33 @@ Try these commands:
 - `Open Google Docs then copy to clipboard: "Meeting at 10 AM"` — requests a browser launch, then copies the text locally for you to paste. No form submission or cloud sending.
 - `What did you just do?` — reports the most recent saved task receipt, including verified, handed-off, failed and stopped steps.
 
-Use double quotes around literal text in compound commands (JSON-style escapes such as `\n` are supported). The model cannot invent arbitrary paths, window handles, shell commands, or clipboard/file contents for these native actions. Write/app/focus operations require explicit review; generic keyboard clicking, pasting into another app, saving into arbitrary directories, email sending and editing an open Office document are not supported. The app's current desktop screen and cloud access remain governed by separate settings.
+Use double quotes around literal text in compound commands (JSON-style escapes such as `\n` are supported). The model cannot invent arbitrary paths, window handles, shell commands, or clipboard/file contents for these native actions. Write/app/focus operations require explicit review; blind keyboard clicking, arbitrary paste, arbitrary file paths and unrestricted editing or sending are not supported. Phase 5 adds supported accessibility and browser control actions below. The app's current desktop screen and cloud access remain governed by separate settings.
+
+
+## Context-aware computer interaction (Phase 5)
+
+Enable **Screen awareness** in Settings. Use chat to review the plan, then review the exact window/control or page/element in the native confirmation dialog. The AI never gets a general-purpose keyboard, PowerShell or DOM scripting tool.
+
+**Windows apps**
+
+1. Open an app and use `List open windows` to obtain its exact title.
+2. Say or type `Inspect window "Calculator"` (substitute the actual title).
+3. Choose a listed control: `Click control 2` or `Type into control 1: "Review lecture notes"`.
+4. Inspect again after an action, or use a unique exact label: `Click "Equals" in window "Calculator"`.
+
+UI Automation uses Invoke, Toggle, SelectionItem, ExpandCollapse and writable Value patterns. It does not simulate global keystrokes or coordinate clicks. Typing replaces a field's value and checks readback. A click is only reported as verified when a UI change is observed; that does not by itself prove an entire business task succeeded.
+
+**Controlled browser**
+
+1. `Open controlled browser https://www.wikipedia.org`
+2. `Inspect browser`
+3. `Type into browser control "Search Wikipedia": "Computer science"` (use the actual observed label or number).
+4. Inspect again, then `Click browser control 2` (use the newly observed number).
+
+Companio uses a separate Microsoft Edge profile, not the user's default browser session. Browser actions support visible links, buttons, checkboxes, radio buttons and writable text/search fields. Custom widgets, iframe controls, canvas elements, password pages, protected actions and some apps are not supported. The actual control list depends on the live UI.
+
+**Multi-step workflows**
+
+Combine up to five exact commands using `then`. For example: `Open controlled browser https://www.wikipedia.org then inspect browser`. Use the actual labels from inspection to build a later workflow. Numbered controls expire after two minutes and after each action; don't reuse stale numbers. If a target changes, consent is denied, a field is protected, or an effect cannot be verified, Companio stops the workflow. Earlier actions are not automatically undone. Never enter secrets through Companio; chat and task receipts are stored locally.
+
+This is a supervised accessibility/DOM interaction foundation, not a universal autonomous agent. Apps must expose supported patterns and browser pages must be in the controlled profile. Generic arbitrary operation, unseen controls, credential entry, system administration and unsupported UI are intentionally excluded.

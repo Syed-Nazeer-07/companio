@@ -10,6 +10,9 @@ const { DefaultBrowserController } = require('./automation/defaultBrowserControl
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
+const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
+const { BrowserInteraction } = require('./automation/browserInteraction.cjs');
 const { DesktopWorkflow, NEW_TOOLS } = require('./automation/desktopWorkflow.cjs');
 const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target) });
 const volumeController = require('./automation/volumeController.cjs');
@@ -100,6 +103,8 @@ const managedModelManager = new ManagedModelManager({
 });
 const captureScreenshot = () => captureScreenshotWithFallback({winAppsController, desktopCapturer, screen});
 const screenContextController = new ScreenContextController({ desktopCapturer, screen });
+const uiaInteraction = new UIAInteraction({ status: () => screenContextController.getStatus() });
+const browserInteraction = new BrowserInteraction({ controller: browserController, status: () => screenContextController.getStatus() });
 
 function broadcastManagedAiEvent(channel, payload) {
   for (const win of [dashboardWindow, overlayWindow, setupWindow]) {
@@ -586,6 +591,23 @@ secureHandle('execute-tool', async (event, payload) => {
   if (nativeActionBusy) return { success: false, verified: false, error: 'Another desktop action is still running. Wait for it to finish.' };
   nativeActionBusy = true;
   try {
+  if (Object.hasOwn(INTERACTION_TOOLS, toolName)) {
+    const controller = toolName.startsWith('win.') ? uiaInteraction : browserInteraction;
+    return await controller.run(toolName, params, async (message, detail) => {
+      const abort = new AbortController();
+      const timeout = setTimeout(() => abort.abort(), 30000);
+      try {
+        const result = await Promise.race([
+          dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+            type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
+            title: 'Review computer interaction', message, detail, signal: abort.signal
+          }),
+          new Promise(resolve => abort.signal.addEventListener('abort', () => resolve({ response: 0 }), { once: true }))
+        ]);
+        return !abort.signal.aborted && result.response === 1;
+      } finally { clearTimeout(timeout); }
+    });
+  }
   if (Object.hasOwn(NEW_TOOLS, toolName)) {
     return await desktopWorkflow.run(toolName, params, async (message, detail) => {
       const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
@@ -1346,7 +1368,12 @@ secureHandle('whisper-cancel', () => whisperSpeech.cancel());
 
 // Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)
 secureHandle('screen-context-get-status', () => screenContextController.getStatus());
-secureHandle('screen-context-set-config', (_event, config) => screenContextController.setConfig(config));
+secureHandle('screen-context-set-config', async (_event, config) => {
+  const status = screenContextController.setConfig(config);
+  uiaInteraction.snapshot = null;
+  await browserInteraction.clear();
+  return status;
+});
 secureHandle('screen-context-list-windows', () => screenContextController.listVisibleWindows());
 secureHandle('screen-context-capture', (_event, options) => screenContextController.captureContext(options && typeof options === 'object' ? options : {}));
 secureHandle('screen-context-cancel', () => screenContextController.cancelCapture());
