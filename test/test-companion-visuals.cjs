@@ -94,7 +94,9 @@ test('muted conversational reply resets character state, SVGs scale proportional
  const wizard=fs.readFileSync(path.join(root,'src/components/onboarding/SetupWizardModal.tsx'),'utf8');
  assert.match(wizard,/onUpdateLive\?\.\(\{characterId:c\.id\}\)/);
  assert.match(wizard,/e\.key==='Escape'/);
- const resetEffect=wizard.slice(wizard.indexOf('setStep(0)'),wizard.indexOf('setStep(0)')+450);
+ const resetStart=wizard.indexOf('setStep(0)');
+ const resetEffect=wizard.slice(resetStart,wizard.indexOf('useEffect(',resetStart));
+ assert.match(resetEffect,/setAppearance\(settings.overlay.appearance/);
  assert.match(resetEffect,/\},\[isOpen\]\);/);
 
  const overlayGuard=fs.readFileSync(path.join(root,'src/components/overlay/DesktopCompanionOverlay.tsx'),'utf8');

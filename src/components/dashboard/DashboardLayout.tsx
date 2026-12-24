@@ -68,7 +68,7 @@ export const DashboardLayout: React.FC<Props> = ({
               <ExternalLink className="w-3.5 h-3.5 shrink-0" /><span>Open assistant</span>
             </button>
             <p className="mt-2 text-center text-[11px] text-[var(--studio-muted)]"><kbd>{settings.activationShortcut}</kbd></p>
-            <p className="mt-4 px-2 text-[10px] text-[var(--studio-muted)]">{appVersion} · Preview</p>
+            <p className="mt-4 px-2 text-[10px] text-[var(--studio-muted)]">{appVersion} · Preview build</p>
           </div>
         </div>
       </aside>
