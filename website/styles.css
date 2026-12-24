@@ -159,8 +159,6 @@ kbd:last-child { background: var(--field); color: #fff }
 .hit i { width: 88px; height: 50px; border-radius: 10px; background: var(--line) }
 .hit span { flex: 1; height: 10px; border-radius: 5px; background: var(--line) }
 .hit:last-child { padding-bottom: 18px }
-.shot { position: relative; height: 170px; margin-inline: 16px; border-radius: 10px; overflow: hidden; background: linear-gradient(150deg, #8d8d97, #2b2b31) }
-.shot b { position: absolute }
 .app { left: 9%; top: 14%; width: 56%; height: 58%; border-radius: 7px; background: linear-gradient(#c9c9cf 0 14px, transparent 14px), repeating-linear-gradient(transparent 0 11px, #d9d9de 11px 16px) 10px 18px / 72% 64% no-repeat, #fff }
 .app.two { left: 50%; top: 32%; width: 40%; height: 48%; background: linear-gradient(#55555e 0 14px, transparent 14px), #f1f1f3; box-shadow: 0 6px 16px #0006 }
 .dock { left: 0; right: 0; bottom: 0; height: 16px; background: radial-gradient(circle, #0b0b0c 3.5px, #0000 4px) center / 16px 16px no-repeat, #ffffffd9 }
@@ -168,6 +166,16 @@ kbd:last-child { background: var(--field); color: #fff }
   background: linear-gradient(var(--c) 0 0) left top, linear-gradient(var(--c) 0 0) left top, linear-gradient(var(--c) 0 0) right top, linear-gradient(var(--c) 0 0) right top, linear-gradient(var(--c) 0 0) left bottom, linear-gradient(var(--c) 0 0) left bottom, linear-gradient(var(--c) 0 0) right bottom, linear-gradient(var(--c) 0 0) right bottom;
   background-repeat: no-repeat; background-size: 20px 3px, 3px 20px }
 @keyframes snap { from { inset: -14px; opacity: 0 } }
+/* A tiny desktop: one open window and the taskbar. */
+.shot { position: relative; height: 170px; margin-inline: 16px; border-radius: 10px; background: linear-gradient(135deg, #4a4a53, #17171b); overflow: hidden }
+.shot b { position: absolute; inset: 18px 34px 38px; display: grid; align-content: start; gap: 9px; padding: 28px 14px 0; border-radius: 8px; background: linear-gradient(#d9d9de 16px, #fff 16px) }
+.shot b i { height: 7px; border-radius: 4px; background: #c9c9cf }
+.shot b i:first-child { width: 45%; background: #55555e }
+.shot b i:nth-child(3) { width: 82% }
+.shot b i:last-child { width: 60% }
+.shot u { position: absolute; inset: auto 0 0; height: 22px; background: #ffffffd9 }
+.shot u::after { content: ""; position: absolute; top: 7px; left: calc(50% - 26px); width: 8px; height: 8px; border-radius: 2px; background: #0b0b0c; box-shadow: 15px 0 #6c6c76, 30px 0 #6c6c76, 45px 0 #6c6c76 }
+.shot::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 3s infinite }
 .file { display: flex; justify-content: space-between; padding: 14px 18px 18px; font-weight: 700 }
 .file span, .source { color: var(--copy); font-weight: 600 }
 .who { display: flex; align-items: center; gap: 8px }
@@ -248,7 +256,6 @@ h1 span { display: inline-block; animation: rise .8s cubic-bezier(.2, .8, .2, 1)
 .hit { animation: rise .5s both }
 .hit:nth-of-type(4) { animation-delay: .15s }
 .hit:nth-of-type(5) { animation-delay: .3s }
-.shot::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash .6s .6s }
 @keyframes flash { 30% { opacity: .9 } }
 .reply { animation: type 2.4s steps(40) both }
 @keyframes type { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0) } }
