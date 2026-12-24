@@ -237,7 +237,9 @@ export class TaskPlanner {
       };
     }
 
-    const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
+    // Follow-ups only see the conversation that is open.
+    const recentMsgs = typeof dbService?.getMessages === 'function'
+      ? dbService.getMessages().filter(message => (message.threadId || '') === (dbService.currentThreadId?.() || '')) : [];
 
     const receiptReply = tryOfflineContextualReply(query, recentMsgs);
     if (receiptReply) return {
@@ -1566,7 +1568,7 @@ export class TaskPlanner {
 
       const characterDisplay = aiConfig?.personality
         ? (aiConfig.personality.charAt(0).toUpperCase() + aiConfig.personality.slice(1))
-        : 'Sparky';
+        : 'Bolt';
       const characterPersona = getCharacterSystemPersona(aiConfig?.personality);
       const screenCtx = planOptions?.screenContext;
       const screenBlock = screenCtx ? buildSafeScreenPromptBlock(screenCtx) : '';

@@ -8,9 +8,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   characterName: 'Companio',
   character: {
     id: 'sparky',
-    name: 'Sparky',
-    tagline: 'Aether Capsule Companion',
-    description: 'Matte pearl acoustic capsule with brushed titanium trim and a recessed obsidian optical visor.',
+    name: 'Bolt',
+    tagline: 'Fast on the draw',
+    description: 'A little robot built for quick commands and searches.',
     accentColor: '#18181b',
     glowColor: 'rgba(24, 24, 27, 0.16)',
     badge: 'Featured'

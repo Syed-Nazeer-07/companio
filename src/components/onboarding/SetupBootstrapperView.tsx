@@ -21,7 +21,7 @@ import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { SetupMicrophoneCheck } from './SetupMicrophoneCheck';
 import { AppearancePicker } from '../ui/AppearancePicker';
 import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
-import { StudioCharacter } from '../characters/StudioCharacter';
+import { PixelPet } from '../characters/PixelPet';
 
 export type SetupMode = 'local' | 'cloud' | 'builtin';
 
@@ -825,7 +825,7 @@ export const SetupBootstrapperView: React.FC<Props> = ({ settings, onUpdateSetti
                       }`}
                     >
                       <div className="flex h-20 items-center justify-center">
-                        <StudioCharacter characterId={char.id} state={selected ? 'waking' : 'idle'} scale={0.48} paused={!selected} />
+                        <PixelPet characterId={char.id} state={selected ? 'waking' : 'idle'} scale={0.48} paused={!selected} />
                       </div>
                       <div className="text-xs font-semibold text-[var(--studio-ink)] mt-1">{char.name}</div>
                       <div className="text-[11px] text-[var(--studio-muted)]">{char.species}</div>

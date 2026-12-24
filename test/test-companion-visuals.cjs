@@ -4,19 +4,16 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
-test('all six selectable character assets are used by a stateful renderer',()=>{
+test('the four pixel pets are drawn by one stateful renderer',()=>{
  const renderer=fs.readFileSync(path.join(root,'src/components/characters/CharacterRenderer.tsx'),'utf8');
- assert.match(renderer,/StudioCharacter characterId=/);
- const studio=fs.readFileSync(path.join(root,'src/components/characters/StudioCharacter.tsx'),'utf8');
- for(const state of ['waking','listening','thinking','talking','success','confused','sleeping']) assert.ok(studio.includes(state),state);
- for(const id of ['sparky','pixel','mochi','cloudie','kiko','boba']){
-  const asset=fs.readFileSync(path.join(root,'public/characters',id+'.svg'),'utf8');
-  assert.match(asset,/<svg /);assert.match(asset,/viewBox="0 0 160 180"/);
-  assert.doesNotMatch(asset,/width="84"\s+height="51"/);
-  const siteAsset=fs.readFileSync(path.join(root,'website/assets',id+'.svg'),'utf8');
-  assert.match(siteAsset,/<svg /);// Marketing artwork is deliberately independent of the desktop renderer.
-  assert.match(siteAsset,/viewBox="0 0 (?:160 180|64 72)"/);
- }
+ assert.match(renderer,/PixelPet characterId=/);
+ const pet=fs.readFileSync(path.join(root,'src/components/characters/PixelPet.tsx'),'utf8');
+ for(const state of ['waking','listening','thinking','talking','executing','success','failure','confused','sleeping']) assert.ok(pet.includes("'"+state+"'"),state);
+ for(const art of pet.matchAll(/art: \[([^\]]*)\]/g)) for(const row of art[1].matchAll(/'([^']*)'/g)) assert.equal(row[1].length,16,row[1]);
+ assert.match(pet,/prefers-reduced-motion/);
+ const collection=fs.readFileSync(path.join(root,'src/components/characters/characterCollection.ts'),'utf8');
+ assert.equal([...collection.matchAll(/^    id: '/gm)].length,4);
+ assert.match(collection,/mochi: 'kiko', boba: 'cloudie'/,'saved retired characters must migrate');
  for(const rel of ['AiConfigPage.tsx','AutomationPage.tsx','CharacterStudioPage.tsx','HelpPage.tsx','HistoryPage.tsx','SettingsPage.tsx','VoiceSettingsPage.tsx']){
   const src=fs.readFileSync(path.join(root,'src/components/dashboard',rel),'utf8');
   assert.doesNotMatch(src,/\b(?:sky|emerald)-\d/,rel+' should not retain sky-* or emerald-* accent classes');
@@ -29,15 +26,8 @@ test('all six selectable character assets are used by a stateful renderer',()=>{
   const src=fs.readFileSync(path.join(root,'src/components/onboarding',rel),'utf8');
   assert.doesNotMatch(src,/\b(?:sky|emerald)-\d/,rel+' should not retain sky-* or emerald-* accent classes');
  }
- assert.match(studio,/data-optics=\{model\.opticsStyle\}/);
- for(const id of ['pixel','mochi','cloudie','kiko','boba','sparky']){
-  assert.match(studio,new RegExp(`case '${id}':`));
- }
  const css=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
- assert.match(css,/\.companio-blink\s*\{/);
- assert.match(css,/\.companio-paused\s+\.studio-character/);
  assert.doesNotMatch(css,/\.animate-companio-idle[^}]*infinite/,'.animate-companio-idle must not loop infinitely at idle');
- assert.doesNotMatch(css,/\.companio-blink[^}]*infinite/,'.companio-blink must be intermittent/one-shot rather than infinite');
 
  const mainSrc=fs.readFileSync(path.join(root,'electron/main.cjs'),'utf8');
  assert.match(mainSrc,/dashboardWindow\.close\(\)/);
@@ -86,11 +76,9 @@ test('muted conversational reply resets character state, SVGs scale proportional
  assert.match(overlay,/setCharacterState\('idle'\)/);
  assert.match(overlay,/const overlayScale\s*=/);
 
- const studio=fs.readFileSync(path.join(root,'src/components/characters/StudioCharacter.tsx'),'utf8');
- assert.match(studio,/width\s*=\s*Math\.round\(160\s*\*\s*safeScale\)/);
- assert.match(studio,/height\s*=\s*Math\.round\(180\s*\*\s*safeScale\)/);
- assert.match(studio,/width=\{width\} height=\{height\}/);
- assert.doesNotMatch(studio,/transform:\s*`scale\(/);
+ const pet=fs.readFileSync(path.join(root,'src/components/characters/PixelPet.tsx'),'utf8');
+ assert.match(pet,/Math\.round\(176 \* safeScale\)/);
+ assert.match(pet,/Math\.round\(160 \* safeScale\)/);
 
  const wizard=fs.readFileSync(path.join(root,'src/components/onboarding/SetupWizardModal.tsx'),'utf8');
  assert.match(wizard,/onUpdateLive\?\.\(\{characterId:c\.id\}\)/);
@@ -116,12 +104,12 @@ test('muted conversational reply resets character state, SVGs scale proportional
 
 test('all 10 required character states are defined, rendered, and triggered on real overlay events',()=>{
  const typesSrc=fs.readFileSync(path.join(root,'src/types/index.ts'),'utf8');
- const studioSrc=fs.readFileSync(path.join(root,'src/components/characters/StudioCharacter.tsx'),'utf8');
+ const petSrc=fs.readFileSync(path.join(root,'src/components/characters/PixelPet.tsx'),'utf8');
  const overlaySrc=fs.readFileSync(path.join(root,'src/components/overlay/DesktopCompanionOverlay.tsx'),'utf8');
  const expectedStates=['idle','listening','thinking','talking','executing','success','failure','confused','sleeping','waking'];
  for(const st of expectedStates){
   assert.match(typesSrc,new RegExp(`'${st}'`),`Missing CharacterState '${st}' in types`);
-  assert.ok(studioSrc.includes(`'${st}'`) || st==='idle',`StudioCharacter should handle '${st}'`);
+  assert.ok(petSrc.includes(`'${st}'`) || st==='idle',`PixelPet should handle '${st}'`);
  }
  assert.match(overlaySrc,/setCharacterState\('executing'\)/);
  assert.match(overlaySrc,/setCharacterState\('failure'\)/);

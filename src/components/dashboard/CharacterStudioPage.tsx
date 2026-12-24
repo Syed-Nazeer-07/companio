@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppearancePicker } from '../ui/AppearancePicker';
 import { AppSettings, CharacterId, CharacterState } from '../../types';
-import { StudioCharacter } from '../characters/StudioCharacter';
+import { PixelPet } from '../characters/PixelPet';
 import { characterCollection, getCompanionProfile } from '../characters/characterCollection';
 import { desktopBridge } from '../../services/desktopBridge';
 import { speechService } from '../../services/speechService';
@@ -28,12 +28,10 @@ const PREVIEW_STATES: Array<{ id: CharacterState; label: string }> = [
 ];
 
 const CHARACTER_SAMPLE_LINES: Partial<Record<CharacterId, string>> = {
-  sparky: "Hey! I'm Sparky — sharp ears, fast answers, ready whenever you call.",
-  boba: "Hi there, I'm Boba. Take a breath, we can tackle everything step by step.",
-  pixel: "Pixel online. Systems clear, workspace tidy, ready for your next command.",
-  mochi: "Hello! I'm Mochi. I'm right beside you if you'd like to talk something through.",
-  cloudie: "Good to see you. I'm Cloudie — calm focus whenever you want a second pair of eyes.",
-  kiko: "Kiko here. Quiet, sharp, and standing by when you need a hand."
+  sparky: "Hey, I'm Bolt. Fast answers, ready whenever you call.",
+  pixel: "Jelly here. Tell me what we are tidying up first.",
+  cloudie: "I'm Pip. Quiet, steady help whenever you want it.",
+  kiko: "Miso here. Standing by when you need a hand."
 };
 
 export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSettings, isActive = true }) => {
@@ -129,7 +127,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Appearance"
+        title="Pets"
         description="Choose how Companio appears on your desktop."
       />
 
@@ -148,7 +146,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7">
           <div
-            className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+            className="grid grid-cols-2 gap-3"
             role="listbox"
             aria-label="Desktop companions"
           >
@@ -177,11 +175,11 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
                     </span>
                   )}
                   <div className="flex h-24 items-center justify-center">
-                    <StudioCharacter
+                    <PixelPet
                       characterId={char.id}
                       state={isSelected ? previewState : 'idle'}
                       scale={0.54}
-                      paused={!isActive || (isSelected && previewState === 'idle')}
+                      paused={!isActive}
                     />
                   </div>
                   <div className="mt-1.5 w-full">
@@ -189,7 +187,7 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
                       <span>{char.name}</span>
                     </div>
                     <div className="text-[11px] text-[var(--studio-muted)] truncate">
-                      {char.species} · {char.role}
+                      {char.species}
                     </div>
                   </div>
                 </button>
@@ -216,12 +214,9 @@ export const CharacterStudioPage: React.FC<Props> = ({ settings, onUpdateSetting
           <div
             className="flex flex-col items-center justify-center rounded-xl bg-[var(--studio-surface-2)] py-5 px-4 min-h-[200px]"
           >
-            <StudioCharacter
+            <PixelPet
               characterId={activeChar.id}
               state={previewState}
-              reactionId={previewState}
-              customColor={settings.character?.accentColor || activeChar.palette.primary}
-              customAccent={settings.character?.glowColor || activeChar.palette.accent}
               scale={1.08}
               audioLevel={audioLevel}
               paused={!isActive}

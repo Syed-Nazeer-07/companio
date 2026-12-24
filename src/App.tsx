@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 
 import { AppSettings, CharacterId } from './types';
 import { dbService } from './services/dbService';
 import { desktopBridge, isNativeDesktop } from './services/desktopBridge';
+import { RETIRED_CHARACTERS, getCompanionProfile } from './components/characters/characterCollection';
 import { DesktopCompanionOverlay } from './components/overlay/DesktopCompanionOverlay';
 import { DashboardLayout, type DashboardTab } from './components/dashboard/DashboardLayout';
 import { TabSkeleton } from './components/ui/DesktopPrimitives';
@@ -83,9 +84,14 @@ const mergeSettings = (saved: Partial<AppSettings> = {}): AppSettings => {
 
   const savedVoice = validSection(saved.voice);
   const migratedVoice = migrateVoicePreferences(savedVoice);
+  const characterId = RETIRED_CHARACTERS[saved.characterId || ''] || saved.characterId || DEFAULT_SETTINGS.characterId;
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
+    characterId,
+    // A companion still carrying an old default name takes the new pet's name.
+    characterName: ['Sparky', 'Pixel', 'Mochi', 'Cloudie', 'Kiko', 'Boba'].includes(saved.characterName || '')
+      ? getCompanionProfile(characterId).name : saved.characterName || DEFAULT_SETTINGS.characterName,
     character: { ...DEFAULT_SETTINGS.character, ...validSection(saved.character) },
     ai: { ...DEFAULT_SETTINGS.ai, ...validSection(saved.ai) },
     voice: { ...DEFAULT_SETTINGS.voice, ...migratedVoice },

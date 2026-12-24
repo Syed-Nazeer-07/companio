@@ -95,10 +95,8 @@ export function describeInstalledTtsCoverage(voices: Array<{ lang?: string; name
 }
 
 export const CHARACTER_VOICE_PREVIEWS: Array<{ id: string; name: string; sample: string }> = [
-  { id: 'sparky', name: 'Sparky', sample: 'Hey! Ready to get things moving — tell me what we are tackling next.' },
-  { id: 'pixel', name: 'Pixel', sample: 'Checking in! Crisp, quick, and ready whenever you want to focus.' },
-  { id: 'mochi', name: 'Mochi', sample: 'Namaste! Take your time, I am right here whenever you need a hand.' },
-  { id: 'cloudie', name: 'Cloudie', sample: 'Good to see you. Tell me your objective and we will organize it cleanly.' },
-  { id: 'kiko', name: 'Kiko', sample: 'Standing by cleanly. Tell me your command or question.' },
-  { id: 'boba', name: 'Boba', sample: 'Easy pace today — let us keep it relaxed and get one thing done cleanly.' }
+  { id: 'sparky', name: 'Bolt', sample: 'Hey! Ready to get things moving — tell me what we are tackling next.' },
+  { id: 'pixel', name: 'Jelly', sample: 'Checking in! Crisp, quick, and ready whenever you want to focus.' },
+  { id: 'cloudie', name: 'Pip', sample: 'Good to see you. Tell me your objective and we will organize it cleanly.' },
+  { id: 'kiko', name: 'Miso', sample: 'Standing by cleanly. Tell me your command or question.' }
 ];

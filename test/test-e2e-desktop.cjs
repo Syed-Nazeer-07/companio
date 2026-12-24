@@ -338,7 +338,7 @@ async function run() {
     await overlay.waitForSelector('.overlay-launcher');
     assert.equal(await overlay.locator('.companio-character').count(), 0);
     await dashboard.locator('[data-appearance-option="character"]').click();
-    await dashboard.getByRole('button', { name: /Pixel/i }).click();
+    await dashboard.getByRole('button', { name: /Jelly/i }).click();
     await overlay.waitForFunction(
       () => document.querySelector('[data-character]')?.getAttribute('data-character') === 'pixel',
       { timeout: 8000 }

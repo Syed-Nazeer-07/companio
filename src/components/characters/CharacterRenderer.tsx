@@ -1,6 +1,6 @@
 import React from 'react';
 import { CharacterId, CharacterReactionId, CharacterState } from '../../types';
-import { StudioCharacter } from './StudioCharacter';
+import { PixelPet } from './PixelPet';
 
 interface Props {
   characterId: CharacterId;
@@ -15,7 +15,6 @@ interface Props {
 export const CharacterRenderer: React.FC<Props> = React.memo(({
   characterId,
   state,
-  reactionId = 'idle',
   scale = 1,
   audioLevel = 0,
   customAssetUrl,
@@ -44,5 +43,5 @@ export const CharacterRenderer: React.FC<Props> = React.memo(({
     );
   }
 
-  return <StudioCharacter characterId={characterId} state={state} reactionId={reactionId} scale={scale} audioLevel={audioLevel} paused={paused} />;
+  return <PixelPet characterId={characterId} state={state} scale={scale} audioLevel={audioLevel} paused={paused} />;
 });
