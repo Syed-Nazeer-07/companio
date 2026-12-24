@@ -14,7 +14,8 @@ permissions:
 # gathering installer, ARM64, voice and model evidence. Keep independent
 # concurrency lanes; newer native candidates still supersede older ones.
 concurrency:
-  group: companio-quality-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')) && 'native' || 'standard' }}
+  group: >-
+    companio-quality-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || startsWith(github.event.head_commit.message, 'release:') || startsWith(github.event.head_commit.message, 'feat: phase 3') || startsWith(github.event.head_commit.message, 'fix: phase 3') || startsWith(github.event.head_commit.message, 'feat: phase 4') || startsWith(github.event.head_commit.message, 'fix: phase 4') || startsWith(github.event.head_commit.message, 'feat: phase 5') || startsWith(github.event.head_commit.message, 'fix: phase 5') || startsWith(github.event.head_commit.message, 'feat: phase 6') || startsWith(github.event.head_commit.message, 'fix: phase 6')) && 'native' || 'standard' }}
   cancel-in-progress: true
 
 jobs:
