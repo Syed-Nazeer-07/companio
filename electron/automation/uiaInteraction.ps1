@@ -13,11 +13,11 @@ function Target {
 }
 function Get-Pattern($e, $id) {
   $pattern = $null
-  if ($e.TryGetCurrentPattern($id, [ref]$pattern)) { return $pattern }
+  try { if ($e.TryGetCurrentPattern($id, [ref]$pattern)) { return $pattern } } catch {}
   return $null
 }
 function Scan($root, $targetPid) {
-  $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
   $queue = New-Object 'System.Collections.Generic.Queue[System.Windows.Automation.AutomationElement]'
   $queue.Enqueue($root)
   $results = New-Object System.Collections.ArrayList
@@ -25,19 +25,34 @@ function Scan($root, $targetPid) {
   $watch = [Diagnostics.Stopwatch]::StartNew()
   $visited = 0
   $hasPassword = $false
+  $diagnostics = @{ visited = 0; sameProcess = 0; visible = 0; controlErrors = 0; traversalErrors = 0; lastError = "" }
   while ($queue.Count -gt 0 -and $visited -lt 450 -and $results.Count -lt 60 -and $watch.ElapsedMilliseconds -lt 4000) {
     $e = $queue.Dequeue()
     $visited++
+    $diagnostics.visited = $visited
     try {
       $c = $e.Current
       if ($c.ProcessId -ne $targetPid) { continue }
+      $diagnostics.sameProcess++
       if ($c.IsPassword) { $hasPassword = $true; break }
       if ($c.Name -match $protected -or $c.AutomationId -match $protected) { continue }
+    } catch { $diagnostics.controlErrors++; continue }
+    # Traversal must not depend on a container supporting any particular pattern.
+    try {
+      $child = $walker.GetFirstChild($e)
+      while ($null -ne $child -and $queue.Count -lt 450 -and $watch.ElapsedMilliseconds -lt 4000) {
+        $queue.Enqueue($child)
+        $child = $walker.GetNextSibling($child)
+      }
+    } catch { $diagnostics.traversalErrors++ }
+    try {
       if (-not $c.IsOffscreen -and $c.ControlType -eq [System.Windows.Automation.ControlType]::Text -and $observed.Count -lt 80) {
         $label = [string]$c.Name
         [void]$observed.Add($label.Substring(0, [Math]::Min(150,$label.Length)))
       }
       if ($c.IsEnabled -and -not $c.IsOffscreen) {
+        $diagnostics.visible++
+        if ($visited -eq 1) { continue }
         $role = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
         $ops = @()
         $state = ''
@@ -52,7 +67,7 @@ function Scan($root, $targetPid) {
         elseif ($null -ne $expand -and $expand.Current.ExpandCollapseState -ne 'LeafNode') { $ops += 'click'; $state = 'expand:' + $expand.Current.ExpandCollapseState }
         elseif ($null -ne $invoke) { $ops += 'click' }
         if ($c.Name -match $danger -or $c.AutomationId -match $danger) { $ops = @($ops | Where-Object { $_ -ne 'click' }) }
-        if ($ops.Count -gt 0 -and $e -ne $root) {
+        if ($ops.Count -gt 0) {
           $name = [string]$c.Name
           if ($name.Length -gt 240) { $name = $name.Substring(0,240) }
           $id = [string]$c.AutomationId
@@ -61,15 +76,10 @@ function Scan($root, $targetPid) {
           [void]$results.Add(@{ info = $row; element = $e })
         }
       }
-      $child = $walker.GetFirstChild($e)
-      while ($null -ne $child -and $queue.Count -lt 450 -and $watch.ElapsedMilliseconds -lt 4000) {
-        $queue.Enqueue($child)
-        $child = $walker.GetNextSibling($child)
-      }
-    } catch { continue }
+    } catch { $diagnostics.controlErrors++; $diagnostics.lastError = $_.Exception.GetType().Name }
   }
   if ($hasPassword) { throw 'Window contains a protected password field.' }
-  return @{ rows = $results; observed = ($observed -join "|") }
+  return @{ rows = $results; observed = ($observed -join "|"); diagnostics = $diagnostics }
 }
 function Signature($rows) {
   return (@($rows | ForEach-Object { $_.info.runtime + '|' + $_.info.name + '|' + $_.info.state }) -join ";")
@@ -82,7 +92,7 @@ try {
   if ($root.Current.ProcessId -ne $target.id) { throw 'Window owner changed.' }
   $scan = Scan $root $target.id
   $rows = $scan.rows
-  if ($r.mode -eq 'scan') { Emit @{ controls = @($rows | ForEach-Object { $_.info }) }; exit 0 }
+  if ($r.mode -eq 'scan') { Emit @{ controls = @($rows | ForEach-Object { $_.info }); diagnostics = $scan.diagnostics }; exit 0 }
   if ($r.mode -ne 'action' -or $r.operation -notin @('click','type')) { throw 'Unsupported UI Automation operation.' }
   $matches = @($rows | Where-Object { $_.info.runtime -ceq $r.control.runtime -and $_.info.name -ceq $r.control.name -and $_.info.automationId -ceq $r.control.automationId -and $_.info.role -ceq $r.control.role -and $_.info.state -ceq $r.control.state -and $r.operation -in $_.info.ops })
   if ($matches.Count -ne 1) { throw 'Control is no longer uniquely available or its state changed. Inspect again.' }

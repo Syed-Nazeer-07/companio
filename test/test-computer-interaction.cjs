@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { execFileSync, spawn } = require('node:child_process');
-const { planOfflineSequence, validateRequestCoverage } = require('../electron/automation/localActionPlanner.cjs');
+const { planOfflineSequence } = require('../electron/automation/localActionPlanner.cjs');
 const { validateToolRequest } = require('../electron/automation/requestValidation.cjs');
 const { UIAInteraction, runUIA } = require('../electron/automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('../electron/automation/browserInteraction.cjs');
@@ -85,7 +85,11 @@ using System;
 using System.Windows.Forms;
 public static class Fixture {
   [STAThread] public static void Main(string[] args) {
-    var f = new Form { Text=args[0], Width=400, Height=220 };
+    AppContext.SetSwitch("Switch.UseLegacyAccessibilityFeatures", false);
+    AppContext.SetSwitch("Switch.UseLegacyAccessibilityFeatures.2", false);
+    AppContext.SetSwitch("Switch.UseLegacyAccessibilityFeatures.3", false);
+    Application.EnableVisualStyles();
+    var f = new Form { Text=args[0], Width=400, Height=220, StartPosition=FormStartPosition.CenterScreen };
     var t = new TextBox { AccessibleName="Study notes", Name="Notes", Left=20, Top=20, Width=300 };
     var c = new CheckBox { Text="Ready", AccessibleName="Ready", Name="Ready", Left=20, Top=65, Width=200 };
     f.Controls.Add(t); f.Controls.Add(c); Application.Run(f);
@@ -104,7 +108,10 @@ ${code}
     const ui=new UIAInteraction({status:enabled});
     const observed=await ui.run('win.uia.inspect',{window:title},allow);
     assert.equal(observed.verified,true,JSON.stringify(observed));
-    assert.match(observed.message,/Study notes/);
+    if (!/Study notes/.test(observed.message) || !/Ready/.test(observed.message)) {
+      const diagnostics = await runUIA({mode:"scan",window:title,target});
+      assert.fail("Native controls unavailable: " + JSON.stringify(diagnostics));
+    }
     assert.match(observed.message,/Ready/);
     const typed=await ui.run('win.uia.type',{window:title,control:'Study notes',text:'Companio actual UIA text'},allow);
     assert.equal(typed.verified,true,JSON.stringify(typed));
