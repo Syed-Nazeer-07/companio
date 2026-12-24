@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companio 2 screen mockups</title>
+<style>
+@font-face { font-family: Manrope; src: url("../../website/assets/fonts/Manrope.ttf") format("truetype"); font-weight: 200 800 }
+:root { --page: #e9e9ec; --paper: #fff; --mist: #f4f4f6; --line: #dedee3; --ink: #0b0b0c; --copy: #5c5c66; --solid: #0b0b0c; --on: #fff; color-scheme: light }
+:root[data-theme=dark] { --page: #050506; --paper: #111114; --mist: #1a1a1f; --line: #2c2c33; --ink: #f5f5f6; --copy: #a2a2ad; --solid: #f5f5f6; --on: #0b0b0c; color-scheme: dark }
+* { box-sizing: border-box; margin: 0 }
+body { background: var(--page); color: var(--ink); font: 14px/1.5 Manrope, "Segoe UI", sans-serif; padding: 32px 16px 64px }
+main { max-width: 1080px; margin: auto; display: grid; gap: 56px }
+h1 { font-size: 30px; letter-spacing: -.03em }
+h2 { font-size: 20px; letter-spacing: -.02em; margin-bottom: 12px }
+p.note { color: var(--copy); max-width: 70ch }
+button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer }
+button.primary { background: var(--solid); color: var(--on); border-color: var(--solid) }
+button[aria-pressed=true] { background: var(--solid); color: var(--on); border-color: var(--solid) }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap }
+.window { background: var(--paper); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px #0002; border: 1px solid var(--line) }
+.app { display: grid; grid-template-columns: 228px 1fr; height: 680px }
+aside { background: var(--mist); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line) }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; padding: 0 8px 16px }
+.brand img { width: 28px; height: 28px }
+.nav { display: flex; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--copy); font-weight: 600 }
+.nav.on { background: var(--paper); color: var(--ink) }
+.recent { margin-top: 20px; display: grid; gap: 2px; color: var(--copy); font-size: 13px }
+.recent b { color: var(--ink); padding: 0 10px 4px }
+.recent span { padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.mine { margin-top: auto; display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: 12px; padding: 8px }
+.mine canvas { width: 44px }
+.chat { display: flex; flex-direction: column; min-width: 0 }
+.thread { flex: 1; overflow: auto; padding: 28px max(24px, calc((100% - 640px) / 2)); display: flex; flex-direction: column; gap: 18px }
+.you { align-self: flex-end; background: var(--solid); color: var(--on); padding: 10px 16px; border-radius: 18px 18px 4px 18px; max-width: 80% }
+.bot { display: grid; grid-template-columns: 40px 1fr; gap: 12px }
+.bot canvas { width: 40px; margin: 0 }
+.card { border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; overflow: hidden }
+.step { display: flex; gap: 12px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--line) }
+.tick { width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 800 }
+.done .tick { background: var(--solid); border-color: var(--solid); color: var(--on) }
+.now .tick { border-color: var(--ink); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite }
+.step small { margin-left: auto; color: var(--copy) }
+.actions { display: flex; gap: 8px; padding: 12px 14px; align-items: center }
+.actions small { color: var(--copy); margin-left: auto }
+.composer { margin: 0 max(24px, calc((100% - 640px) / 2)) 22px; border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 10px 18px; display: flex; gap: 10px; align-items: center }
+.composer span { flex: 1; color: var(--copy) }
+.round { width: 40px; height: 40px; border-radius: 50%; padding: 0; display: grid; place-items: center }
+.round svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.desk { height: 330px; border-radius: 16px; background: linear-gradient(140deg, #5b5b66, #1a1a20); position: relative }
+.pill { position: absolute; left: 50%; bottom: 28px; translate: -50%; width: min(460px, 92%); background: var(--paper); border-radius: 999px; padding: 8px 8px 8px 20px; display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 40px #0006 }
+.pill span { flex: 1; color: var(--copy) }
+.pill canvas { position: absolute; width: 110px; right: 92px; bottom: 46px }
+.bubble { position: absolute; left: 50%; bottom: 104px; translate: -85%; background: var(--paper); border-radius: 16px 16px 4px 16px; padding: 10px 14px; box-shadow: 0 8px 24px #0004 }
+.pets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px }
+.pet { background: var(--paper); border-radius: 16px; padding: 14px; text-align: center; border: 2px solid transparent; cursor: pointer }
+.pet[aria-pressed=true] { border-color: var(--ink); background: var(--paper); color: var(--ink) }
+.pet canvas { width: 100%; max-width: 180px }
+.pet small { display: block; color: var(--copy); font-weight: 400 }
+.states { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+canvas { image-rendering: pixelated; aspect-ratio: 22 / 20; display: block; margin: auto }
+.setup { padding: 36px; max-width: 620px; margin: auto; display: grid; gap: 16px }
+.pick { border: 2px solid var(--ink); border-radius: 16px; padding: 18px; display: flex; gap: 14px; align-items: center }
+.pick div { flex: 1 }
+.pick small, .row small { display: block; color: var(--copy) }
+.row { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px }
+.bar { height: 8px; border-radius: 8px; background: var(--mist); overflow: hidden }
+.bar i { display: block; height: 100%; width: 0; background: var(--solid); animation: load 6s ease-in-out infinite }
+@keyframes load { 70%, 100% { width: 100% } }
+@keyframes spin { to { rotate: 360deg } }
+@media (max-width: 760px) { .app { grid-template-columns: 1fr; height: auto } aside { display: none } .pets { grid-template-columns: 1fr 1fr } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div>
+      <h1>Companio 2 screen mockups</h1>
+      <p class="note">Proposed design. Nothing in the app has changed yet. Buttons here only switch the preview.</p>
+    </div>
+    <button id="theme">Dark theme</button>
+  </div>
+
+  <section>
+    <h2>Chat</h2>
+    <div class="window app">
+      <aside>
+        <div class="brand"><img src="../../website/assets/mark.svg" alt="">Companio</div>
+        <div class="nav on">Chat</div>
+        <div class="nav">Activity</div>
+        <div class="nav">Pets</div>
+        <div class="nav">Settings</div>
+        <div class="recent"><b>Recent</b><span>Study session setup</span><span>What is RAM?</span><span>Volume and brightness</span></div>
+        <div class="mine"><canvas data-pet="0"></canvas><div><b>Miso</b><br><small>Ctrl+Shift+Space</small></div></div>
+      </aside>
+      <div class="chat">
+        <div class="thread">
+          <div class="you">Open Notepad, find lo-fi music on YouTube and set the volume to 25</div>
+          <div class="bot"><canvas data-pet="0"></canvas>
+            <div>Here is the plan. Check it once and I'll run it.
+              <div class="card" id="plan">
+                <div class="step"><i class="tick"></i>Open Notepad<small>Windows</small></div>
+                <div class="step"><i class="tick"></i>Search YouTube for "lo-fi music"<small>Browser</small></div>
+                <div class="step"><i class="tick"></i>Set volume to 25%<small>Windows</small></div>
+                <div class="actions"><button class="primary" id="run">Approve and run</button><button id="reset">Cancel</button><small>Runs on this PC</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span>Ask anything, or give me a task</span>
+          <button class="round" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button class="round primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quick bar on your desktop</h2>
+    <div class="desk">
+      <div class="bubble">Volume set to 25%.</div>
+      <div class="pill"><canvas data-pet="0"></canvas><span>Ask Companio</span>
+        <button class="round" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="round primary" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pets</h2>
+    <p class="note">Four original pixel pets. Pick a mood to see each one act it out.</p>
+    <div class="states" id="states"></div>
+    <div class="pets">
+      <button class="pet" aria-pressed="true"><canvas data-pet="0" data-follow></canvas><b>Miso</b><small>Sleepy-eyed cat</small></button>
+      <button class="pet" aria-pressed="false"><canvas data-pet="1" data-follow></canvas><b>Jelly</b><small>Bouncy blob</small></button>
+      <button class="pet" aria-pressed="false"><canvas data-pet="2" data-follow></canvas><b>Bolt</b><small>Little robot</small></button>
+      <button class="pet" aria-pressed="false"><canvas data-pet="3" data-follow></canvas><b>Pip</b><small>Round penguin</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Setup in one screen</h2>
+    <div class="window">
+      <div class="setup">
+        <h1>Set up Companio</h1>
+        <p class="note">Commands work right away. A model on your PC adds conversation.</p>
+        <div class="pick"><div><b>Recommended for this PC</b><small>Qwen 2.5 1.5B · 1.05 GB · 31.6 GB RAM, 416 GB free</small></div><button class="primary">Install</button></div>
+        <div class="bar"><i></i></div>
+        <div class="row"><div>Other models<small>Smaller and faster, or larger and smarter</small></div><button>Show</button></div>
+        <div class="row"><div>Cloud AI for harder tasks<small>Optional, with your own key. May cost money.</small></div><button>Add key</button></div>
+        <div class="actions"><button>Skip for now</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const PETS = [
+  { eyes: [[4, 6], [10, 6]], mouth: [7, 9], colors: { k: '#3b2f3a', b: '#b9aeb8', w: '#f6f1f4', p: '#f29cb0', s: '#93879a', e: '#2a2230' }, art: [
+    '..k..........k..', '.kbk........kbk.', '.kpbk......kbpk.', '.kbbbkkkkkkbbbk.', '.kbbbbbbbbbbbbk.', 'kbbbbbbbbbbbbbbk', 'kbbbbbbbbbbbbbbk', 'kbbbbbbbbbbbbbbk', 'kbppbbbbbbbbppbk', 'kbbbbbwwwwbbbbbk', '.kbbbwwwwwwbbbk.', '..kbbbwwwwbbbk..', '..kbbkkkkkkbbk..', '..kkkk....kkkk..'] },
+  { eyes: [[4, 7], [10, 7]], mouth: [7, 10], colors: { k: '#1f4d3a', b: '#7fdcaa', w: '#e2fff0', p: '#f7a8b8', s: '#55b985', e: '#163528' }, art: [
+    '................', '......kkkk......', '....kkbbbbkk....', '...kbwwbbbbbk...', '..kbwbbbbbbbbk..', '..kbbbbbbbbbbk..', '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', 'kbppbbbbbbbbppbk', 'kbbbbbbbbbbbbbbk', 'ksbbbbbbbbbbbbsk', '.kssssssssssssk.', '..kkkkkkkkkkkk..'] },
+  { eyes: [[5, 5], [9, 5]], mouth: [7, 7], colors: { k: '#23262e', b: '#d9dde6', w: '#8df0b0', p: '#ff7d8a', s: '#9aa1b0', e: '#8df0b0' }, art: [
+    '.......pp.......', '.......kk.......', '...kkkkkkkkkk...', '..kbbbbbbbbbbk..', '.kbkkkkkkkkkkbk.', 'skbkkkkkkkkkkbks', 'skbkkkkkkkkkkbks', 'skbkkkkkkkkkkbks', '.kbkkkkkkkkkkbk.', '..kbbbbbbbbbbk..', '...kkkkkkkkkk...', '..kbbbwwwwbbbk..', '..kbbbbbbbbbbk..', '...kk......kk...'] },
+  { eyes: [[5, 4], [9, 4]], mouth: [7, 6], beak: true, colors: { k: '#232433', b: '#232433', w: '#fbfbff', p: '#f7a8b8', s: '#14151f', e: '#14151f', y: '#f2c94c' }, art: [
+    '......kkkk......', '....kkkkkkkk....', '...kkkkkkkkkk...', '..kkkwwkkwwkkk..', '..kkwwwwwwwwkk..', '..kkwwwwwwwwkk..', '..kkwwwyywwwkk..', '.kkkppwwwwppkkk.', '.kkkwwwwwwwwkkk.', '.kkwwwwwwwwwwkk.', '..kwwwwwwwwwwk..', '..kkwwwwwwwwkk..', '...kkkkkkkkkk...', '...yyy....yyy...'] },
+];
+const STATES = ['idle', 'listening', 'thinking', 'working', 'talking', 'success', 'confused', 'sleeping'];
+let mood = 'idle';
+
+function draw(canvas, pet, state, t) {
+  const g = canvas.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) t = 1;
+  const f = Math.floor(t * 4);
+  const hop = state === 'success' ? [0, -2, -3, -2, 0, 0][Math.floor(t * 9) % 6] : state === 'sleeping' ? (Math.floor(t) % 2) : (Math.floor(t * 1.6) % 2) * -1;
+  const sway = state === 'confused' ? [0, 1, 0, -1][f % 4] : 0;
+  const ox = 3 + sway, oy = 5 + hop;
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink');
+  const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  g.clearRect(0, 0, 22, 20);
+  px(6, 19, '#0002', 10);
+  pet.art.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') px(ox + x, oy + y, pet.colors[c]); }));
+
+  const e = pet.colors.e, blink = state === 'idle' && (t % 3.2) < .18;
+  pet.eyes.forEach(([x, y], i) => {
+    const X = ox + x, Y = oy + y;
+    if (state === 'sleeping' || blink) px(X, Y + 1, e, 2);
+    else if (state === 'success') { px(X, Y + 1, e); px(X + 1, Y, e); px(X + 2, Y + 1, e); }
+    else if (state === 'thinking') px(X + 1, Y - (f % 2), e, 1, 2);
+    else if (state === 'working') { px(X, Y + 1, e, 2); px(X + (f % 2), Y, e); }
+    else if (state === 'confused' && i === 1) px(X, Y + 1, e, 1, 1);
+    else { px(X, Y, e, 2, state === 'listening' ? 3 : 2); if (pet !== PETS[2]) px(X, Y, '#fff'); }
+  });
+  const [mx, my] = pet.mouth;
+  const open = state === 'talking' && Math.floor(t * 8) % 2;
+  if (pet.beak) { if (open) px(ox + mx, oy + my + 1, '#d99a2b', 2); }
+  else if (open) px(ox + mx, oy + my, e, 2, 2);
+  else if (state === 'success') { px(ox + mx - 1, oy + my, e); px(ox + mx, oy + my + 1, e, 2); px(ox + mx + 2, oy + my, e); }
+  else if (state !== 'sleeping') px(ox + mx, oy + my, e, 2);
+
+  if (state === 'listening') [1, 2, 3].forEach(i => { if (f % 3 >= i - 1) { px(2 - i + 1, 11 - i, ink, 1, i * 2); px(19 + i - 1, 11 - i, ink, 1, i * 2); } });
+  if (state === 'thinking') for (let i = 0; i <= f % 3; i++) px(14 + i * 3, 3 - i, ink, 2, 2);
+  if (state === 'working') { px(7, 17, '#777f8c', 8, 2); px(6, 19, '#555c68', 10); px(8 + (Math.floor(t * 10) % 6), 16, '#f2c94c'); }
+  if (state === 'success' && f % 2) for (const [x, y] of [[2, 4], [19, 3], [20, 12]]) { px(x, y - 1, '#f2c94c', 1, 3); px(x - 1, y, '#f2c94c', 3); }
+  if (state === 'confused') ['.##.', '#..#', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') px(17 + x, y + (f % 2), ink); }));
+  if (state === 'sleeping') [[16, 4], [19, 0]].forEach(([x, y], i) => { if (f % 4 > i) ['###', '.#.', '###'].forEach((r, dy) => [...r].forEach((c, dx) => { if (c === '#') px(x + dx, y + dy, ink); })); });
+}
+
+const canvases = [...document.querySelectorAll('canvas')];
+canvases.forEach(c => { c.width = 22; c.height = 20; });
+(function frame(ms = 0) {
+  const t = ms / 1000 + .5;
+  canvases.forEach((c, i) => draw(c, PETS[c.dataset.pet], c.hasAttribute('data-follow') ? mood : 'idle', t + i * .7));
+  requestAnimationFrame(frame);
+})();
+
+const states = document.getElementById('states');
+STATES.forEach(name => {
+  const b = document.createElement('button');
+  b.textContent = name[0].toUpperCase() + name.slice(1);
+  b.setAttribute('aria-pressed', name === mood);
+  b.onclick = () => { mood = name; [...states.children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  states.append(b);
+});
+document.querySelectorAll('.pet').forEach(p => p.onclick = () => document.querySelectorAll('.pet').forEach(x => x.setAttribute('aria-pressed', x === p)));
+document.getElementById('theme').onclick = e => {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  e.target.textContent = dark ? 'Light theme' : 'Dark theme';
+};
+const steps = [...document.querySelectorAll('#plan .step')];
+let timers = [];
+const clear = () => { timers.forEach(clearTimeout); timers = []; steps.forEach(s => { s.className = 'step'; s.firstElementChild.textContent = ''; }); document.getElementById('run').textContent = 'Approve and run'; document.getElementById('reset').textContent = 'Cancel'; };
+document.getElementById('reset').onclick = clear;
+document.getElementById('run').onclick = e => {
+  clear();
+  e.target.textContent = 'Running';
+  document.getElementById('reset').textContent = 'Stop';
+  steps.forEach((s, i) => {
+    timers.push(setTimeout(() => s.classList.add('now'), i * 1100));
+    timers.push(setTimeout(() => { s.className = 'step done'; s.firstElementChild.textContent = '✓'; if (i === steps.length - 1) { e.target.textContent = 'Done'; document.getElementById('reset').textContent = 'Reset'; } }, i * 1100 + 1000));
+  });
+};
+</script>
+</body>
+</html>
