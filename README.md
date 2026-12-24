@@ -25,6 +25,8 @@
 
 After installation, press **Ctrl + Shift + Space** to summon the companion. Speak or type a request.
 
+**[Code signing policy](docs/CODE_SIGNING_POLICY.md):** current releases are unsigned.
+
 ## What Companio does
 
 Companio provides a lightweight desktop interface for interacting with Windows without opening a separate web dashboard. Its built-in command engine handles supported tasks offline. Optional local or cloud models extend conversational interaction and flexible command interpretation, while the action registry restricts what the application can execute.

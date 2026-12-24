@@ -6,13 +6,61 @@ Instead, Companio relies strictly on legitimate free/open-source distribution ch
 
 ## 1. Legitimate Free Distribution & Signing Options Investigated
 
-### A. SignPath Foundation (Free Code Signing for Qualifying Open-Source Projects)
-- **What it provides**: Free Authenticode code signing certificates issued via the non-profit [SignPath Foundation](https://signpath.org/foundation).
-- **Eligibility & Governance Requirements**:
-  - The repository must have a recognized OSI-approved open-source license (Companio uses `MIT`).
-  - Builds must be produced cleanly and reproducibly by automated CI/CD (GitHub Actions) rather than developer laptops, using SignPath GitHub Actions integration.
-  - Project maintainers must complete SignPath Foundation application approval, configure approver separation rules, and publish an explicit code-signing privacy policy / attribution notice.
-- **Status for Companio**: Not yet enrolled; requires maintainer identity verification and SignPath Foundation application review before release artifacts can be signed through GitHub Actions.
+### A. SignPath Foundation (chosen route)
+Free Authenticode signing for open-source projects. The certificate is in SignPath Foundation's name, so Windows shows **SignPath Foundation** as the publisher. Policy: [Code signing policy](CODE_SIGNING_POLICY.md). Terms: [signpath.org/terms](https://signpath.org/terms).
+
+**Status (25 December 2026):** not applied. The application asks for proof of reputation (media, download numbers, community use). The repository currently has no stars or forks and under 100 release downloads, so rejection is likely until the project is better known.
+
+**Signed build:** `.github/workflows/release.yml` signs `Companio.exe`, builds the installer around it, then signs the installer. The signing steps are skipped until the settings below exist. The uninstaller stays unsigned. The preview publishing job in `ci.yml` still ships unsigned installers until it is switched to the signed ones.
+
+#### Setup, after acceptance
+1. Turn on two-factor sign-in for GitHub and SignPath.
+2. Install the SignPath GitHub App for this repository and add the GitHub trusted build system in SignPath.
+3. Create the project `companio` with the signing policy `release-signing`.
+4. Add the two artifact configurations below, with the slugs `app` and `installer`.
+5. In GitHub, add the repository variable `SIGNPATH_ORGANIZATION_ID` and the secret `SIGNPATH_API_TOKEN`.
+6. Run **Build Windows installer artifacts**, then approve four requests (app and installer, x64 and ARM64), each within an hour.
+
+```xml
+<!-- app -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters><parameter name="version" required="true" /></parameters>
+  <zip-file>
+    <pe-file path="Companio.exe" product-name="Companio" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
+```
+
+```xml
+<!-- installer -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters><parameter name="version" required="true" /></parameters>
+  <zip-file>
+    <pe-file path="Companio-Setup-*.exe" product-name="Companio" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
+```
+
+Windows gives the app a numeric version (such as `1.1.0.0`) and the installer the release version, so each request checks its own.
+
+#### Application draft ([signpath.org/apply](https://signpath.org/apply))
+| Field | Answer |
+|---|---|
+| Project name | Companio Desktop Assistant |
+| Repository URL | https://github.com/Syed-Nazeer-07/companio |
+| Homepage URL | https://companio7.vercel.app |
+| Download URL | https://companio7.vercel.app/#download |
+| Privacy policy URL | https://github.com/Syed-Nazeer-07/companio/blob/main/docs/CODE_SIGNING_POLICY.md#privacy-policy |
+| Tagline | A free Windows 11 assistant that runs commands by text or voice, with optional on-device AI. |
+| Description | Companio is an MIT-licensed Windows desktop assistant for x64 and ARM64. It opens apps, changes common settings, searches the web and answers questions, asking before riskier actions. Speech recognition and the optional language model run on the user's PC. |
+| Reputation | Add real links here: download counts, stars, posts or discussions. |
+| Build system | GitHub Actions |
+
+Name, email and the two consent boxes are yours to fill in, and you submit the form.
 
 ### B. Microsoft Store (Store-Managed MSIX Signing)
 - **What it provides**: Apps packaged as MSIX and published through the **Microsoft Store (Partner Center)** are cryptographically signed by Microsoft with a trusted Microsoft Store signature upon certification, eliminating SmartScreen warnings for Store installs without purchasing an EV/OV code-signing certificate.
