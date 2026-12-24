@@ -8,7 +8,6 @@ import { TabSkeleton } from './components/ui/DesktopPrimitives';
 import { migrateVoicePreferences } from './services/voicePreferences';
 import { DEFAULT_SETTINGS } from './services/defaultSettings';
 
-const loadHomePage = () => import('./components/dashboard/HomePage').then(m => ({ default: m.HomePage }));
 const loadCharacterStudioPage = () => import('./components/dashboard/CharacterStudioPage').then(m => ({ default: m.CharacterStudioPage }));
 const loadAutomationPage = () => import('./components/dashboard/AutomationPage').then(m => ({ default: m.AutomationPage }));
 const loadAiConfigPage = () => import('./components/dashboard/AiConfigPage').then(m => ({ default: m.AiConfigPage }));
@@ -17,7 +16,6 @@ const loadHistoryPage = () => import('./components/dashboard/HistoryPage').then(
 const loadSettingsPage = () => import('./components/dashboard/SettingsPage').then(m => ({ default: m.SettingsPage }));
 const loadHelpPage = () => import('./components/dashboard/HelpPage').then(m => ({ default: m.HelpPage }));
 
-const HomePage = lazy(loadHomePage);
 const CharacterStudioPage = lazy(loadCharacterStudioPage);
 const AutomationPage = lazy(loadAutomationPage);
 const AiConfigPage = lazy(loadAiConfigPage);
@@ -29,7 +27,6 @@ const SetupWizardModal = lazy(() => import('./components/onboarding/SetupWizardM
 const SetupBootstrapperView = lazy(() => import('./components/onboarding/SetupBootstrapperView').then(m => ({ default: m.SetupBootstrapperView })));
 
 const PRELOADABLE_TABS: Array<() => Promise<unknown>> = [
-  loadHomePage,
   loadAutomationPage,
   loadCharacterStudioPage,
   loadAiConfigPage,
@@ -380,17 +377,18 @@ export const App: React.FC = () => {
       scrollContainerRef={contentScrollRef}
     >
       {visitedTabs.includes('home') && (
-        <KeepAliveTabPane tab="home" active={currentTab === 'home'} label="Assistant">
-          <HomePage
-            settings={settings}
-            onNavigate={(tab) => handleSelectTab(tab)}
-            onLaunchOverlay={handleLaunchOverlay}
+        <KeepAliveTabPane tab="home" active={currentTab === 'home'} label="Chat">
+          <DesktopCompanionOverlay
+            variant="chat"
             isActive={currentTab === 'home'}
+            settings={settings}
+            onOpenDashboard={() => handleSelectTab('settings')}
+            onUpdateSettings={handleUpdateSettings}
           />
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('characters') && (
-        <KeepAliveTabPane tab="characters" active={currentTab === 'characters'} label="Appearance">
+        <KeepAliveTabPane tab="characters" active={currentTab === 'characters'} label="Pets">
           <CharacterStudioPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -422,7 +420,7 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('history') && (
-        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="History">
+        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="Activity">
           <HistoryPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}

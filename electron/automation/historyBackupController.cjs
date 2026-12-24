@@ -66,7 +66,8 @@ function validateMessage(value, index) {
     content: requireString(value.content, 'message content', 12000, true),
     timestamp: requireTimestamp(value.timestamp, 'message'),
     status,
-    ...(taskReceipt ? {taskReceipt} : {})
+    ...(taskReceipt ? {taskReceipt} : {}),
+    ...(value.threadId === undefined ? {} : {threadId: requireString(value.threadId, 'thread ID', 64)})
   };
 }
 

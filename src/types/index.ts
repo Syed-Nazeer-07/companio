@@ -201,5 +201,7 @@ export interface ChatMessage {
   timestamp: number;
   taskPlan?: TaskPlan;
   taskReceipt?: TaskReceipt;
+  /** Conversation the message belongs to; absent for the first conversation. */
+  threadId?: string;
   status?: 'success' | 'error' | 'info';
 }

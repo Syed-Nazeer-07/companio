@@ -14,25 +14,33 @@ import { GripHorizontal, Moon, Sliders, X } from 'lucide-react';
 import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
 import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
+import { ChatScreen } from '../chat/ChatScreen';
 
 interface Props {
   settings: AppSettings;
   onOpenDashboard: () => void;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
+  /** "chat" is the full-page screen in the Control Center; it shares all request handling. */
+  variant?: 'overlay' | 'chat';
+  isActive?: boolean;
 }
 
 export const DesktopCompanionOverlay: React.FC<Props> = ({
   settings,
   onOpenDashboard,
-  onUpdateSettings
+  onUpdateSettings,
+  variant = 'overlay',
+  isActive = true
 }) => {
+  const isChat = variant === 'chat';
+  const [turnStartedAt, setTurnStartedAt] = useState(0);
   const [characterState, setCharacterState] = useState<CharacterState>('idle');
   const [reactionId, setReactionId] = useState<CharacterReactionId>('idle');
   const [bubbleText, setBubbleText] = useState<string>('');
   const [activePlan, setActivePlan] = useState<TaskPlan | null>(null);
   const [pendingApproval, setPendingApproval] = useState<TaskPlan | null>(null);
   const approvalResolverRef = useRef<((approved: boolean) => void) | null>(null);
-  const [isInputOpen, setIsInputOpen] = useState<boolean>(false);
+  const [isInputOpen, setIsInputOpen] = useState<boolean>(isChat);
   const [isListeningVoice, setIsListeningVoice] = useState<boolean>(false);
   const [isFinishingVoice, setIsFinishingVoice] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
@@ -104,7 +112,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   }, [refreshSuggestions, isInputOpen]);
 
   const reportInteractiveRects = useCallback(() => {
-    if (!isNativeDesktop()) return;
+    if (isChat || !isNativeDesktop()) return;
     let rects: Array<{ x: number; y: number; width: number; height: number }> = [];
     if (pendingApprovalRef.current || draggingRef.current) {
       rects = [{
@@ -230,7 +238,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setScreenContextSummary(null);
     setIsListeningVoice(false);
     // A window that is about to hide keeps its panel until it is gone.
-    if (!hideWindow || !isNativeDesktop()) setIsInputOpen(false);
+    if (!isChat && (!hideWindow || !isNativeDesktop())) setIsInputOpen(false);
     setIncomingDraft(null);
     setActivePlan(null);
     setVoiceTranscript(null);
@@ -239,9 +247,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setReactionId('idle');
     setBubbleText('');
     setAudioLevel(0);
-    if (isNativeDesktop()) void desktopBridge.setIgnoreMouseEvents(true);
+    if (!isChat && isNativeDesktop()) void desktopBridge.setIgnoreMouseEvents(true);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (!hideWindow || !isNativeDesktop()) return;
+    if (isChat || !hideWindow || !isNativeDesktop()) return;
     setIsClosing(true);
     hideTimerRef.current = setTimeout(() => {
       hideTimerRef.current = null;
@@ -250,6 +258,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   };
 
   useLayoutEffect(() => {
+    // The global shortcut belongs to the desktop assistant window.
+    if (isChat) return;
     const unbindToggle = desktopBridge.onShortcutToggle(() => shortcutActionsRef.current.toggle());
     const unbindDismiss = desktopBridge.onShortcutDismiss?.(() => shortcutActionsRef.current.dismiss());
     const unbindWake = isNativeDesktop()
@@ -315,7 +325,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    if (isNativeDesktop()) return;
+    if (isChat || isNativeDesktop()) return;
     const draft = sessionStorage.getItem('companio-preview-draft');
     if (draft !== null) {
       sessionStorage.removeItem('companio-preview-draft');
@@ -633,6 +643,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     const speechBuffer = createSentenceSpeechBuffer();
     let responseFinalized = false;
     const keepVoiceLoop = execOptions.fromVoice === true && settings.voice.continuousConversation === true;
+    setTurnStartedAt(Date.now());
     setActivePlan(null);
     setCharacterState('thinking');
     setBubbleText('Working on your request…');
@@ -1018,35 +1029,15 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     </button>
   );
 
-  return (
-    <div
-      ref={overlayRootRef}
-      data-theme={isDark ? 'dark' : 'light'}
-      className={`companio-overlay pointer-events-none relative w-full h-full flex flex-col items-end justify-end p-3 select-none overflow-hidden box-border ${
-        isClosing ? 'companio-overlay--closing' : ''
-      } ${isHiddenDoc || isSleeping ? 'companio-paused' : ''}`}
-    >
-      <div className="overlay-stack" data-appearance={characterMode ? 'character' : 'minimal'} inert={Boolean(pendingApproval)}>
-      {isInputOpen && (
-        <section className="overlay-panel" data-companio-interactive="true" aria-label="Companio assistant">
-          <header className="overlay-panel-header">
-            <img src={import.meta.env.BASE_URL + 'companio-icon.svg'} className="h-6 w-6" alt="" />
-            <span className="font-semibold text-xs">Companio</span>
-            <div className="overlay-panel-header-actions">
-              {moveHandle}
-              <button type="button" className="overlay-icon-button" onClick={handleToggleSleep} aria-label="Put Companio to sleep" title="Sleep mode"><Moon className="w-4 h-4" /></button>
-              <button type="button" className="overlay-icon-button" onClick={onOpenDashboard} aria-label="Open Settings Dashboard" title="Open Control Center"><Sliders className="w-4 h-4" /></button>
-              <button type="button" className="overlay-icon-button" onClick={() => handleDismiss()} aria-label="Close chat" title={'Close chat (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
-            </div>
-          </header>
-          <div className="overlay-panel-body">
-            <SpeechBubble text={bubbleText} state={characterState} activePlan={activePlan}
+  const reply = (
+    <SpeechBubble text={bubbleText} state={characterState} activePlan={activePlan}
               onCancel={handleCancelTask} isProcessing={isProcessing}
               onRetry={!isProcessing && activePlan?.status === 'failed' && activePlan.retryable && activePlan.steps.length === 1
                 ? () => { void handleExecuteQuery(activePlan.query); } : undefined}
               audioLevel={audioLevel} isDark={isDark} />
-          </div>
-          <CompactInput
+  );
+  const composer = (
+    <CompactInput
             onSend={handleExecuteQuery}
             incomingDraft={incomingDraft}
             isProcessing={isProcessing}
@@ -1102,9 +1093,55 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onCaptureScreen={() => void handleCaptureScreen()}
             onCancelScreenCapture={handleCancelScreenCapture}
             onClearScreenContext={handleClearScreenContext}
-            suggestions={historySuggestions}
+            suggestions={isChat ? [] : historySuggestions}
             isDark={isDark}
           />
+  );
+  const approvalDialog = pendingApproval && (
+    <ActionApprovalDialog
+      plan={pendingApproval}
+      onApprove={() => resolveApproval(true)}
+      onCancel={() => resolveApproval(false)}
+    />
+  );
+
+  if (isChat) {
+    return (
+      <div ref={overlayRootRef} data-theme={isDark ? 'dark' : 'light'} className="chat-screen"
+        onKeyDown={event => { if (isActive && event.key === 'Escape') handleDismiss(); }}>
+        <ChatScreen live={reply} composer={composer} busy={isProcessing || Boolean(pendingApproval)} turnStartedAt={turnStartedAt}
+          onExample={text => setIncomingDraft({ text })}
+          onNewThread={() => { handleDismiss(); dbService.selectThread('t_' + crypto.randomUUID()); }} />
+        {approvalDialog}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={overlayRootRef}
+      data-theme={isDark ? 'dark' : 'light'}
+      className={`companio-overlay pointer-events-none relative w-full h-full flex flex-col items-end justify-end p-3 select-none overflow-hidden box-border ${
+        isClosing ? 'companio-overlay--closing' : ''
+      } ${isHiddenDoc || isSleeping ? 'companio-paused' : ''}`}
+    >
+      <div className="overlay-stack" data-appearance={characterMode ? 'character' : 'minimal'} inert={Boolean(pendingApproval)}>
+      {isInputOpen && (
+        <section className="overlay-panel" data-companio-interactive="true" aria-label="Companio assistant">
+          <header className="overlay-panel-header">
+            <img src={import.meta.env.BASE_URL + 'companio-icon.svg'} className="h-6 w-6" alt="" />
+            <span className="font-semibold text-xs">Companio</span>
+            <div className="overlay-panel-header-actions">
+              {moveHandle}
+              <button type="button" className="overlay-icon-button" onClick={handleToggleSleep} aria-label="Put Companio to sleep" title="Sleep mode"><Moon className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={onOpenDashboard} aria-label="Open Settings Dashboard" title="Open Control Center"><Sliders className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={() => handleDismiss()} aria-label="Close chat" title={'Close chat (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
+            </div>
+          </header>
+          <div className="overlay-panel-body">
+            {reply}
+          </div>
+          {composer}
         </section>
       )}
       {characterMode ? (
@@ -1135,13 +1172,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       )}
       </div>
 
-      {pendingApproval && (
-        <ActionApprovalDialog
-          plan={pendingApproval}
-          onApprove={() => resolveApproval(true)}
-          onCancel={() => resolveApproval(false)}
-        />
-      )}
+      {approvalDialog}
     </div>
   );
 };

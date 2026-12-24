@@ -176,14 +176,29 @@ class DbService {
           }))
         };
       }
-      msg = record;
+      const threadId = record.threadId || this.currentThreadId();
+      msg = threadId ? { ...record, threadId } : record;
       const history = this.getMessages();
       history.push(msg);
       // Keep last 100 messages
       if (history.length > 100) history.shift();
       localStorage.setItem('companio_chat_history', JSON.stringify(history));
       this.enqueueNativeChange({ kind: 'add-message', record: msg });
+      this.announceHistory();
     } catch (e) {}
+  }
+
+  currentThreadId(): string {
+    try { return localStorage.getItem('companio_thread') || ''; } catch { return ''; }
+  }
+
+  selectThread(id: string) {
+    try { localStorage.setItem('companio_thread', id); } catch {}
+    this.announceHistory();
+  }
+
+  private announceHistory() {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event('companio-history'));
   }
 
   getMessages(): ChatMessage[] {
@@ -210,6 +225,7 @@ class DbService {
       localStorage.removeItem('companio_chat_history');
       localStorage.removeItem('aura_chat_history');
       this.enqueueNativeChange({ kind: 'clear-messages' });
+      this.selectThread('');
     } catch (e) {}
   }
 

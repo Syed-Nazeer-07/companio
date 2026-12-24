@@ -102,14 +102,14 @@ export function trySolveMathExpression(query: string): string | null {
     const pct = parseFloat(pctMatch[1]);
     const val = parseFloat(pctMatch[2]);
     const ans = Number(((pct / 100) * val).toPrecision(12));
-    return `${pct}% of ${val} is ${ans} 🧮`;
+    return `${pct}% of ${val} is ${ans}`;
   }
 
   const sqrtMatch = normalized.match(/^(?:the\s+)?(?:square\s+root\s+of|sqrt(?:\s+of)?)\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?$/);
   if (sqrtMatch) {
     const val = parseFloat(sqrtMatch[1]);
     const ans = Number(Math.sqrt(val).toPrecision(12));
-    return `The square root of ${val} is ${ans} 🧮`;
+    return `The square root of ${val} is ${ans}`;
   }
 
   const expr = normalized
@@ -124,7 +124,7 @@ export function trySolveMathExpression(query: string): string | null {
     const result = evaluateArithmetic(expr);
     if (result !== null) {
       const cleanResult = Number.isInteger(result) ? result : Number(result.toPrecision(12));
-      return `${expr} = ${cleanResult} 🧮`;
+      return `${expr} = ${cleanResult}`;
     }
   }
   return null;
@@ -151,11 +151,11 @@ export async function generateConversationalResponse(
     // 2. Coin Flip & Dice Roll
     if (q.includes('flip a coin') || q.includes('toss a coin')) {
       const outcome = Math.random() > 0.5 ? 'Heads' : 'Tails';
-      return `🪙 It's ${outcome}!`;
+      return ` It's ${outcome}!`;
     }
     if (q.includes('roll a dice') || q.includes('roll a die') || q.includes('roll dice')) {
       const val = Math.floor(Math.random() * 6) + 1;
-      return `🎲 You rolled a ${val}!`;
+      return ` You rolled a ${val}!`;
     }
 
     // 3. Time & Date direct queries
@@ -165,7 +165,7 @@ export async function generateConversationalResponse(
     }
     if (/^(?:what date is it|what is the date|today's date|what day is it)[.!?]*$/.test(q)) {
       const dateStr = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-      return `Today is ${dateStr}! 📅 Ready for an awesome day!`;
+      return `Today is ${dateStr}! Ready for an awesome day!`;
     }
 
     // Memory recall & contextual injection (conversational path only — never triggers automation).
@@ -185,7 +185,9 @@ export async function generateConversationalResponse(
     const promptWithScreen = screenBlock ? `${originalPrompt}\n\n${screenBlock}` : originalPrompt;
     const convHistory = aiConfig?.useConversationContext === false
       ? undefined
-      : recentConversation(typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [], query);
+      : recentConversation(typeof dbService?.getMessages === 'function'
+        // Follow-ups only see the conversation that is open.
+        ? dbService.getMessages().filter(message => (message.threadId || '') === (dbService.currentThreadId?.() || '')) : [], query);
 
     const summarizeScreenLocally = (ctx: NonNullable<ConversationOptions['screenContext']>): string => {
       const bits: string[] = [`Active window: ${ctx.windowTitle} (${ctx.processName || 'desktop'}).`];

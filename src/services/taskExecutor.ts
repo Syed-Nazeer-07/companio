@@ -141,14 +141,14 @@ export class TaskExecutor {
           }
           const timerHandle = setTimeout(() => {
             this.activePomodoroTimers.delete(timerHandle);
-            new Notification('Companio Focus Mode Completed! 🍅', {
+            new Notification('Companio Focus Mode Completed!', {
               body: `Great job! Your ${mins}-minute focus session has ended. Time for a well-deserved stretch break!`
             });
           }, mins * 60 * 1000);
           this.activePomodoroTimers.add(timerHandle);
           result = {
             success: true,
-            message: `Focus session started for ${mins} minutes! Time to shine 🍅`,
+            message: `Focus session started for ${mins} minutes! Time to shine`,
             verified: true
           };
         } else if (step.tool === 'utility.notes.add') {
@@ -156,7 +156,7 @@ export class TaskExecutor {
           const saved = await dbService.addNote(note);
           result = {
             success: saved.success,
-            message: saved.success ? `Saved note: "${note}" (${saved.count} total note${saved.count === 1 ? '' : 's'}) 📝`
+            message: saved.success ? `Saved note: "${note}" (${saved.count} total note${saved.count === 1 ? '' : 's'})`
               : 'The note was not saved.',
             error: saved.error,
             verified: saved.success
@@ -165,7 +165,7 @@ export class TaskExecutor {
           const notes = dbService.getNotes();
           const msg = notes.length > 0
             ? `Here are your notes:\n` + notes.map((n, idx) => `${idx + 1}. ${n}`).join('\n')
-            : `Your notes are currently empty! Tell me "take a note: ..." to save one anytime 📝`;
+            : `Your notes are currently empty! Tell me "take a note: ..." to save one anytime`;
           result = {
             success: true,
             message: msg,
@@ -175,7 +175,7 @@ export class TaskExecutor {
           const cleared = await dbService.clearNotes();
           result = {
             success: cleared.success,
-            message: cleared.success ? 'All notes cleared! 🧹' : 'Notes could not be cleared.',
+            message: cleared.success ? 'All notes cleared!' : 'Notes could not be cleared.',
             error: cleared.error,
             verified: cleared.success
           };

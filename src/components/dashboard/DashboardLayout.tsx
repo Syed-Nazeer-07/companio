@@ -6,13 +6,13 @@ import { AppSettings } from '../../types';
 export type DashboardTab = 'home' | 'characters' | 'ai' | 'voice' | 'automation' | 'history' | 'settings' | 'help';
 
 export const DASHBOARD_NAV_ITEMS = [
-  { id: 'home', label: 'Assistant', icon: MessageSquare },
-  { id: 'automation', label: 'Actions', icon: Terminal },
-  { id: 'history', label: 'History', icon: History },
+  { id: 'home', label: 'Chat', icon: MessageSquare },
+  { id: 'history', label: 'Activity', icon: History },
+  { id: 'characters', label: 'Pets', icon: UserRound },
   { id: 'settings', label: 'Settings', icon: Sliders },
-  { id: 'characters', label: 'Appearance', icon: UserRound },
   { id: 'ai', label: 'Intelligence', icon: Bot },
   { id: 'voice', label: 'Voice', icon: Mic },
+  { id: 'automation', label: 'Actions', icon: Terminal },
   { id: 'help', label: 'Help', icon: HelpCircle }
 ] as const;
 
@@ -26,7 +26,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-const isSettingsTab = (tab: DashboardTab) => ['settings', 'characters', 'ai', 'voice'].includes(tab);
+const isSettingsTab = (tab: DashboardTab) => ['settings', 'ai', 'voice', 'automation'].includes(tab);
 
 export const DashboardLayout: React.FC<Props> = ({
   currentTab, onSelectTab, settings, onLaunchOverlay, scrollContainerRef, children
@@ -76,8 +76,8 @@ export const DashboardLayout: React.FC<Props> = ({
         <header className="control-header h-14 px-6 flex items-center shrink-0">
           <span className="text-sm font-medium text-[var(--studio-ink)]">{settingsOpen && currentTab !== 'settings' ? 'Settings / ' : ''}{activeItem.label}</span>
         </header>
-        <div ref={scrollContainerRef} className="control-content flex-1 overflow-y-auto px-6 py-6" data-scroll-host="control-center">
-          <div className="max-w-5xl mx-auto">{children}</div>
+        <div ref={scrollContainerRef} className={'control-content flex-1 overflow-y-auto ' + (currentTab === 'home' ? 'is-chat' : 'px-6 py-6')} data-scroll-host="control-center">
+          <div className={currentTab === 'home' ? 'h-full' : 'max-w-5xl mx-auto'}>{children}</div>
         </div>
       </main>
     </div>
