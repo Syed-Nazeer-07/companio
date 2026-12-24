@@ -459,10 +459,19 @@ export function trySafeContextualReplay(
 
 export function tryOfflineContextualReply(
   rawQuery: string,
-  recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any }> = []
+  recentMessages: Array<{ sender?: string; content?: string; taskPlan?: any; taskReceipt?: any; status?: string }> = []
 ): BuiltInReplyResult | null {
   if (typeof rawQuery !== 'string' || !rawQuery.trim()) return null;
   const cleaned = stripWakePrefix(rawQuery).replace(/[.!?]+$/, '').trim().toLowerCase();
+  // Report persisted receipts, not a model's guess, when asked about the
+  // previous operation. These descriptions are display-only, never replayed.
+  if (/^(?:what did you (?:just )?do|what happened to (?:my|the|that) (?:task|command)|did (?:that|it|my task) (?:work|finish|succeed)|show (?:my |the )?last task(?: result)?)$/.test(cleaned)) {
+    const latest = [...recentMessages].reverse().find(m => m.sender !== 'user' && m.taskReceipt && Array.isArray(m.taskReceipt.steps));
+    if (!latest) return { requestType: 'conversation', reactionId: 'idle', reply: 'No recorded task result is available yet.' };
+    const receipt = latest.taskReceipt;
+    const lines = receipt.steps.slice(0, 5).map((step: any) => String(step.outcome || 'unknown') + ' — ' + String(step.description || 'Action').slice(0, 220));
+    return { requestType: 'conversation', reactionId: 'idle', reply: 'Last task: ' + receipt.status + '.\n' + lines.join('\n') };
+  }
   if (!/^(?:what\s+were\s+we\s+talking\s+about|what\s+did\s+we\s+(?:just\s+)?(?:talk|chat)\s+about|recap\s+(?:our\s+)?(?:chat|conversation)|remind\s+me\s+what\s+we\s+discussed)$/.test(cleaned)) {
     return null;
   }

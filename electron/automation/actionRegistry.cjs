@@ -1,6 +1,7 @@
 'use strict';
 
 const { safeHttpUrl } = require('./requestValidation.cjs');
+const { splitActionClauses, planOfflineSequence } = require('./localActionPlanner.cjs');
 const { stripThinkingContent } = require('./managedLlmRuntime.cjs');
 
 const VALID_REQUEST_TYPES = Object.freeze([
@@ -714,18 +715,25 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
     ? stripThinkingContent(parsed.clarification).slice(0, 400)
     : null;
 
+  if (Array.isArray(parsed.actions) && parsed.actions.length > 5) {
+    return { ok: false, error: 'The model proposed too many actions; no partial plan was accepted.' };
+  }
   const rawActions = ['refusal', 'unsupported', 'clarification'].includes(requestType)
     ? []
-    : (Array.isArray(parsed.actions) ? parsed.actions.slice(0, 5) : []);
+    : (Array.isArray(parsed.actions) ? parsed.actions : []);
   const actions = [];
   const rejectedActions = [];
   const seenActionKeys = new Set();
 
   for (const item of rawActions) {
     const rawTool = typeof item?.tool === 'string' ? item.tool.trim() : '';
-    const spec = ACTION_REGISTRY[rawTool];
+    const spec = Object.hasOwn(ACTION_REGISTRY, rawTool) ? ACTION_REGISTRY[rawTool] : null;
     if (!spec) {
       rejectedActions.push({ tool: rawTool, error: 'Unknown or unpermitted tool.' });
+      continue;
+    }
+    if (!item.params || typeof item.params !== 'object' || Array.isArray(item.params)) {
+      rejectedActions.push({ tool: rawTool, error: 'Malformed tool parameters.' });
       continue;
     }
     // For read-only zero-argument tools (battery, specs, show desktop), safely ignore harmless empty/spurious model params
@@ -752,6 +760,12 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
     });
   }
 
+  // A mixed valid/invalid proposal is not a successful workflow. Never keep
+  // only the first action after the model invented an unsupported later step.
+  if (rejectedActions.length) {
+    return { ok: false, error: rejectedActions[0].error, rejectedActions };
+  }
+
   // Strip hallucinated tool calls if prompt has no desktop/browser/utility action cue at all
   if (actions.length > 0 && !hasActionCue(userQuery)) {
     actions.length = 0;
@@ -763,6 +777,22 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
   // If the model requested refusal/unsupported, never attach actions.
   if (requestType === 'refusal' || requestType === 'unsupported') {
     actions.length = 0;
+  }
+
+  if (actions.length) {
+    let clauses;
+    try { clauses = splitActionClauses(userQuery); }
+    catch (error) { return { ok: false, error: error.message }; }
+    if (clauses.length > 1 && actions.length !== clauses.length) {
+      return { ok: false, error: 'The model did not cover every requested action. No partial workflow was accepted.' };
+    }
+    const offline = planOfflineSequence({ query: userQuery });
+    if (offline.success) {
+      const signature = item => JSON.stringify([item.tool, Object.entries(item.params || {}).sort(([a],[b]) => a.localeCompare(b))]);
+      if (offline.steps.length !== actions.length || offline.steps.some((step, i) => signature(step) !== signature(actions[i]))) {
+        return { ok: false, error: 'The model changed requested workflow steps or parameters.' };
+      }
+    }
   }
 
   // Normalize small-model classification drift:
@@ -791,7 +821,7 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
     blocked: false,
     requestType,
     reactionId,
-    conversationResponse: conversationResponse || clarification || 'Got it!',
+    conversationResponse: conversationResponse || clarification || 'I could not determine a supported action. Please clarify the request.',
     clarification: requestType === 'clarification' ? clarification : null,
     actions,
     rejectedActions,

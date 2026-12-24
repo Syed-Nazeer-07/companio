@@ -1,4 +1,5 @@
 'use strict';
+const { validateDesktopWorkflow } = require('./desktopWorkflow.cjs');
 // Validates all renderer-supplied data before invoking native Windows commands.
 const texts = {
   'browser.youtube.search_and_play': ['creator', 'topic'],
@@ -43,6 +44,8 @@ function safeHttpUrl(input) {
 function validateToolRequest(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.toolName !== 'string' || !/^(browser|win)\.[a-z0-9_.]+$/.test(payload.toolName)) return error('Invalid tool request');
   const toolName = payload.toolName;
+  const special = validateDesktopWorkflow(toolName, payload.params ?? {});
+  if (special) return special;
   const input = payload.params == null ? {} : payload.params;
   if (!input || typeof input !== 'object' || Array.isArray(input)) return error('Invalid tool parameters');
   const allowed = new Set([...(texts[toolName] || []), ...Object.keys(numbers[toolName] || {}), ...Object.keys(choices[toolName] || {})]);

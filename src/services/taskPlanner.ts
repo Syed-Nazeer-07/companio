@@ -2,7 +2,7 @@ import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
 import { parseWebCommand } from './webCommandParser';
-import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt } from './conversationContext';
+import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
 import { selectRelevantMemories, formatMemoryContext } from './memoryRetrieval';
@@ -199,6 +199,25 @@ export class TaskPlanner {
       };
     }
 
+    // Exact native workflows use the untouched user text (including whitespace,
+    // quotes, casing and line breaks). Never let a model rewrite file contents,
+    // clipboard payloads, app names, or window titles.
+    const rawCommand = query.trim()
+      .replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '')
+      .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '');
+    const workflowStart = /^(?:(?:list|show)\s+(?:(?:my|all)\s+)?(?:installed\s+(?:apps|applications)|(?:open|running)\s+(?:windows|apps))|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window\s+|copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard\s*:|create\s+(?:a\s+)?text\s+file\b|open\s+(?:the\s+)?text\s+file\b)/i;
+    // Direct Office launches are resolved against the actual Start menu, not
+    // executable names guessed by an AI.
+    const officeApp = rawCommand.match(/^(?:open|launch|start)\s+(?:microsoft\s+)?(word|excel|powerpoint|onenote|teams)[.!?]?$/i);
+    if (workflowStart.test(rawCommand) || officeApp) {
+      const request = officeApp ? 'open app ' + JSON.stringify(officeApp[1]) : rawCommand;
+      const offline = await desktopBridge.planOfflineSequence({ query: request });
+      if (!offline.success || !offline.steps?.length || offline.requiresConfirmation !== true) {
+        throw new Error(offline.error || 'That desktop workflow could not be planned. No actions were executed.');
+      }
+      return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps);
+    }
+
     // Fixed web destinations are only launched for explicit, exact requests.
     const namedWebApp = /^(?:open|launch|visit|go\s+to)\s+(google drive|google docs|google calendar|outlook|onedrive)[.!?]?$/i.exec(command);
     if (namedWebApp) {
@@ -219,6 +238,13 @@ export class TaskPlanner {
     }
 
     const recentMsgs = typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [];
+
+    const receiptReply = tryOfflineContextualReply(query, recentMsgs);
+    if (receiptReply) return {
+      id: planId, query, intent: receiptReply.requestType, steps: [], currentStepIndex: 0,
+      status: 'completed', reactionId: receiptReply.reactionId, source: 'builtin',
+      createdAt: Date.now(), finalMessage: receiptReply.reply
+    };
 
     // Safe contextual replay ("open that again") runs before bare-verb clarification so valid referential requests resolve smoothly.
     const replayHit = trySafeContextualReplay(query, recentMsgs);
@@ -467,11 +493,14 @@ export class TaskPlanner {
     const explicitAction = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|make|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
-    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
+    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
     if (explicitAction && multiAction) {
-      const offline = await desktopBridge.planOfflineSequence({ query: command });
+      const offline = await desktopBridge.planOfflineSequence({ query: rawCommand });
       if (offline.success && offline.steps?.length && offline.requiresConfirmation === true) {
         return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'excited');
+      }
+      if (/\b(?:copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard|(?:create|open)\s+(?:a\s+|the\s+)?text\s+file|(?:open|launch)\s+(?:installed\s+)?app\s+|(?:switch\s+to|focus|activate)\s+(?:the\s+)?window|(?:list|show)\s+(?:installed\s+apps|open\s+windows))\b/i.test(rawCommand)) {
+        throw new Error(offline.error || 'The full desktop workflow is not supported. Nothing was executed.');
       }
       const naturalMulti = interpretBuiltInNaturalCommand(query, recentMsgs);
       if (naturalMulti && naturalMulti.steps.length > 0) {
@@ -554,6 +583,12 @@ export class TaskPlanner {
       throw new Error('That operation is not supported directly. No actions were executed.');
     }
 
+    // Close/quit must never fall through to a keyword-triggered launch.
+    if (/^(?:close|quit)\b/i.test(command) &&
+        !/^(?:close|quit)\s+(?:the\s+)?calculator[.!?]?$/i.test(command) &&
+        !/^close\s+(?:the\s+)?(?:current|this|active)\s+(?:browser\s+)?tab[.!?]?$/i.test(command)) {
+      throw new Error('Companio cannot safely close that app or window yet. Use the window controls. No actions were executed.');
+    }
     // 1. Named websites. Exact Google Home intent is handled here so an
     // allowed spoken "Open Google" never silently falls through as conversation.
     if (q === 'open google') {
@@ -911,7 +946,7 @@ export class TaskPlanner {
     }
 
     // 6. Native Windows Applications
-    else if (q.includes('close calculator') || q.includes('quit calculator')) {
+    else if (/^(?:close|quit)\s+(?:the\s+)?calculator[.!?]?$/i.test(command)) {
       intent = 'win.calculator.close';
       steps.push({
         id: 'step_1',
@@ -1392,7 +1427,7 @@ export class TaskPlanner {
         },
         status: 'pending'
       });
-    } else if (q.includes('close') && (q.includes('current tab') || q.includes('this tab'))) {
+    } else if (/^close\s+(?:the\s+)?(?:current|this|active)\s+(?:browser\s+)?tab[.!?]?$/i.test(command)) {
       intent = 'browser.close_tab';
       steps.push({
         id: 'step_1',
@@ -1553,7 +1588,7 @@ export class TaskPlanner {
           history,
           systemPrompt,
           temperature: aiConfig?.temperature ?? 0.6,
-          maxTokens: screenBlock || /\b(?:explain|compare|describe|why|how|steps|example|code|summari[sz]e)\b/i.test(query) ? 320 : 200,
+          maxTokens: conversationTokenBudget(query, Boolean(screenBlock)),
           stream: Boolean(planOptions?.stream),
           requestId: planOptions?.requestId,
           imageDataUrl: ((status?.visionAvailable || status?.multimodal) && screenCtx?.imageDataUrl) ? screenCtx.imageDataUrl : undefined
@@ -1615,6 +1650,10 @@ export class TaskPlanner {
         characterPersonality: characterPersona,
         memoryBlock
       });
+      if (proposal?.cancelled) {
+        return { attempted: true, plan: { id: planId, query, intent: 'conversation', steps: [],
+          currentStepIndex: 0, status: 'cancelled', source: 'managed_local', createdAt: Date.now(), finalMessage: 'Response stopped.' } };
+      }
       if (!proposal?.success) {
         return { plan: null, attempted: true, error: proposal?.error || 'On-device AI could not plan this request.' };
       }
@@ -1651,7 +1690,7 @@ export class TaskPlanner {
           reactionId: (proposal.reactionId as any) || (rt === 'conversation' ? 'concerned' : 'happy'),
           source: 'managed_local',
           createdAt: Date.now(),
-          finalMessage: proposal.clarification || proposal.conversationResponse || 'Got it!'
+          finalMessage: proposal.clarification || proposal.conversationResponse || 'I could not determine a supported action. Please specify the app and task.'
         }
       };
     } catch (err) {

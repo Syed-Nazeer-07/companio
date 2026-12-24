@@ -37,7 +37,13 @@ vm.runInNewContext(transpile('src/services/agentEngine.ts'),{
     if(name==='./webCommandParser') return webCommands;
     if(name==='./arithmetic') return arithmetic;
     if(name==='./desktopBridge') return {desktopBridge:{
-      planOfflineSequence:async()=>{offlineCalls++;return {success:false,recognized:false,steps:[]};},
+      planOfflineSequence:async({query})=>{
+        offlineCalls++;
+        if (/^(?:create text file|copy to clipboard|open app|list installed apps)/i.test(query)) {
+          return require('../electron/automation/localActionPlanner.cjs').planOfflineSequence({query});
+        }
+        return {success:false,recognized:false,steps:[]};
+      },
       planLocalActions:async()=>({success:false,error:'Model not running'})
     }};
     if(name==='./dbService') return {dbService:{}};
@@ -337,4 +343,30 @@ test('volume, brightness, folders, shell routing, and harmless conjunction searc
   const searchBackThen = await engine.planTask('Search Google for back then');
   assert.equal(searchBackThen.steps[0].tool, 'browser.search_google');
   assert.equal(searchBackThen.steps[0].params.query, 'back then');
+});
+
+
+test('exact native workflows precede keyword rules, preserve literal payloads and reject partial commands', async () => {
+  const p=await engine.planTask('Create text file "plan.txt" with "Keep  whitespace and then text" then open text file "plan.txt"');
+  assert.equal(p.intent,'builtin_sequence');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.steps.map(s=>[s.tool,s.params]))),[
+    ['win.textfile.create',{name:'plan.txt',text:'Keep  whitespace and then text'}],
+    ['win.textfile.open',{name:'plan.txt'}]
+  ]);
+  const c=await engine.planTask('Copy to clipboard: "Report  at 10"');
+  assert.equal(c.steps[0].params.text,'Report  at 10');
+  assert.equal((await engine.planTask('Open Word')).steps[0].tool,'win.apps.open_installed');
+  await assert.rejects(engine.planTask('Close Notepad'),/cannot safely close/i);
+  assert.equal((await engine.planTask('Close the calculator')).steps[0].tool,'win.calculator.close');
+  await assert.rejects(engine.planTask('Create text file "../bad.txt" with "X"'),/filename/i);
+  assert.equal((await engine.planTask('How can I create a text file?')).steps.length,0);
+});
+
+test('AI response token budgets distinguish ordinary chat and detailed requests', () => {
+  const exports = {};
+  // Only the budget function is invoked, so imports need no real desktop API.
+  vm.runInNewContext(transpile('src/services/conversationContext.ts'), {exports, require: () => ({})});
+  assert.equal(exports.conversationTokenBudget('Hello'),120);
+  assert.ok(exports.conversationTokenBudget('Explain binary search with examples') >= 700);
+  assert.ok(exports.conversationTokenBudget('Tell me something') < exports.conversationTokenBudget('Compare Python and Java'));
 });

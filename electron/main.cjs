@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, session, dialog, shell, desktopCapturer, safeStorage, powerMonitor } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, session, dialog, shell, desktopCapturer, safeStorage, powerMonitor, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
@@ -10,6 +10,8 @@ const { DefaultBrowserController } = require('./automation/defaultBrowserControl
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { DesktopWorkflow, NEW_TOOLS } = require('./automation/desktopWorkflow.cjs');
+const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target) });
 const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');
@@ -575,10 +577,24 @@ function registerHotkeys(requested = currentShortcut) {
 }
 
 // IPC Handlers
+// All renderers share one native action lease, including confirmation dialogs.
+let nativeActionBusy = false;
 secureHandle('execute-tool', async (event, payload) => {
   const validated = validateToolRequest(payload);
   if (!validated.success) return { success: false, verified: false, error: validated.error };
   const { toolName, params } = validated;
+  if (nativeActionBusy) return { success: false, verified: false, error: 'Another desktop action is still running. Wait for it to finish.' };
+  nativeActionBusy = true;
+  try {
+  if (Object.hasOwn(NEW_TOOLS, toolName)) {
+    return await desktopWorkflow.run(toolName, params, async (message, detail) => {
+      const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+        type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
+        title: 'Review desktop action', message, detail
+      });
+      return answer.response === 1;
+    });
+  }
 
   if (toolName === 'win.recyclebin.empty' || toolName === 'win.clipboard.clear') {
     const recycle = toolName === 'win.recyclebin.empty';
@@ -747,6 +763,7 @@ secureHandle('execute-tool', async (event, payload) => {
     default:
       return { success: false, error: `Unknown tool: ${toolName}`, verified: false };
   }
+  } finally { nativeActionBusy = false; }
 });
 
 // Settings are applied by the native window manager, not only by React state.

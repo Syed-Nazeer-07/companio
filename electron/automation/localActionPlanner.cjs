@@ -2,6 +2,7 @@
 
 const { validateToolRequest, safeHttpUrl } = require('./requestValidation.cjs');
 const localAi = require('./localAiController.cjs');
+const { NEW_TOOLS, parseDesktopWorkflow, describeDesktopWorkflow } = require('./desktopWorkflow.cjs');
 
 // Deliberately small and non-destructive. A model cannot request PowerShell,
 // screenshots, clipboard access, file mutations, or arbitrary app execution.
@@ -361,9 +362,33 @@ async function proposeActions(options = {}, chatImpl = localAi.chat) {
 
 // Offline compound commands use fixed grammar and the exact same native
 // allowlist/parameter validator. They need neither Ollama nor any API key.
-const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|ask|summarize|click|navigate|lock|stop|skip)\b))/i;
+const ACTION_CONNECTOR = /\s+(?:(?:and\s+then|and\s+also|after\s+that|followed\s+by|then)\s+|and\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|resume|mute|unmute|set|change|increase|decrease|raise|lower|go\s+to|visit|show|take|capture|save|read|check|get|delete|remove|clear|empty|close|send|email|install|shutdown|restart|run|copy|move|type|write|create|switch|focus|activate|list|ask|summarize|click|navigate|lock|stop|skip)\b))/i;
+
+// Do not split command connectors inside quoted filenames or literal text.
+function splitActionClauses(query) {
+  const connector = new RegExp(ACTION_CONNECTOR.source, 'iy');
+  const parts = [];
+  let quoted = false, start = 0;
+  for (let i=0; i<query.length; i++) {
+    if (quoted && query[i] === '\\') { i++; continue; }
+    if (query[i] === '"') { quoted = !quoted; continue; }
+    if (quoted || !/\s/.test(query[i])) continue;
+    connector.lastIndex = i;
+    const match = connector.exec(query);
+    if (match) {
+      parts.push(query.slice(start, i).trim());
+      start = connector.lastIndex;
+      i = start - 1;
+    }
+  }
+  if (quoted) throw Error('Close the quoted text or filename before continuing.');
+  parts.push(query.slice(start).trim());
+  return parts;
+}
 
 function offlineClause(raw) {
+  const workflow = parseDesktopWorkflow(raw);
+  if (workflow) return workflow;
   const text = raw.trim()
     .replace(/^please\s+/i, '')
     .replace(/^(?:can|could|would)\s+you\s+/i, '')
@@ -456,12 +481,13 @@ function offlineClause(raw) {
     return {tool:'browser.open_url',params:{url:destinations[provider]}};
   }
   const commonSites = Object.freeze({
+    'google drive':'https://drive.google.com', 'google docs':'https://docs.google.com', 'google calendar':'https://calendar.google.com', outlook:'https://outlook.live.com/mail', onedrive:'https://onedrive.live.com',
     github:'https://github.com', gmail:'https://mail.google.com',
     reddit:'https://www.reddit.com', wikipedia:'https://www.wikipedia.org',
     chatgpt:'https://chatgpt.com', netflix:'https://www.netflix.com',
     coursera:'https://www.coursera.org'
   });
-  if ((m = text.match(/^(?:open|visit|go\s+to)\s+(?:the\s+)?(github|gmail|reddit|wikipedia|chatgpt|netflix|coursera)$/i))) {
+  if ((m = text.match(/^(?:open|visit|go\s+to)\s+(?:the\s+)?(github|gmail|reddit|wikipedia|chatgpt|netflix|coursera|google drive|google docs|google calendar|outlook|onedrive)$/i))) {
     return { tool: 'browser.open_url', params: { url: commonSites[m[1].toLowerCase()] } };
   }
   if ((m = text.match(/^(?:open|visit|go\s+to|browse)\s+((?:https?:\/\/)?(?:www\.)?[a-z\d](?:[a-z\d.-]*[a-z\d])?\.[a-z]{2,63}(?::\d{2,5})?(?:[\/?#][^\s]*)?)$/i))) {
@@ -477,13 +503,14 @@ function offlineClause(raw) {
 // clause. Known deterministic clauses must match the requested arguments.
 // Unknown clauses are not silently approximated with a different tool.
 function validateRequestCoverage(query, steps) {
-  const parts = query.trim().split(ACTION_CONNECTOR);
+  const parts = splitActionClauses(query.trim());
   const known = parts.map(offlineClause);
   if (parts.length > 1 && (parts.length !== steps.length || known.some(action => !action))) {
     throw new Error('The full workflow could not be verified against supported actions. Split or rephrase the request.');
   }
   for (let i=0;i<known.length;i++) {
     if (!known[i]) continue;
+    if (Object.hasOwn(NEW_TOOLS, known[i].tool)) throw Error('Use the direct desktop workflow command instead of a model proposal.');
     const expected = validatedAction(known[i]);
     const actual = steps[i];
     if (!actual || expected.tool !== actual.tool ||
@@ -497,15 +524,25 @@ function validateRequestCoverage(query, steps) {
 function planOfflineSequence(options = {}) {
   try {
     if (!isPlainObject(options) || typeof options.query !== 'string' ||
-        options.query.length > 1200 || !options.query.trim()) {
+        options.query.length > 10000 || !options.query.trim()) {
       throw new Error('Invalid offline action request.');
     }
-    const parts = options.query.trim().split(ACTION_CONNECTOR);
-    if (parts.length === 1) return { success: false, recognized: false, steps: [] };
-    if (parts.length > 3) throw new Error('A workflow can have at most three actions.');
+    const parts = splitActionClauses(options.query.trim());
+    if (parts.length === 1 && !parseDesktopWorkflow(parts[0])) return { success: false, recognized: false, steps: [] };
+    if (parts.length > 5) throw new Error('A workflow can have at most five actions.');
+    // Unquoted text could contain a connector that looks like an instruction.
+    // Require quotes in compound content-writing requests rather than guessing.
+    if (parts.length > 1 && parts.some(part => /^(?:please\s+)?(?:copy\s+(?:text\s+)?to\s+(?:the\s+)?clipboard|create\s+(?:a\s+)?text\s+file)\b/i.test(part) && !/(?::\s*|\bwith\s+)"(?:[^"\\]|\\.)*"$/s.test(part))) {
+      throw Error('Put literal text in double quotes when combining it with other actions.');
+    }
     const steps = parts.map(part => {
       const guessed = offlineClause(part);
       if (!guessed) throw new Error('Part of this workflow is not supported by the built-in engine.');
+      if (Object.hasOwn(NEW_TOOLS, guessed.tool)) {
+        const validated = validateToolRequest({ toolName: guessed.tool, params: guessed.params });
+        if (!validated.success) throw Error(validated.error);
+        return { tool: guessed.tool, params: validated.params, description: describeDesktopWorkflow(guessed.tool, validated.params) };
+      }
       const action = validatedAction(guessed);
       return { ...action, description: descriptionFor(action) };
     });
@@ -523,5 +560,7 @@ module.exports = {
   validateProposal,
   parseClarification,
   proposeActions,
-  planOfflineSequence
+  planOfflineSequence,
+  splitActionClauses,
+  offlineClause
 };

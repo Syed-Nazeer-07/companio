@@ -86,7 +86,7 @@ test('offline grammar never executes a partial or destructive workflow', () => {
   assert.equal(mixed.success, false);
   assert.equal(mixed.recognized, true);
   assert.deepEqual(mixed.steps, []);
-  const tooMany = planOfflineSequence({query:'Open Notepad and open YouTube and open Calculator and mute sound'});
+  const tooMany = planOfflineSequence({query:'Open Notepad and open YouTube and open Calculator and mute sound and open Paint and open Clock'});
   assert.equal(tooMany.success, false);
   assert.equal(tooMany.recognized, true);
   const invalid = planOfflineSequence({query:'Set volume to 105 and open YouTube'});

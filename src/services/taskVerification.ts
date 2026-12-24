@@ -20,11 +20,15 @@ export function getDelightfulSuccessMessage(plan: TaskPlan): string {
   }
   if (completed.length === 1) {
     const step = completed[0];
-    if (sent.length) return 'Windows accepted the launch request. The destination was not independently verified.';
+    if (sent.length) {
+      const detail = nativeMessage(step);
+      return detail ? detail + (/not (?:independently )?verified|unverified/i.test(detail) ? '' : ' The destination was not independently verified.')
+        : 'Windows accepted the launch request. The destination was not independently verified.';
+    }
     return nativeMessage(step) || 'Verified: ' + step.description + '.';
   }
   const lines = completed.map((step, index) => {
-    if (step.result?.handoffOnly) return (index+1)+'. Sent — '+step.description+' (destination unverified)';
+    if (step.result?.handoffOnly) return (index+1)+'. Sent — '+step.description+' (destination unverified)'+(nativeMessage(step) ? ' — '+nativeMessage(step)!.slice(0,350) : '');
     const detail = nativeMessage(step);
     return (index+1)+'. Verified — '+step.description+(detail?' — '+detail.slice(0,350):'');
   });

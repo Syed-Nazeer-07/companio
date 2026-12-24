@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { StringDecoder } = require('node:string_decoder');
 
 function runPowerShell(script, timeoutMs = 30000, spawnCommand = spawn) {
   return new Promise((resolve, reject) => {
@@ -12,6 +13,7 @@ function runPowerShell(script, timeoutMs = 30000, spawnCommand = spawn) {
       '-EncodedCommand', base64Script
     ], { windowsHide: true });
 
+    const decoder = new StringDecoder('utf8');
     let stdout = '';
     let stderr = '';
     let finished = false;
@@ -24,7 +26,7 @@ function runPowerShell(script, timeoutMs = 30000, spawnCommand = spawn) {
     }, timeoutMs);
 
     ps.stdout.on('data', (data) => {
-      stdout += data.toString();
+      stdout += decoder.write(data);
       if (stdout.length > 1024 * 1024) ps.kill();
     });
 
@@ -38,6 +40,7 @@ function runPowerShell(script, timeoutMs = 30000, spawnCommand = spawn) {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      stdout += decoder.end();
       if (stdout.length > 1024 * 1024) return reject(new Error('PowerShell output exceeded safe limit'));
       if (code !== 0) {
         const trimmedErr = stderr.trim();

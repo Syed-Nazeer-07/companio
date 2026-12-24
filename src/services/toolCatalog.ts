@@ -16,6 +16,46 @@ export interface ToolSchema {
 
 export const TOOL_CATALOG: ToolSchema[] = [
   {
+    id: 'win.apps.list', name: 'Installed apps', category: 'Windows Apps',
+    description: 'Lists supported app names from the actual Windows Start menu.',
+    permissionsRequired: ['Local Windows access'], parameters: [], samplePrompts: ['List installed apps']
+  },
+  {
+    id: 'win.apps.open_installed', name: 'Open installed app', category: 'Windows Apps',
+    description: 'Resolves the exact installed app name and asks before handing its launch to Windows.',
+    permissionsRequired: ['Confirmation'], parameters: [{name:'app',type:'string',required:true,description:'Exact Start menu app name'}],
+    samplePrompts: ['Open app "Word"', 'Open app "Slack"']
+  },
+  {
+    id: 'win.windows.list', name: 'Open windows', category: 'Windows Apps',
+    description: 'Lists visible main application window titles after approval.',
+    permissionsRequired: ['Confirmation'], parameters: [], samplePrompts: ['List open windows']
+  },
+  {
+    id: 'win.windows.focus', name: 'Switch to window', category: 'Windows Apps',
+    description: 'Matches an exact window title, requests focus and checks the foreground window.',
+    permissionsRequired: ['Confirmation'], parameters: [{name:'title',type:'string',required:true,description:'Exact current window title'}],
+    samplePrompts: ['Switch to window "Untitled - Notepad"']
+  },
+  {
+    id: 'win.clipboard.write', name: 'Copy text to clipboard', category: 'System',
+    description: 'Copies explicitly provided text and checks readback; paste it into the destination app yourself.',
+    permissionsRequired: ['Confirmation'], parameters: [{name:'text',type:'string',required:true,description:'Literal text to copy'}],
+    samplePrompts: ['Copy to clipboard: "Meeting at 10 AM"']
+  },
+  {
+    id: 'win.textfile.create', name: 'Create text file', category: 'Windows Apps',
+    description: 'Creates a new .txt document in Documents/Companio and verifies its content. Existing files are never overwritten.',
+    permissionsRequired: ['Confirmation'], parameters: [{name:'name',type:'string',required:true,description:'Simple .txt filename'},{name:'text',type:'string',required:true,description:'Literal contents'}],
+    samplePrompts: ['Create text file "plan.txt" with "Review lecture notes"']
+  },
+  {
+    id: 'win.textfile.open', name: 'Open Companio text file', category: 'Windows Apps',
+    description: 'Opens a .txt file in the Companio documents folder with the default editor.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'name',type:'string',required:true,description:'Simple .txt filename'}],
+    samplePrompts: ['Open text file "plan.txt"']
+  },
+  {
     id: 'browser.youtube.open',
     name: 'Open YouTube',
     category: 'Browser',

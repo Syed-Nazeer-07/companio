@@ -84,3 +84,20 @@ Check the installed build identifier in Control Center and verify the matching p
 - **Local AI timeout or slow reply on battery:** Companio automatically recycles a timed-out loopback `llama-server` slot and falls back cleanly without blocking the overlay. Switch between **Balanced**, **Battery Saver**, and **Performance** modes in AI Settings as needed.
 - **Screenshots:** say or type **Take a screenshot** and check **Pictures/Companio_Captures**. The app reports the saved file path only after verifying a PNG was created. In browser-only previews, native Windows screenshots are unavailable.
 - **“Website not verified” messages:** opening a site in the Windows default browser confirms only the handoff to the OS, not that the external page finished loading or was independently security-scanned. Confirm in your browser; this is not a security verdict on that website.
+
+
+## Cross-app desktop workflows (Phase 4)
+
+Companio can plan up to five explicit supported operations in order without an AI model. Every compound plan is reviewed before execution; unresolved or invalid steps reject the entire plan. A failure during execution stops subsequent actions but does not undo earlier actions.
+
+Try these commands:
+
+- `List installed apps` — reads supported Start menu names from Windows; the reply may show only the first 35.
+- `Open app "Word"` — resolves one exact installed app name, previews it for approval and requests a Windows launch. It does not claim the app window was observed.
+- `List open windows` — reviews and reads main window titles; these can contain private document names. `Switch to window "Untitled - Notepad"` requests foreground focus on that exact unique title and verifies the result. Windows may deny focus or expose only a main window per process.
+- `Copy to clipboard: "Review chapter 4"` — previews and replaces clipboard text, verifies readback, and leaves pasting to you.
+- `Create text file "study-plan.txt" with "Review chapter 4" then open text file "study-plan.txt"` — creates a new UTF-8 file under the Windows Documents/Companio folder, verifies its contents, then hands off to your default text editor. Existing files are never overwritten.
+- `Open Google Docs then copy to clipboard: "Meeting at 10 AM"` — requests a browser launch, then copies the text locally for you to paste. No form submission or cloud sending.
+- `What did you just do?` — reports the most recent saved task receipt, including verified, handed-off, failed and stopped steps.
+
+Use double quotes around literal text in compound commands (JSON-style escapes such as `\n` are supported). The model cannot invent arbitrary paths, window handles, shell commands, or clipboard/file contents for these native actions. Write/app/focus operations require explicit review; generic keyboard clicking, pasting into another app, saving into arbitrary directories, email sending and editing an open Office document are not supported. The app's current desktop screen and cloud access remain governed by separate settings.

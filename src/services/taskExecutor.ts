@@ -90,7 +90,9 @@ export class TaskExecutor {
       plan.error = `${reason}${verified ? ` ${verified} earlier step(s) verified.` : ''}${handedOff ? ` ${handedOff} earlier request(s) handed off to Windows.` : ''}${remaining ? ` ${remaining} remaining step(s) were not run.` : ''}`;
       const recovery = classifyFailureRecovery(plan.steps[index]?.tool || '', reason);
       plan.recoveryHint = recovery.hint;
-      plan.retryable = recovery.retryable;
+      // Do not replay completed writes/settings just because a later step failed.
+      plan.retryable = recovery.retryable && index === 0;
+      if (index > 0) plan.recoveryHint = 'Earlier actions may already have changed your desktop. Review the task, then request only the remaining actions. ' + recovery.hint;
     };
 
     // Release the active controller on every outcome, including early failure
@@ -191,6 +193,7 @@ export class TaskExecutor {
           result = { success: true, message: msg, verified: true };
         } else if (step.tool === 'utility.memory.forget') {
           const topic = String(step.params?.topic || '').trim().toLowerCase();
+          if (topic.length < 2) throw Error('Specify the exact memory topic to forget.');
           const items = await dbService.getMemories();
           const matches = items.filter(m => m.content.toLowerCase().includes(topic));
           if (!matches.length) {
@@ -220,13 +223,18 @@ export class TaskExecutor {
           if (!Number.isInteger(mins) || mins < 1 || mins > 480) {
             throw new Error('Choose a reminder duration between 1 and 480 minutes.');
           }
-          const label = String(step.params?.label || 'Reminder').trim().slice(0, 80) || 'Reminder';
-          const key = label.toLowerCase();
+          let label = String(step.params?.label || 'Reminder').trim().slice(0, 80) || 'Reminder';
+          let key = label.toLowerCase();
           if (step.tool === 'utility.timer.update') {
-            for (const [existingKey, existing] of this.activeTimers.entries()) {
-              clearTimeout(existing.timer);
-              this.activeTimers.delete(existingKey);
+            // Updating one reminder must not cancel unrelated timers.
+            if (!this.activeTimers.has(key) && this.activeTimers.size === 1 && key === 'reminder') {
+              key = this.activeTimers.keys().next().value!;
+              label = this.activeTimers.get(key)!.label;
             }
+            const existing = this.activeTimers.get(key);
+            if (!existing) throw Error('No matching active timer. Name the timer or create a new one.');
+            clearTimeout(existing.timer);
+            this.activeTimers.delete(key);
           } else if (this.activeTimers.has(key)) {
             clearTimeout(this.activeTimers.get(key)!.timer);
           }

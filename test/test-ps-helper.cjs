@@ -93,3 +93,19 @@ test('PowerShell helper caps stderr at 64 KB and replaces progress-only CLIXML e
   };
   await assert.rejects(runPowerShell('noop', 1000, clixmlRealErrorSpawn), /Real failure/);
 });
+
+
+test('UTF-8 window titles stay intact across multiple stdout chunks', async () => {
+  const title=' தமிழ் — Notepad';
+  const bytes=Buffer.from(title);
+  const fakeSpawn=()=>{
+    const child=new EventEmitter();
+    child.stdout=new PassThrough(); child.stderr=new PassThrough(); child.kill=()=>{};
+    process.nextTick(()=>{
+      child.stdout.write(bytes.subarray(0,3)); child.stdout.write(bytes.subarray(3));
+      child.emit('close',0);
+    });
+    return child;
+  };
+  assert.equal((await runPowerShell('test',1000,fakeSpawn)).stdout,title.trim());
+});

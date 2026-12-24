@@ -7,7 +7,8 @@ export type DashboardActionResult = { kind: 'verified' | 'unverified' | 'error';
 // policies apply. Do not execute a sample prompt from a catalogue card.
 const CHAT_ONLY = new Set([
   'win.recyclebin.empty', 'win.clipboard.clear', 'win.system.lock',
-  'win.screenshot', 'win.clipboard.read', 'browser.close_tab', 'win.calculator.close'
+  'win.screenshot', 'win.clipboard.read', 'browser.close_tab', 'win.calculator.close',
+  'win.apps.open_installed', 'win.windows.list', 'win.windows.focus', 'win.clipboard.write', 'win.textfile.create', 'win.textfile.open'
 ]);
 
 export function isChatOnly(toolId: string): boolean {

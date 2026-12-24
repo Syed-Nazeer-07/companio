@@ -100,6 +100,7 @@ interface CompanioDesktopAPI {
   }) => Promise<{
     success: boolean;
     blocked?: boolean;
+    cancelled?: boolean;
     requestType?: 'conversation' | 'action' | 'multi_action' | 'clarification' | 'unsupported' | 'refusal';
     reactionId?: string;
     conversationResponse?: string;
@@ -117,13 +118,13 @@ interface CompanioDesktopAPI {
   discoverLocalAi?: (options: { endpoint?: string }) => Promise<{
     success: boolean; endpoint?: string; models: string[]; checkedEndpoints: number; error?: string;
   }>;
-  chatLocalAi?: (options: { endpoint?: string; model: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number }) => Promise<{ success: boolean; reply?: string; error?: string }>;
+  chatLocalAi?: (options: { endpoint?: string; model: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number; maxTokens?: number }) => Promise<{ success: boolean; reply?: string; error?: string }>;
   planLocalActions?: (options: { endpoint?: string; model: string; query: string }) => Promise<{ success: boolean; needsClarification?: boolean; clarification?: string; steps?: Array<{tool: string; params: Record<string, any>; description: string}>; requiresConfirmation?: boolean; error?: string }>;
   getCloudAiStatus?: () => Promise<{ success: boolean; encryptionAvailable: boolean; providers: Record<'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai', { configured: boolean; hint: string | null }>; error?: string }>;
   setCloudAiKey?: (provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai', apiKey: string) => Promise<{ success: boolean; configured?: boolean; hint?: string; error?: string }>;
   clearCloudAiKey?: (provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai') => Promise<{ success: boolean; configured?: boolean; error?: string }>;
   testCloudAi?: (options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string }) => Promise<{ success: boolean; provider?: string; model?: string; latencyMs?: number; reply?: string; error?: string }>;
-  chatCloudAi?: (options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number }) => Promise<{ success: boolean; reply?: string; model?: string; error?: string }>;
+  chatCloudAi?: (options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number; maxTokens?: number }) => Promise<{ success: boolean; reply?: string; model?: string; error?: string }>;
   planCloudActions?: (options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string; query: string }) => Promise<{ success: boolean; needsClarification?: boolean; clarification?: string; steps?: Array<{tool: string; params: Record<string, any>; description: string}>; requiresConfirmation?: boolean; error?: string }>;
   planOfflineSequence?: (options: {query: string}) => Promise<{success: boolean; recognized: boolean; steps?: Array<{tool: string; params: Record<string, any>; description: string}>; requiresConfirmation?: boolean; error?: string}>;
   validateHistoryImport?: (content: string) => Promise<{
@@ -708,7 +709,7 @@ export const desktopBridge = {
       : { success: false, models: [], checkedEndpoints: 0, error: 'Model discovery requires the Companio desktop app.' };
   },
 
-  async chatLocalAi(options: { endpoint?: string; model: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number }): Promise<{ success: boolean; reply?: string; error?: string }> {
+  async chatLocalAi(options: { endpoint?: string; model: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number; maxTokens?: number }): Promise<{ success: boolean; reply?: string; error?: string }> {
     const api = getDesktopAPI();
     return api?.chatLocalAi
       ? api.chatLocalAi(options)
@@ -781,7 +782,7 @@ export const desktopBridge = {
       : { success: false, error: 'Cloud diagnostics require the Companio desktop app.' };
   },
 
-  async chatCloudAi(options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number }): Promise<{ success: boolean; reply?: string; model?: string; error?: string }> {
+  async chatCloudAi(options: { provider: 'openai' | 'gemini' | 'anthropic' | 'groq' | 'openrouter' | 'custom_openai'; model?: string; customEndpoint?: string; prompt: string; history?: Array<{ role: 'user' | 'assistant'; content: string }>; systemPrompt?: string; temperature?: number; maxTokens?: number }): Promise<{ success: boolean; reply?: string; model?: string; error?: string }> {
     const api = getDesktopAPI();
     return api?.chatCloudAi
       ? api.chatCloudAi(options)
