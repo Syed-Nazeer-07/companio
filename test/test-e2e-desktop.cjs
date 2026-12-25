@@ -123,6 +123,8 @@ async function captureDashboardEvidence(page, report) {
       await openSection(page, 'Actions');
       await page.getByRole('textbox', {name:'Filter automation tools'}).fill('Set System Volume');
       await page.getByRole('button', {name:/Set System Volume/}).click();
+      // Choosing a tool moves focus to its panel a frame later; wait, or it can land mid-typing.
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Tool details');
       const level = page.getByRole('spinbutton');
       await level.fill('47');
       await level.focus();
