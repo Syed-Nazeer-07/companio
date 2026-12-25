@@ -197,10 +197,11 @@ test('recycle bin inspection does not become deletion',async()=>{
  assert.equal(p.steps[0].tool,'win.recyclebin.empty');
 });
 test('compound search requests do not silently drop a second action',async()=>{
- offlineCalls=0;
- await assert.rejects(engine.planTask('Search Google for Python and then open Notepad'),/not fully supported/);
- await assert.rejects(engine.planTask('Hey Companio, open Google and then set volume to 20%'),/not fully supported/);
- assert.equal(offlineCalls,2);
+ const tools=async query=>Array.from((await engine.planTask(query)).steps,step=>step.tool).join(' ');
+ assert.equal(await tools('Search Google for Python and then open Notepad'),'browser.search_google win.notepad.launch');
+ assert.match(await tools('Hey Companio, open Google and then set volume to 20%'),/^\S+ win\.volume\.set$/);
+ // A part with no built-in rule still stops the whole request.
+ await assert.rejects(engine.planTask('Search Google for Python and then delete my photos'),/Nothing was run|not fully supported/);
 });
 test('polite negative requests are conversational',async()=>{
  const p=await engine.planTask('Could you please not open Notepad?');

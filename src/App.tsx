@@ -426,7 +426,7 @@ export const App: React.FC = () => {
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('history') && (
-        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="Activity">
+        <KeepAliveTabPane tab="history" active={currentTab === 'history'} label="History and memory">
           <HistoryPage
             settings={settings}
             onUpdateSettings={handleUpdateSettings}

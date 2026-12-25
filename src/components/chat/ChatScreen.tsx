@@ -19,6 +19,7 @@ interface Props {
 
 export const ChatScreen: React.FC<Props> = ({ live, composer, busy, turnStartedAt, onExample, onNewThread }) => {
   const [, setRevision] = useState(0);
+  const [search, setSearch] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,7 +41,9 @@ export const ChatScreen: React.FC<Props> = ({ live, composer, busy, turnStartedA
     const id = message.threadId || '';
     threads.set(id, [...(threads.get(id) || []), message]);
   }
-  const history = [...threads.entries()].sort((a, b) => b[1][b[1].length - 1].timestamp - a[1][a[1].length - 1].timestamp);
+  const history = [...threads.entries()]
+    .filter(([, items]) => items.some(item => item.content.toLowerCase().includes(search.trim().toLowerCase())))
+    .sort((a, b) => b[1][b[1].length - 1].timestamp - a[1][a[1].length - 1].timestamp);
 
   const last = messages[messages.length - 1];
   const answered = !busy && !!last && last.sender !== 'user' && last.timestamp >= turnStartedAt;
@@ -51,6 +54,7 @@ export const ChatScreen: React.FC<Props> = ({ live, composer, busy, turnStartedA
     <div className="chat-layout">
       <aside className="chat-threads" aria-label="Conversations">
         <button type="button" className="chat-new" onClick={onNewThread} disabled={busy}><Plus className="h-4 w-4" />New chat</button>
+        <input type="search" className="chat-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search chats" aria-label="Search chats" />
         {history.map(([id, items]) => (
           <button type="button" key={id || 'first'} disabled={busy} aria-current={id === current ? 'true' : undefined}
             className="chat-thread-link" onClick={() => dbService.selectThread(id)}>

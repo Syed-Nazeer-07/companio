@@ -76,3 +76,19 @@ test('apps, Settings pages and latest videos never reach a model', async () => {
   assert.equal((await first('open calculator'))[0], 'win.calculator.launch');
   assert.equal((await first('open amazon'))[0], 'browser.open_url');
 });
+
+test('several requests in one message each get their own step', async () => {
+  const run = async (query) => (await tools(query)).join(' ');
+  assert.equal(await run('open edge and chrome'), 'win.edge.launch win.chrome.launch');
+  assert.equal(await run('open settings and notepad'), 'win.settings.open win.notepad.launch');
+  assert.equal(await run('open notepad and netflix'), 'win.notepad.launch win.apps.open_installed');
+  assert.equal(await run('increase brightness and volume'), 'win.brightness.change win.volume.change');
+  assert.equal(await run('set brightness to 30 and volume to 40'), 'win.brightness.set win.volume.set');
+  assert.equal(await run('mute and open youtube'), 'win.volume.mute browser.youtube.open');
+  assert.equal(await run('open youtube and whatsapp'), 'browser.youtube.open win.apps.open_installed');
+  assert.equal(await run('open chrome and search for cats and set volume to 20'), 'browser.search_google win.volume.set');
+  assert.equal(await run('search for tom and jerry'), 'browser.search_google');
+  assert.equal(await engine.planTask('open notepad and delete all my files').then((plan) => plan.steps.length, () => 0), 0);
+  const { splitRequests } = load('./webCommandParser');
+  assert.equal(splitRequests('take a note: open the window and close the door').length, 1);
+});

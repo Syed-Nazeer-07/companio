@@ -15,7 +15,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [logs, setLogs] = useState<AutomationLogRecord[]>([]);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
-  const [viewMode, setViewMode] = useState<'conversations' | 'automations' | 'memory'>('conversations');
+  const [viewMode, setViewMode] = useState<'automations' | 'memory'>('memory');
   const [filterQuery, setFilterQuery] = useState<string>('');
   const [exportStatus, setExportStatus] = useState<string>('');
   const [importing, setImporting] = useState(false);
@@ -230,15 +230,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
       l.result.toLowerCase().includes(filterQuery.toLowerCase())
   );
 
-  const filteredMessages = messages.filter((m) =>
-    m.content.toLowerCase().includes(filterQuery.toLowerCase())
-  );
-
   return (
     <div className="space-y-5 max-w-5xl">
       <PageHeader
-        title="History & Logs"
-        description="Search conversations, automation receipts, and saved long-term memory stored locally."
+        title="History & memory"
+        description="What Companio remembers and what it has done, stored on this PC. Conversations are in Chat."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -322,17 +318,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
             }`}
           >
             Automation Logs ({logs.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('conversations')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-              viewMode === 'conversations'
-                ? 'bg-[var(--studio-surface)] text-[var(--studio-ink)] shadow-sm'
-                : 'text-[var(--studio-muted)] hover:text-[var(--studio-ink)]'
-            }`}
-          >
-            Chat History ({messages.length})
           </button>
           <button
             type="button"
@@ -550,7 +535,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
             </div>
           )}
         </div>
-      ) : viewMode === 'automations' ? (
+      ) : (
         <div className="space-y-2.5">
           {filteredLogs.length === 0 ? (
             <div className="rounded-xl p-8 text-center text-[var(--studio-muted)] text-xs border border-[var(--studio-border)] bg-[var(--studio-surface)]">
@@ -591,48 +576,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ settings, onUpdateSett
                 </div>
               ))}
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {filteredMessages.length === 0 ? (
-            <div className="rounded-xl p-8 text-center text-[var(--studio-muted)] text-xs border border-[var(--studio-border)] bg-[var(--studio-surface)]">
-              No chat messages recorded yet.
-            </div>
-          ) : (
-            filteredMessages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`p-3.5 rounded-xl text-xs space-y-1 border ${
-                  msg.sender === 'user'
-                    ? 'bg-[var(--studio-surface-2)] border-[var(--studio-border)] ml-8'
-                    : 'bg-[var(--studio-surface)] border-[var(--studio-border)] mr-8'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[var(--studio-muted-2)] text-[10px]">
-                  <span className="font-semibold text-[var(--studio-muted)]">
-                    {msg.sender === 'user' ? 'You' : 'Companio'}
-                  </span>
-                  <span>{new Date(msg.timestamp).toLocaleString()}</span>
-                </div>
-                <p className="text-[var(--studio-ink)] text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
-                {Array.isArray(msg.taskReceipt?.steps) && msg.taskReceipt.steps.length ? (
-                  <details className="mt-2 border-t border-[var(--studio-border)] pt-2">
-                    <summary className="cursor-pointer font-medium text-[var(--studio-muted)]">
-                      {msg.taskReceipt.steps.length} action(s) · {msg.taskReceipt.status}
-                    </summary>
-                    <ol className="mt-2 space-y-1.5 text-[var(--studio-ink)]">
-                      {msg.taskReceipt.steps.map((step, index) => (
-                        <li key={index} className="flex justify-between gap-3">
-                          <span className="break-words min-w-0">{step.description}</span>
-                          <span className="shrink-0 font-medium capitalize text-[var(--studio-muted)]">{step.outcome}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                ) : null}
-              </div>
-            ))
           )}
         </div>
       )}

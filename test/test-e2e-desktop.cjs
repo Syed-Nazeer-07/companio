@@ -377,7 +377,7 @@ async function run() {
     report.steps.push('character_studio_verified');
 
     // 4. Long-term memory: add, pin, verify atomic disk store, pause/resume, delete
-    await dashboard.getByRole('button', { name: 'Activity' }).click();
+    await openSection(dashboard, 'History & memory');
     await dashboard.getByRole('button', { name: /Saved Memory/i }).click();
     const memInput = dashboard.getByLabel('New memory content');
     await memInput.fill('Prefers concise engineering summaries without filler');
@@ -448,7 +448,7 @@ async function run() {
     const kikoBtn = dashboardReopened.locator('[data-character-card="kiko"]');
     await kikoBtn.waitFor({ state: 'visible', timeout: 5000 });
     assert.equal(await kikoBtn.getAttribute('aria-selected'), 'true');
-    await dashboardReopened.getByRole('button', { name: 'Activity' }).click();
+    await openSection(dashboardReopened, 'History & memory');
     await dashboardReopened.getByRole('button', { name: /Saved Memory/i }).click();
     await dashboardReopened.locator('text=Workspace OS is Windows 11 ARM64').waitFor({ state: 'visible', timeout: 5000 });
     await openSection(dashboardReopened, 'Pets');

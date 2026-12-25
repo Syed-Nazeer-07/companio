@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -238,8 +238,22 @@ export class TaskPlanner {
       return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'happy', offline.steps[0].tool === 'win.agent.run' ? 'managed_local' : 'builtin');
     }
 
-    // Settings pages and "latest video" requests have exact rules; no model should guess them.
-    if (/\b(?:wallpaper|background|lock\s?screen|task\s?bar|night\s?light|settings?|(?:latest|newest|new|recent|last)\s+(?:youtube\s+)?videos?)\b/i.test(rawCommand)) {
+    // Several requests in one message: plan each as if it were sent alone, all or nothing.
+    let notUnderstood = '';
+    const clauses = splitRequests(rawCommand);
+    if (clauses.length > 1 && !parseNamedBrowserOpen(rawCommand)) {
+      const combined: TaskStep[] = [];
+      for (const clause of clauses) {
+        // Built-in rules only, so no model has to guess a part.
+        const part = await this.planTaskUnchecked(clause, { ...aiConfig, provider: 'rules' } as unknown as AiConfig).catch(() => null);
+        if (!part?.steps.length) { notUnderstood = clause; break; }
+        combined.push(...part.steps);
+      }
+      if (!notUnderstood) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', combined, 'excited');
+    }
+
+    // Settings pages, "latest video" and apps that also have a website have exact rules.
+    if (/\b(?:wallpaper|background|lock\s?screen|task\s?bar|night\s?light|settings?|netflix|whats\s?app|instagram|chatgpt|claude|telegram|discord|linkedin|facebook|prime\s+video|youtube\s+app|(?:latest|newest|new|recent|last)\s+(?:youtube\s+)?videos?)\b/i.test(rawCommand)) {
       const quick = await desktopBridge.planOfflineSequence({ query: mergeOpenAndSearch(rawCommand) });
       if (quick?.success && quick.steps?.length && quick.requiresConfirmation === true) {
         return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', quick.steps, 'happy');
@@ -564,6 +578,7 @@ export class TaskPlanner {
       if (aiConfig?.provider && ['openai', 'gemini', 'anthropic', 'groq', 'openrouter', 'custom_openai'].includes(aiConfig.provider)) {
         return this.buildCloudAgentPlan(query, aiConfig, planId);
       }
+      if (notUnderstood) throw new Error(`I didn’t get “${notUnderstood}”. Nothing was run yet.`);
       throw new Error(offline.error || 'This multi-step command is not fully supported. No actions were executed.');
     }
 

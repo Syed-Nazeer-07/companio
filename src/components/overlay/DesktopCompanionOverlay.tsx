@@ -937,7 +937,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       continuousActiveRef.current = false;
       speechService.stopSpeaking();
       const message = err instanceof Error ? err.message : 'Could not process this request.';
-      const text = 'Error: ' + message;
+      const text = message.length <= 220 ? 'Oops! ' + message : 'Oops, something went wrong. Please try again.';
       setCharacterState('failure');
       setReactionId('concerned');
       setBubbleText(text);

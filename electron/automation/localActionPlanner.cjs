@@ -448,11 +448,18 @@ const PERSONAL_PAGES = ['wallpaper', 'lockscreen', 'themes', 'colors'];
 // Creators whose upload feed is checked, so "latest video" opens the real one.
 const FEED_CREATORS = { carryminati: 'CarryMinati', mrbeast: 'MrBeast' };
 
+// Services with a Windows app and a website. The app opens if it is installed.
+const APP_OR_SITE = 'netflix|whats\\s?app|instagram|chatgpt|claude|telegram|discord|linkedin|facebook|prime\\s+video';
+
 function parseQuickCommand(raw) {
   const text = raw.trim()
     .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '')
     .replace(/[.!?]+$/, '').trim();
   let m;
+  if ((m = text.match(new RegExp('^(?:open|launch|start)\\s+(?:(?:the|my)\\s+)?(' + APP_OR_SITE + ')(?:\\s+(?:app|application))?$', 'i'))) ||
+      (m = text.match(/^(?:open|launch|start)\s+(?:(?:the|my)\s+)?(youtube|gmail|spotify)\s+(?:app|application)$/i))) {
+    return { tool: 'win.apps.open_installed', params: { app: m[1] } };
+  }
   if ((m = text.match(/^(?:open|show|go\s+to|change|set|choose|pick|update|customi[sz]e)\s+(?:(?:the|my|your|windows|pc)\s+)*(.+?)(\s+settings?)?$/i))) {
     const page = SETTINGS_PAGES.find(([, words]) => new RegExp('^(?:' + words + ')$', 'i').test(m[1]));
     if (page && (m[2] || PERSONAL_PAGES.includes(page[0]))) return { tool: 'win.settings.category', params: { category: page[0] } };

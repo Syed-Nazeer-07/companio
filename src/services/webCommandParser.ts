@@ -175,3 +175,44 @@ export function parseWebCommand(input: string): WebCommand | null {
   // Windows. Frontend matching is only intent detection, not a trust boundary.
   return { tool: 'browser.open_url', params: { url: address }, description: 'Open website ' + address };
 }
+
+// One message can ask for several things. Each part is then planned like its own message.
+const VERB = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(open|launch|start|search|google|find|look\s+up|play|watch|listen|pause|resume|skip|stop|mute|unmute|set|change|turn(?:\s+(?:up|down|on|off))?|make|increase|decrease|raise|lower|dim|brighten|take|capture|show|go\s+to|visit|check|minimize|enable|switch|close|quit|delete|remove|clear|empty|read|tell|study|analyze|solve|fix|install|shutdown|restart|lock|call)\b/i;
+// What follows these is content to keep, not another request.
+const LITERAL = /^(?:take a note|add (?:a )?note|note\b|remember|save|copy|create|type|write|computer task|click|inspect|send|email|message|remind)\b/i;
+const CONNECTOR = /(\s*,\s*(?:and\s+|then\s+)?|\s+(?:and\s+then|and\s+also|after\s+that|followed\s+by|then|and|also|plus)\s+)/i;
+
+export function splitRequests(command: string): string[] {
+  const text = command.trim().replace(/[.!?]+$/, '');
+  if (!text || text.length > 400 || /["“”]/.test(text) || LITERAL.test(text)) return [command];
+  const pieces = text.split(CONNECTOR);
+  const clauses: string[] = [];
+  let verb = '';
+  for (let i = 0; i < pieces.length; i += 2) {
+    const piece = pieces[i].trim();
+    if (!piece) continue;
+    const own = VERB.exec(piece)?.[1];
+    const joiner = pieces[i - 1] || ' ';
+    if (own) {
+      clauses.push(piece);
+      verb = own;
+    } else if (!clauses.length) {
+      return [command];
+    } else if (/^(?:open|launch|start)$/i.test(verb) && !/then|after|followed/i.test(joiner) && piece.split(/\s+/).length <= 3) {
+      clauses.push(verb + ' ' + piece); // "open edge and chrome"
+    } else if (/^(?:(?:the|my)\s+)?(?:screen\s+)?(?:brightness|volume|sound)\b/i.test(piece) &&
+        (/^(?:increase|decrease|raise|lower|dim|turn\s+up|turn\s+down|mute|unmute)$/i.test(verb) ||
+          (/^(?:set|change)$/i.test(verb) && /\b(?:to|at|by)\b/i.test(piece)))) {
+      clauses.push(verb + ' ' + piece); // "increase brightness and volume"
+    } else {
+      clauses[clauses.length - 1] += joiner + piece; // "search for tom and jerry"
+    }
+  }
+  // "open YouTube and search X" stays one search on that site.
+  for (let i = 0; i + 1 < clauses.length; i++) {
+    const pair = clauses[i] + ' and ' + clauses[i + 1];
+    const merged = mergeOpenAndSearch(pair);
+    if (merged !== pair) clauses.splice(i, 2, merged);
+  }
+  return clauses.length > 1 && clauses.length <= 8 ? clauses : [command];
+}

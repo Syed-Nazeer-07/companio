@@ -83,8 +83,16 @@ function describeDesktopWorkflow(tool, p) {
   }
 }
 
+const WEBSITES = Object.freeze({
+  netflix: 'https://www.netflix.com', whatsapp: 'https://web.whatsapp.com', instagram: 'https://www.instagram.com',
+  chatgpt: 'https://chatgpt.com', claude: 'https://claude.ai', telegram: 'https://web.telegram.org', discord: 'https://discord.com/app',
+  linkedin: 'https://www.linkedin.com', facebook: 'https://www.facebook.com', primevideo: 'https://www.primevideo.com',
+  youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com', spotify: 'https://open.spotify.com'
+});
+
 class DesktopWorkflow {
-  constructor({ execute = runPowerShell, clipboard, documents, openPath, selfPid = process.pid } = {}) {
+  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, selfPid = process.pid } = {}) {
+    this.openUrl = openUrl;
     this.execute = execute;
     this.clipboard = clipboard;
     this.documents = documents;
@@ -132,6 +140,8 @@ class DesktopWorkflow {
         .sort((a, b) => a.Name.length - b.Name.length).slice(0, 1);
     }
     const distinct = [...new Map(candidates.map(a => [a.AppID, a])).values()];
+    // Not installed, but it has a website.
+    if (!distinct.length && this.openUrl && Object.hasOwn(WEBSITES, squash(name))) return this.openUrl(WEBSITES[squash(name)]);
     if (distinct.length !== 1) return bad(distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.');
     const target = distinct[0];
     // Opening an app just happens. Removing or resetting one still asks.
