@@ -163,7 +163,7 @@ async function captureDashboardEvidence(page, report) {
 }
 
 // A fast packaged UI regression for ordinary feature pushes. No real
-// desktop actions are executed; the compound request is cancelled at review.
+// desktop actions are executed; the destructive request is cancelled at review.
 async function verifyPhase2Interface(dashboard, overlay, report) {
   const out = path.join(root, 'release', 'ui-evidence');
   fs.mkdirSync(out, { recursive: true });
@@ -507,16 +507,10 @@ async function run() {
     const afterCancel = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
     assert.equal(afterCancel.backup.automationLogs.some((l) => l.tool === 'win.recyclebin.empty'), false);
 
-    // (d) Multi-step safe read-only execution requires review -> Approve -> Verified
+    // (d) Multi-step safe read-only execution runs without a review -> Verified
     cmdInput = await ensureInputOpen();
     await cmdInput.fill('Check battery and get system specs');
     await cmdInput.press('Enter');
-    await approvalDialog.waitFor({ state: 'visible', timeout: 8000 });
-    const dialogText = await approvalDialog.textContent();
-    assert.match(dialogText || '', /win\.battery\.get/);
-    assert.match(dialogText || '', /win\.system\.specs/);
-    await approvalDialog.getByRole('button', { name: /Run 2 actions/i }).click();
-    await approvalDialog.waitFor({ state: 'hidden', timeout: 5000 });
     await overlay.waitForFunction(
       () => {
         const bubble = document.querySelector('.companio-speech');
