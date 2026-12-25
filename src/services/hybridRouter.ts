@@ -133,8 +133,10 @@ function stripWakePrefix(query: string): string {
     .trim();
 }
 
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90 };
+
 function extractDurationMinutes(text: string): number | null {
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().replace(/\b([a-z]+)(?=\s+(?:minutes?|mins?|hours?|hrs?)\b)/g, (word) => String(NUMBER_WORDS[word] ?? word));
   if (/\b(?:half\s+an?\s+hour|aadh[ae]\s+ghant[ae])\b/.test(lower)) return 30;
   if (/\b(?:quarter\s+(?:of\s+an?\s+)?hour)\b/.test(lower)) return 15;
   if (/\b(?:an\s+hour|one\s+hour|ek\s+ghanta|1\s*hour)\b/.test(lower)) return 60;
@@ -152,6 +154,8 @@ function extractDurationMinutes(text: string): number | null {
 }
 
 function extractTimerLabel(text: string): string {
+  const after = text.match(/\bremind\s+me\s+(?:in|after)\s+[a-z0-9\s]{1,24}?\s+to\s+([a-z0-9\s'-]{2,50})$/i);
+  if (after?.[1]) return after[1].trim().charAt(0).toUpperCase() + after[1].trim().slice(1);
   const remindMatch = text.match(/\bremind\s+me\s+to\s+([a-z0-9\s'-]{2,50}?)(?:\s+(?:in|after|before)\b|$)/i);
   if (remindMatch?.[1]) {
     const clean = remindMatch[1].trim();

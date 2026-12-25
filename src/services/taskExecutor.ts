@@ -197,6 +197,14 @@ export class TaskExecutor {
             ? `Saved long-term memory (${items.length}):\n` + items.slice(0, 8).map((m, idx) => `${idx + 1}. [${m.category}${m.pinned ? ', pinned' : ''}${m.enabled ? '' : ', paused'}] ${m.content}`).join('\n')
             : 'No long-term memories are saved yet. Tell me "save to memory: ..." or manage them in History & Logs.';
           result = { success: true, message: msg, verified: true };
+        } else if (step.tool === 'utility.workspace.save') {
+          const saved = await desktopBridge.saveWorkspace({ name: step.params.name, items: step.params.items });
+          result = {
+            success: saved.success,
+            verified: saved.success,
+            message: 'Saved. Say “launch my ' + step.params.name + ' workspace”.',
+            error: saved.error
+          };
         } else if (step.tool === 'utility.memory.forget') {
           const topic = String(step.params?.topic || '').trim().toLowerCase();
           if (topic.length < 2) throw Error('Specify the exact memory topic to forget.');

@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -238,6 +238,25 @@ export class TaskPlanner {
       return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'happy', offline.steps[0].tool === 'win.agent.run' ? 'managed_local' : 'builtin');
     }
 
+    const clock = answerClock(rawCommand);
+    if (clock) {
+      return { id: planId, query, intent: 'conversation', steps: [], currentStepIndex: 0, status: 'completed', reactionId: 'happy', source: 'builtin', createdAt: Date.now(), finalMessage: clock };
+    }
+
+    const draft = parseWorkspaceCreate(rawCommand);
+    if (draft) {
+      if (draft.name && draft.items.length) {
+        return this.buildApprovedActionPlan(query, planId, 'builtin_sequence',
+          [{ tool: 'utility.workspace.save', params: draft, description: 'Save the ' + draft.name + ' workspace' }], 'excited');
+      }
+      return {
+        id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0, status: 'completed', reactionId: 'confused',
+        source: 'builtin', createdAt: Date.now(), clarificationNeeded: true,
+        finalMessage: draft.items.length ? 'What should I call it? Try “create a study workspace with …”.'
+          : 'I didn’t catch what goes in it. Try “create a study workspace with VS Code on the right and Claude on the left”.'
+      };
+    }
+
     // A saved workspace opens as one step for each thing in it.
     const workspaceName = parseWorkspaceLaunch(rawCommand);
     if (workspaceName !== null && typeof desktopBridge.listWorkspaces === 'function') {
@@ -266,7 +285,8 @@ export class TaskPlanner {
         // Built-in rules only, so no model has to guess a part.
         const part = await this.planTaskUnchecked(clause, { ...aiConfig, provider: 'rules' } as unknown as AiConfig).catch(() => null);
         if (!part?.steps.length) { notUnderstood = clause; break; }
-        combined.push(...part.steps);
+        // "open the camera and take a photo" is one camera, not two.
+        combined.push(...part.steps.filter(step => !step.tool.endsWith('.launch') || !combined.some(done => done.tool === step.tool)));
       }
       if (!notUnderstood) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', combined, 'excited');
     }

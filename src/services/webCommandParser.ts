@@ -261,13 +261,17 @@ function parseLayout(text: string): SkillStep[] | null {
     const step = layoutItem(single[2]);
     return step?.params.kind === 'app' ? [place('app', step.params.target, /^max/i.test(single[1]) ? 'full' : 'minimize')] : null;
   }
-  const split = /\b(?:split[\s-]?screen|side[\s-]by[\s-]side)\b/i.test(text);
+  const split = /\b(?:split[\s-]?screen|side[\s-]by[\s-]side|split\s+(?:it|them|that)\s+with)\b/i.test(text);
   const sided = /\b(?:on|to)\s+(?:the\s+|my\s+)?(?:left|right)(?:[\s-](?:hand[\s-])?(?:side|half))?(?=\s*(?:,|and\b|then\b|in\b|$))/i.test(text) || /^snap\s/i.test(text);
   if (!(split || sided) || !/^(?:open|launch|start|put|snap|move|keep|show|split|arrange|use)\b|split[\s-]?screen|side[\s-]by[\s-]side/i.test(text)) return null;
   const body = text
     .replace(/^(?:split[\s-]?screen|arrange)\s+(?:(?:with|between)\s+)?/i, '')
     .replace(/\s*\b(?:(?:in|into|as|using|with)\s+)?(?:a\s+)?(?:split[\s-]?screen(?:\s+(?:window|mode|view))?|side[\s-]by[\s-]side)\b/gi, '')
-    .replace(/\bso\s+that\b/gi, ' and ');
+    .replace(/\bso\s+that\b/gi, ' and ')
+    // "open VS Code and split screen it with Chrome"
+    .replace(/\bsplit\s+(?=(?:it|them|that)\s+with\b)/gi, '')
+    .replace(/\b(?:it|them|that)\s+with\b/gi, ' and ')
+    .replace(/\band\s+with\b/gi, ' and ');
   const next = '(?:(?:and|then)\\s+)?(?:open|put|launch|keep|snap|move|play|' + KNOWN_APPS + '|youtube)\\b';
   const segments = body.split(new RegExp('\\s*(?:,\\s*(?=' + next + ')|\\band\\b|\\bthen\\b)\\s*', 'i')).filter(part => part.trim());
   const items: Array<{ name: string; step: SkillStep }> = [];
@@ -328,7 +332,8 @@ function parseYoutubePlay(text: string): SkillStep | null {
   const played = text.match(/^(?:open\s+(?:youtube|yt)\s*(?:,|and(?:\s+then)?|then)\s*)play\s+(.+?)$/i)
     || text.match(/^(?:play|watch)\s+(.+?)\s+(?:on|from|in)\s+(?:youtube|yt)$/i)
     || text.match(/^open\s+(.+?)\s+(?:on|in)\s+(?:youtube|yt)$/i)
-    || text.match(/^play\s+(.+?\s+playlist)$/i);
+    || text.match(/^play\s+(.+?\s+playlist)$/i)
+    || text.match(/^(?:play|put\s+on)\s+(?:some\s+|a\s+)?((?!(?:my|the|this|that|next|previous)\b).+\s(?:music|songs|beats))$/i);
   const query = played?.[1]?.replace(YOUTUBE_END, '').trim();
   if (!query || /\b(?:latest|newest|recent|spotify)\b/i.test(query) || startsAnotherStep(query)
       || new RegExp('^(?:' + KNOWN_APPS + ')\\b', 'i').test(query)) return null;
@@ -350,6 +355,59 @@ function parseBrowserSearch(text: string): SkillStep | null {
   return { tool: 'browser.open_url', params: { url, browser }, description: web.description + ' in ' + (browser === 'edge' ? 'Edge' : 'Chrome') };
 }
 
+const SITE_SEARCH: Record<string, [string, string]> = {
+  amazon: ['Amazon', 'https://www.amazon.com/s?k='], flipkart: ['Flipkart', 'https://www.flipkart.com/search?q='],
+  wikipedia: ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=']
+};
+
+// "search Amazon for headphones" searches the site itself, not Google.
+function parseSiteSearch(text: string): SkillStep | null {
+  const named = text.match(/^(.*?)\s+(?:in|on|using)\s+(chrome|edge)$/i);
+  const rest = named ? named[1] : text;
+  const first = rest.match(/^(?:search|look\s+up|find)\s+(amazon|flipkart|wikipedia)\s+for\s+(.+)$/i);
+  const last = rest.match(/^(?:search|look\s+up|find)\s+(?:for\s+)?(.+?)\s+on\s+(amazon|flipkart|wikipedia)$/i);
+  const site = first?.[1] || last?.[2];
+  const query = (first?.[2] || last?.[1] || '').trim();
+  if (!site || !query || query.length > 200 || startsAnotherStep(query)) return null;
+  const [label, base] = SITE_SEARCH[site.toLowerCase()];
+  const params: Record<string, string> = { url: base + encodeURIComponent(query) };
+  if (named) params.browser = named[2].toLowerCase();
+  return { tool: 'browser.open_url', params, description: 'Search ' + label + ' for “' + query + '”' };
+}
+
+export type WorkspaceDraft = { name: string; items: Array<{ kind: string; target: string; position: string }> };
+
+// "create a study workspace with VS Code on the right, a Python course on the left and Claude".
+export function parseWorkspaceCreate(command: string): WorkspaceDraft | null {
+  const match = command.trim().replace(/[.!?]+$/, '').match(
+    /^(?:create|make|save|add|build|set\s+up)\s+(?:(?:a|an|my|the)\s+)?(?:new\s+)?(?:(.{1,40}?)\s+)?workspace(?:\s+(?:called|named)\s+(.{1,40}?))?\s*,?\s+(?:with|of|consisting\s+of|containing|that\s+(?:has|opens)|which\s+(?:has|opens))\s+(.+)$/i);
+  if (!match) return null;
+  const name = (match[2] || match[1] || '').replace(/^new$/i, '').trim();
+  const items: WorkspaceDraft['items'] = [];
+  for (const segment of match[3].split(/\s*(?:,\s*(?:and\s+)?|\band\b|\bthen\b)\s*/i)) {
+    const sided = segment.trim().match(/^(.*?)\s*\b(?:on|to|at)\s+(?:the\s+|my\s+)?(left|right|top|bottom)(?:[\s-](?:hand[\s-])?(?:side|half))?$/i);
+    const thing = (sided ? sided[1] : segment).trim()
+      .replace(/^(?:(?:open|launch|put|keep)\s+)+/i, '').replace(/^(?:the|my|a|an)\s+/i, '').replace(/\s+open(?:ed)?$/i, '').trim();
+    if (!thing) continue;
+    const step = layoutItem(thing);
+    if (!step) return { name, items: [] };
+    items.push({ kind: step.params.kind, target: step.params.target, position: sided ? sided[2].toLowerCase() : 'any' });
+  }
+  return { name, items: items.slice(0, 8) };
+}
+
+// The time and date come from this PC, never from a model.
+export function answerClock(command: string, now = new Date()): string | null {
+  const text = command.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+(?:right\s+)?now$/, '');
+  if (/^(?:what(?:'s|\s+is)\s+the\s+time|what\s+time\s+is\s+it|tell\s+me\s+the\s+time)$/.test(text)) {
+    return 'It’s ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.';
+  }
+  if (/^(?:what(?:'s|\s+is)\s+(?:the\s+date|today'?s\s+date)(?:\s+today)?|what\s+day\s+is\s+(?:it|today)|what(?:'s|\s+is)\s+the\s+day\s+today)$/.test(text)) {
+    return 'Today is ' + now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+  }
+  return null;
+}
+
 export function parseSkillRequest(command: string): SkillStep[] | null {
   const raw = command.trim();
   if (!raw || raw.length > 2100) return null;
@@ -361,6 +419,8 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (text.length > 600 || /["“”]/.test(text)) return null;
   const layout = parseLayout(text);
   if (layout) return layout;
+  const site = parseSiteSearch(text);
+  if (site) return [site];
   const search = parseBrowserSearch(text);
   if (search) return [search];
   const video = parseYoutubePlay(text);

@@ -3,7 +3,7 @@ import type { TaskPlan, TaskStep } from '../types';
 // What Companio says. The exact native results stay on the task in Activity.
 
 // Tools whose own answer is the thing the user asked to hear.
-const ANSWERS = /^(?:win\.(?:battery|system|network|apps\.list|windows\.list|clipboard\.read|uia\.|agent\.|layout\.|type\.)|utility\.(?:time|notes\.read|memory\.list)|browser\.(?:interact|tab)\.)/;
+const ANSWERS = /^(?:win\.(?:battery|system|network|apps\.list|windows\.list|clipboard\.read|uia\.|agent\.|layout\.|type\.)|utility\.(?:time|notes\.read|memory\.list|workspace\.)|browser\.(?:interact|tab)\.)/;
 
 const SITE_NAMES: Record<string, string> = {
   'chatgpt.com': 'ChatGPT', 'claude.ai': 'Claude', 'gemini.google.com': 'Gemini', 'youtube.com': 'YouTube',

@@ -21,6 +21,7 @@ Press **Ctrl + Shift + Space**, then speak or type.
 | `play lofi music on youtube` | Opens the first matching video or playlist |
 | `search for laptops in chrome` | Searches in the browser you name |
 | `open notepad and type meeting at 5` | Types the words, without pressing Enter |
+| `create a study workspace with VS Code on the right and Claude on the left` | Saves that layout under a name |
 | `launch my study workspace` | Opens a saved set of apps and pages |
 | `what is 18% of 2400?` | Answers directly |
 

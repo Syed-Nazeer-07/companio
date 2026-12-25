@@ -17,6 +17,7 @@ const TOOLS = Object.freeze({
   'win.calculator.launch': none, 'win.notepad.launch': none, 'win.paint.launch': none,
   'win.spotify.launch': none, 'win.vscode.launch': none, 'win.chrome.launch': none, 'win.edge.launch': none,
   'win.apps.open_installed': ['app'],
+  'win.layout.place': ['kind', 'target', 'position', 'browser'], 'win.type.text': ['app', 'text'],
   'win.windows.list': none, 'win.windows.focus': ['title'],
   'win.explorer.open': ['folder'], 'win.desktop.show': none, 'win.window.minimize': none,
   'win.battery.get': none, 'win.system.specs': none,
@@ -36,7 +37,8 @@ const READS_SCREEN = new Set(['browser.tab.inspect', 'browser.interact.inspect',
 // Parameters of these can carry information off the PC.
 const LEAVES_PC = Object.freeze({
   'browser.open_url': 'url', 'browser.interact.open': 'url', 'browser.search_google': 'query',
-  'browser.youtube.search_and_play': 'creator', 'browser.interact.type': 'text', 'browser.tab.type': 'text', 'win.uia.type': 'text'
+  'browser.youtube.search_and_play': 'creator', 'browser.interact.type': 'text', 'browser.tab.type': 'text', 'win.uia.type': 'text',
+  'win.layout.place': 'target', 'win.type.text': 'text'
 });
 const SENSITIVE = /\b(?:send|submit|post|publish|share|reply|comment|upload|download|delete|remove|buy|order|purchase|pay|checkout|install|uninstall|confirm|accept|agree|allow|authorize|grant|sign[ -]?(?:in|up|out)|log[ -]?(?:in|out)|subscribe|unsubscribe|save|overwrite|apply|book|reserve|transfer|continue|proceed|place|yes|ok)\b/i;
 
@@ -46,6 +48,7 @@ const SYSTEM = [
   'Then one per turn: {"tool":"name","params":{}} or {"done":"short summary"} or {"cannot":"why"}.',
   'Tools (params): ' + Object.entries(TOOLS).map(([name, keys]) => name + (keys.length ? '(' + keys.join(',') + ')' : '')).join(' '),
   'folder: Downloads|Documents|Desktop|Pictures|Music|Videos. mode: dark|light. category: wifi|bluetooth|display|update.',
+  'win.layout.place opens one thing and can put it on a side. kind: app|url|video|playlist (target: app name, https address, or YouTube search). position: left|right|top|bottom|full|any.',
   'To use a website: browser.interact.open, then inspect, then click or type by control number. Inspect again after each click.',
   'For a tab the user shared from their own browser use browser.tab.inspect, then click or type the same way.',
   'To use an app window: win.uia.inspect with its title, then click or type by control number.',
@@ -80,7 +83,7 @@ function buildPrompt(goal, plan, history, note) {
 /** True when this exact proposed action needs its own yes, beyond the approved plan. */
 function needsSeparateApproval(tool, params, { goal, sawScreen }) {
   const key = LEAVES_PC[tool];
-  if (!key || !sawScreen) return false;
+  if (!key || !sawScreen || (tool === 'win.layout.place' && params.kind === 'app')) return false;
   const said = goal.toLowerCase();
   const values = tool === 'browser.youtube.search_and_play' ? [params.creator, params.topic] : [params[key]];
   return values.some(value => value && !said.includes(String(value).toLowerCase()));
@@ -168,7 +171,7 @@ async function runAgent({ goal, decide, execute, ask, progress = () => {}, signa
         note = '"' + oneLine(tool, 60) + '" is not an available tool. Choose from the list or reply cannot.';
         continue;
       }
-      const input = { ...raw };
+      const input = tool === 'win.layout.place' ? { position: 'any', browser: 'default', ...raw } : { ...raw };
       if ((tool.endsWith('.click') || tool.endsWith('.type')) && typeof input.control === 'number') input.control = String(input.control);
       const valid = validateToolRequest({ toolName: tool, params: input });
       if (!valid.success) {
