@@ -25,20 +25,17 @@ Press **Ctrl + Shift + Space**, then speak or type.
 | `launch my study workspace` | Opens a saved set of apps and pages |
 | `what is 18% of 2400?` | Answers directly |
 
-> [!NOTE]
-> This page describes the current code on `main`. The download below is an older preview and does not have the new look, Workspaces, pixel pets or window skills yet. [Build from source](#build-from-source) to use them now.
-
 ## Download
 
-**Windows preview v1.1.0-rc.40**, released December 20, 2026.
+**Windows preview v1.1.0-rc.41**, released December 25, 2026.
 
 | Your PC | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe) |
-| Intel / AMD | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe) |
+| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.41/Companio-Setup-1.1.0-rc.41-arm64.exe) |
+| Intel / AMD | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.41/Companio-Setup-1.1.0-rc.41-x64.exe) |
 
 > [!IMPORTANT]
-> Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
+> Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.41), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
 ## Workspaces
 
