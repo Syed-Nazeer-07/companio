@@ -65,3 +65,14 @@ test('plain search commands run without a model', async () => {
   assert.deepEqual(await tools('open settings and turn on dark mode'), ['win.settings.open', 'win.theme.set']);
   assert.deepEqual(await tools('open notepad and search gaming'), ['win.notepad.launch', 'browser.search_google']);
 });
+
+test('apps, Settings pages and latest videos never reach a model', async () => {
+  const first = async (query) => { const step = (await engine.planTask(query)).steps[0]; return [step?.tool, JSON.parse(JSON.stringify(step?.params ?? {}))]; };
+  assert.deepEqual(await first('open antigravity'), ['win.apps.open_installed', { app: 'antigravity' }]);
+  assert.deepEqual(await first('change wallpaper'), ['win.settings.category', { category: 'wallpaper' }]);
+  assert.deepEqual(await first('open mouse settings'), ['win.settings.category', { category: 'mouse' }]);
+  assert.deepEqual(await first('open mrbeast latest video'), ['browser.youtube.latest_known', { creator: 'MrBeast' }]);
+  assert.equal((await first('open youtube'))[0].startsWith('browser.'), true);
+  assert.equal((await first('open calculator'))[0], 'win.calculator.launch');
+  assert.equal((await first('open amazon'))[0], 'browser.open_url');
+});

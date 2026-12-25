@@ -547,7 +547,19 @@ $os = (Get-CimInstance Win32_OperatingSystem).Caption.Trim()
       const cat = (category || '').toLowerCase();
       let uri = 'ms-settings:';
       let name = 'Settings';
-      if (cat.includes('wifi') || cat.includes('network') || cat.includes('internet')) {
+      const pages = {
+        wallpaper: ['personalization-background', 'Wallpaper'], lockscreen: ['lockscreen', 'Lock screen'], themes: ['themes', 'Themes'],
+        colors: ['colors', 'Colors'], taskbar: ['taskbar', 'Taskbar'], nightlight: ['nightlight', 'Night light'],
+        notifications: ['notifications', 'Notifications'], mouse: ['mousetouchpad', 'Mouse'], keyboard: ['typing', 'Keyboard'],
+        time: ['dateandtime', 'Date and time'], language: ['regionlanguage', 'Language'], privacy: ['privacy', 'Privacy'],
+        storage: ['storagesense', 'Storage'], accounts: ['yourinfo', 'Accounts'], printers: ['printers', 'Printers'],
+        camera: ['privacy-webcam', 'Camera'], microphone: ['privacy-microphone', 'Microphone'], defaultapps: ['defaultapps', 'Default apps'],
+        startup: ['startupapps', 'Startup apps'], about: ['about', 'About'], personalization: ['personalization', 'Personalization']
+      };
+      if (Object.hasOwn(pages, cat)) {
+        uri += pages[cat][0];
+        name = pages[cat][1] + ' Settings';
+      } else if (cat.includes('wifi') || cat.includes('network') || cat.includes('internet')) {
         uri = 'ms-settings:network-wifi';
         name = 'Wi-Fi & Network Settings';
       } else if (cat.includes('bluetooth') || cat.includes('device')) {

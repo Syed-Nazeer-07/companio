@@ -30,6 +30,7 @@ function line(step: TaskStep): string {
     if (/[?&](?:q|query|search|search_query|k)=|\/search\//i.test(String(params.url))) return `Searching ${siteName(params.url)}${where} 🔎`;
     return `Opening ${siteName(params.url)}${where}! ✨`;
   }
+  if (tool === 'win.settings.category' || tool === 'win.settings.open') return 'Opening Settings for you ⚙️';
   if (tool.startsWith('browser.youtube.')) return 'YouTube coming right up! ▶️';
   if (tool === 'win.apps.open_installed' || tool === 'win.apps.launch') return `Opening ${title(String(params.app || 'it'))}! ✨`;
   const launched = /^win\.([a-z]+)\.launch$/.exec(tool);
@@ -52,6 +53,9 @@ export function friendlyReply(plan: Pick<TaskPlan, 'status' | 'steps'>): string 
   const index = plan.steps.findIndex(step => step.status === 'failed');
   if (index < 0) return null;
   const step = plan.steps[index];
+  if (step.tool === 'win.apps.open_installed' && /no exact installed/i.test(String(step.error || ''))) {
+    return `I couldn’t find an app called ${(step.params as any)?.app} 🤔`;
+  }
   const what = step.description.charAt(0).toLowerCase() + step.description.slice(1).replace(/[.!]+$/, '');
   const reason = String(step.error || '');
   const useful = reason && reason.length <= 140 && !/^(?:execution failed|action attempted)/i.test(reason) ? ' ' + reason : '';

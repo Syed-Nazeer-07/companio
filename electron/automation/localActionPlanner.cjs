@@ -33,6 +33,7 @@ const TOOL_SPECS = Object.freeze({
   'win.settings.open': [],
   'win.settings.category': ['category'],
   'browser.youtube.open': [],
+  'browser.youtube.latest_known': ['creator'],
   'browser.youtube.search_and_play': ['creator', 'topic', 'latest'],
   'browser.search_google': ['query'],
   'browser.open_url': ['url'],
@@ -98,6 +99,7 @@ const TOOL_GROUNDING_PATTERNS = Object.freeze({
   'win.volume.mute': /\b(?:mute|unmute|silence|quiet|audio|sound|volume)\b/i,
   'win.media.control': /\b(?:play|pause|resume|skip|next|previous|music|song|track|playback|media)\b/i,
   'browser.youtube.open': /\byoutube\b/i,
+  'browser.youtube.latest_known': /\b(?:video|youtube)/i,
   'browser.youtube.search_and_play': /\b(?:youtube|video|watch|play)\b/i,
   'browser.search_google': /\b(?:search|google|find|look\s+up|lookup|web)\b/i,
   'browser.open_url': /\b(?:open|visit|go\s+to|browse|site|website|http|www\.|\.com|\.org|\.net|\.io|\.dev|\.edu|\.gov|github|gmail|reddit|wikipedia|chatgpt|netflix|coursera)\b/i,
@@ -237,6 +239,8 @@ function descriptionFor(action) {
     'win.volume.mute': params.mute ? 'Mute system sound' : 'Unmute system sound',
     'win.media.control': 'Media control: ' + params.action,
     'browser.youtube.open': 'Open YouTube',
+    'browser.youtube.latest_known': 'Open the newest ' + (params.creator || 'CarryMinati') + ' video',
+    'win.settings.category': 'Open ' + params.category + ' settings',
     'browser.youtube.search_and_play': 'Play YouTube: ' + params.creator + (params.topic ? ' — ' + params.topic : ''),
     'browser.search_google': 'Search Google: ' + params.query,
     'browser.open_url': 'Open website: ' + params.url,
@@ -277,6 +281,20 @@ function parseClarification(reply) {
   const clean = parsed.clarification.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
   return clean.length >= 4 && clean.length <= 240 ? clean : null;
 }
+
+// A small model can invent an address. Keep only one the user actually named.
+function linkWasNamed(url, query) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  const said = String(query).toLowerCase();
+  const host = parsed.hostname.replace(/^www\./, '');
+  const path = parsed.pathname.replace(/\/$/, '') + parsed.search;
+  if (said.includes((host + path).toLowerCase())) return true;
+  return !path && said.replace(/\s+/g, '').includes(host.split('.').slice(-2)[0]);
+}
+
+const searchInstead = query => ({ tool: 'browser.search_google',
+  params: { query: String(query).replace(/^(?:please\s+)?(?:open|visit|go\s+to|play|show|watch)\s+/i, '').trim().slice(0, 500) } });
 
 function validateProposal(reply) {
   if (typeof reply !== 'string' || reply.length > 6000) {
@@ -349,6 +367,11 @@ async function proposeActions(options = {}, chatImpl = localAi.chat) {
       }
     }
 
+    steps = steps.map(step => {
+      if (step.tool !== 'browser.open_url' || linkWasNamed(step.params.url, options.query)) return step;
+      const search = searchInstead(options.query);
+      return { ...search, description: descriptionFor(search) };
+    });
     validateRequestCoverage(options.query, steps);
     const grounded = validateToolGrounding(options.query, steps);
     if (!grounded.grounded) {
@@ -399,12 +422,65 @@ const APP_NAMES = '(?:(?:the\\s+)?(?:calculator|notepad|paint|clock|weather|spot
 const SHARED_VERB = new RegExp('^((?:(?:please|can you|could you|would you)\\s+)*(?:open|launch|start))\\s+(' + APP_NAMES + '(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+)' + APP_NAMES + ')+)([.!?]?)$', 'i');
 function expandSharedVerb(part) {
   const match = part.match(SHARED_VERB);
-  if (!match) return [part];
-  return match[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean).map(app => match[1] + ' ' + app);
+  if (match) return match[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean).map(app => match[1] + ' ' + app);
+  // Also "open antigravity and spotify", when at least one name is a known app.
+  const list = part.match(/^((?:(?:please|can you|could you|would you)\s+)*(?:open|launch|start))\s+(.+?)[.!?]?$/i);
+  const names = list ? list[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean) : [];
+  const known = new RegExp('^' + APP_NAMES + '$', 'i');
+  if (names.length < 2 || !names.some(name => known.test(name)) || !names.every(name => known.test(name) || parseAppOpen('open ' + name))) return [part];
+  return names.map(name => list[1] + ' ' + name);
+}
+
+// Windows Settings pages the user can ask for by name.
+const SETTINGS_PAGES = [
+  ['wallpaper', 'wall\\s?paper|(?:desktop\\s+)?background'], ['lockscreen', 'lock\\s?screen'], ['themes', 'themes?'],
+  ['colors', '(?:accent\\s+)?colou?rs?'], ['taskbar', 'task\\s?bar'], ['nightlight', 'night\\s?light'],
+  ['notifications', 'notifications?'], ['mouse', 'mouse|touch\\s?pad'], ['keyboard', 'keyboard|typing'],
+  ['time', '(?:date(?:\\s+and\\s+time)?|time)'], ['language', 'language'], ['privacy', 'privacy'], ['storage', 'storage'],
+  ['accounts', 'accounts?'], ['printers', 'printers?'], ['camera', 'camera'], ['microphone', 'microphone|mic'],
+  ['defaultapps', 'default\\s+apps?'], ['startup', 'start\\s?up(?:\\s+apps?)?'], ['about', 'about'],
+  ['personalization', 'personali[sz]ation'], ['wifi', 'wi-?fi|network|internet'], ['bluetooth', 'bluetooth'],
+  ['display', 'display|screen(?:\\s+resolution)?'], ['sound', 'sound|audio'], ['apps', '(?:installed\\s+)?apps?'],
+  ['update', '(?:windows\\s+)?updates?'], ['power', 'power|battery']
+];
+// These can be asked for without saying "settings": "change wallpaper".
+const PERSONAL_PAGES = ['wallpaper', 'lockscreen', 'themes', 'colors'];
+// Creators whose upload feed is checked, so "latest video" opens the real one.
+const FEED_CREATORS = { carryminati: 'CarryMinati', mrbeast: 'MrBeast' };
+
+function parseQuickCommand(raw) {
+  const text = raw.trim()
+    .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '')
+    .replace(/[.!?]+$/, '').trim();
+  let m;
+  if ((m = text.match(/^(?:open|show|go\s+to|change|set|choose|pick|update|customi[sz]e)\s+(?:(?:the|my|your|windows|pc)\s+)*(.+?)(\s+settings?)?$/i))) {
+    const page = SETTINGS_PAGES.find(([, words]) => new RegExp('^(?:' + words + ')$', 'i').test(m[1]));
+    if (page && (m[2] || PERSONAL_PAGES.includes(page[0]))) return { tool: 'win.settings.category', params: { category: page[0] } };
+  }
+  const video = text.match(/^(open|play|watch|show(?:\s+me)?|find|search\s+youtube\s+for)\s+(?:the\s+)?(.{2,60}?)(?:['’]s)?\s+(?:latest|newest|new|recent|last)\s+(?:youtube\s+)?videos?(?:\s+on\s+youtube)?$/i);
+  const videoFrom = text.match(/^(?:open|play|watch|show(?:\s+me)?|find)\s+(?:the\s+)?(?:latest|newest|new|recent|last)\s+(?:youtube\s+)?videos?\s+(?:from|by|of)\s+(.{2,60})$/i);
+  const creator = (video?.[2] || videoFrom?.[1] || '').trim();
+  if (!creator || /^(?:my|the|a|an|your|some|this|that)$/i.test(creator)) return null;
+  const known = FEED_CREATORS[creator.toLowerCase().replace(/[^a-z0-9]/g, '')];
+  if (known) return { tool: 'browser.youtube.latest_known', params: known === 'CarryMinati' ? {} : { creator: known } };
+  // Other creators: show their videos rather than guess which one is newest.
+  return video ? { tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(creator + ' latest video') } } : null;
+}
+
+// Any other installed app, by the name in the Start menu.
+function parseAppOpen(raw) {
+  const m = raw.trim()
+    .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '')
+    .replace(/[.!?]+$/, '')
+    .match(/^(?:open|launch|start)\s+(?:(?:the|my)\s+)?([a-z0-9][a-z0-9 +#&'-]{1,40}?)(?:\s+(?:app|application))?$/i);
+  if (!m) return null;
+  const app = m[1].trim();
+  if (app.split(/\s+/).length > 4 || /\b(?:and|then|or|a|an|it|that|this|something|anything|website|site|page|link|file|folder|document|video|videos|tab|window|settings?|official|controlled|browser|latest|newest|for|on|in|recycle|trash)\b/i.test(app)) return null;
+  return { tool: 'win.apps.open_installed', params: { app } };
 }
 
 function offlineClause(raw) {
-  const workflow = parseInteraction(raw) || parseDesktopWorkflow(raw);
+  const workflow = parseInteraction(raw) || parseDesktopWorkflow(raw) || parseQuickCommand(raw);
   if (workflow) return workflow;
   const text = raw.trim()
     .replace(/^please\s+/i, '')
@@ -506,6 +582,12 @@ function offlineClause(raw) {
     };
     return {tool:'browser.open_url',params:{url:destinations[provider]}};
   }
+  const siteNames = { google: 'https://www.google.com', amazon: 'https://www.amazon.com', instagram: 'https://www.instagram.com',
+    facebook: 'https://www.facebook.com', whatsapp: 'https://web.whatsapp.com', linkedin: 'https://www.linkedin.com',
+    twitter: 'https://x.com', claude: 'https://claude.ai', gemini: 'https://gemini.google.com', 'google maps': 'https://www.google.com/maps' };
+  if ((m = text.match(/^(?:open|visit|go\s+to)\s+(?:the\s+)?(google maps|google|amazon|instagram|facebook|whatsapp|linkedin|twitter|claude|gemini)$/i))) {
+    return { tool: 'browser.open_url', params: { url: siteNames[m[1].toLowerCase()] } };
+  }
   const commonSites = Object.freeze({
     'google drive':'https://drive.google.com', 'google docs':'https://docs.google.com', 'google calendar':'https://calendar.google.com', outlook:'https://outlook.live.com/mail', onedrive:'https://onedrive.live.com',
     github:'https://github.com', gmail:'https://mail.google.com',
@@ -566,7 +648,9 @@ function planOfflineSequence(options = {}) {
       }]};
     }
     const parts = splitActionClauses(options.query.trim());
-    if (parts.length === 1 && !parseDesktopWorkflow(parts[0]) && !parseInteraction(parts[0])) return { success: false, recognized: false, steps: [] };
+    if (parts.length === 1 && !parseDesktopWorkflow(parts[0]) && !parseInteraction(parts[0]) && !parseQuickCommand(parts[0]) && !(parseAppOpen(parts[0]) && !offlineClause(parts[0]))) {
+      return { success: false, recognized: false, steps: [] };
+    }
     if (parts.length > 5) throw new Error('A workflow can have at most five actions.');
     // Unquoted text could contain a connector that looks like an instruction.
     // Require quotes in compound content-writing requests rather than guessing.
@@ -574,7 +658,7 @@ function planOfflineSequence(options = {}) {
       throw Error('Put literal text in double quotes when combining it with other actions.');
     }
     const steps = parts.map(part => {
-      const guessed = offlineClause(part);
+      const guessed = offlineClause(part) || parseAppOpen(part);
       if (!guessed) throw new Error('Part of this workflow is not supported by the built-in engine: "' + part.slice(0, 80) + '". Nothing was run.');
       // Not offered to models; only the user's own words reach this, and it is reviewed before running.
       if (guessed.tool === 'win.screenshot') return { tool: 'win.screenshot', params: {}, description: 'Take a screenshot' };
@@ -593,6 +677,7 @@ function planOfflineSequence(options = {}) {
 }
 
 module.exports = {
+  linkWasNamed,
   TOOL_SPECS,
   MODEL_INSTRUCTIONS,
   detectAmbiguousActionRequest,

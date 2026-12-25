@@ -712,7 +712,11 @@ async function dispatchTool(event, toolName, params, review) {
     case 'browser.youtube.search_and_play':
       return await browserController.searchAndPlayYouTube(params.creator, params.topic, params.latest === true);
     case 'browser.youtube.latest_known':
-      return await youtubeFeed.openLatest('CarryMinati');
+      {
+        const creator = params.creator || 'CarryMinati';
+        const latest = await youtubeFeed.openLatest(creator);
+        return latest.success ? latest : await youtubeFeed.openVideosPage(creator);
+      }
     case 'browser.youtube.control':
       return await browserController.controlYouTube(params.action);
     case 'browser.open_url':

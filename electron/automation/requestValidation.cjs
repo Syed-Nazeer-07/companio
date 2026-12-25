@@ -12,7 +12,8 @@ const texts = {
   'win.explorer.open': ['folder'],
   'win.vscode.launch': ['path'],
   'win.spotify.play_track': ['query'],
-  'win.settings.category': ['category']
+  'win.settings.category': ['category'],
+  'browser.youtube.latest_known': ['creator']
 };
 const numbers = {
   'win.volume.set': { level: [0, 100] },

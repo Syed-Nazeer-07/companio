@@ -1,7 +1,7 @@
 'use strict';
 
 const { safeHttpUrl } = require('./requestValidation.cjs');
-const { splitActionClauses, planOfflineSequence } = require('./localActionPlanner.cjs');
+const { splitActionClauses, planOfflineSequence, linkWasNamed } = require('./localActionPlanner.cjs');
 const { stripThinkingContent } = require('./managedLlmRuntime.cjs');
 
 const VALID_REQUEST_TYPES = Object.freeze([
@@ -265,7 +265,9 @@ const ACTION_REGISTRY = Object.freeze({
     description: 'Open specific Windows Settings section (wifi, bluetooth, display, update)',
     validateParams: (params) => {
       const cat = typeof params?.category === 'string' ? params.category.trim().toLowerCase() : '';
-      if (!['wifi', 'bluetooth', 'display', 'update', 'settings'].includes(cat)) {
+      if (!['settings', 'wifi', 'bluetooth', 'display', 'update', 'wallpaper', 'lockscreen', 'themes', 'colors', 'taskbar', 'nightlight',
+        'notifications', 'mouse', 'keyboard', 'time', 'language', 'privacy', 'storage', 'accounts', 'printers', 'camera', 'microphone',
+        'defaultapps', 'startup', 'about', 'personalization', 'sound', 'apps', 'power'].includes(cat)) {
         return { ok: false, error: 'Invalid Windows Settings category.' };
       }
       return { ok: true, normalized: { category: cat } };
@@ -341,7 +343,10 @@ const ACTION_REGISTRY = Object.freeze({
       };
     }
   },
-  'browser.youtube.latest_known': { tool: 'browser.youtube.latest_known', category: 'browser', permission: 'safe_action', description: 'Open newest verified CarryMinati upload', validateParams: emptyParamsValidator },
+  'browser.youtube.latest_known': { tool: 'browser.youtube.latest_known', category: 'browser', permission: 'safe_action', description: 'Open the newest video of a known creator',
+    validateParams: (params) => params?.creator === undefined ? { ok: true, normalized: {} }
+      : ['CarryMinati', 'MrBeast'].includes(params.creator) ? { ok: true, normalized: { creator: params.creator } }
+      : { ok: false, error: 'No verified video feed for this creator.' } },
   'browser.wikipedia.search': {
     tool: 'browser.wikipedia.search',
     category: 'browser',
@@ -744,9 +749,15 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
       rejectedActions.push({ tool: rawTool, error: validation.error });
       continue;
     }
-    const finalTool = validation.overrideTool || spec.tool;
-    const finalSpec = ACTION_REGISTRY[finalTool] || spec;
-    const normalized = validation.normalized || {};
+    let finalTool = validation.overrideTool || spec.tool;
+    let finalSpec = ACTION_REGISTRY[finalTool] || spec;
+    let normalized = validation.normalized || {};
+    // An address the user never said is a guess: search for their words instead.
+    if (rawTool === 'browser.open_url' && !linkWasNamed(normalized.url, userQuery)) {
+      finalTool = 'browser.search_google';
+      finalSpec = ACTION_REGISTRY[finalTool];
+      normalized = { query: String(userQuery).replace(/^(?:please\s+)?(?:open|visit|go\s+to|play|show|watch)\s+/i, '').trim().slice(0, 500) };
+    }
     const dedupeKey = `${finalTool}:${JSON.stringify(normalized)}`;
     if (seenActionKeys.has(dedupeKey)) {
       continue;
@@ -787,7 +798,8 @@ function validateStructuredModelOutput(rawOutput, userQuery, { externalProposal 
       return { ok: false, error: 'The model did not cover every requested action. No partial workflow was accepted.' };
     }
     const offline = planOfflineSequence({ query: userQuery });
-    if (offline.success) {
+    // A lone "open <name>" is only a guess at an app name, so it binds nothing.
+    if (offline.success && offline.steps.some(step => step.tool !== 'win.apps.open_installed')) {
       const signature = item => JSON.stringify([item.tool, Object.entries(item.params || {}).sort(([a],[b]) => a.localeCompare(b))]);
       if (offline.steps.length !== actions.length || offline.steps.some((step, i) => signature(step) !== signature(actions[i]))) {
         return { ok: false, error: 'The model changed requested workflow steps or parameters.' };

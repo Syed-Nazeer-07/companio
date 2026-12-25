@@ -99,7 +99,7 @@ class DesktopWorkflow {
       '@(Get-StartApps | Select-Object Name, AppID) | ConvertTo-Json -Compress'
     ].join('\n'));
     return arrayify(decodeJson(result)).filter(row => typeof row.Name === 'string' && row.Name.trim() &&
-      typeof row.AppID === 'string' && /^[a-z0-9_.!{}-]{1,240}$/i.test(row.AppID))
+      typeof row.AppID === 'string' && /^[^"<>|?*\u0000-\u001f]{1,240}$/.test(row.AppID))
       .sort((a,b) => a.Name.localeCompare(b.Name));
   }
 
@@ -120,6 +120,17 @@ class DesktopWorkflow {
       const base = key.replace(/^microsoft /, '');
       candidates = apps.filter(a => [base, 'microsoft ' + base].includes(normalized(a.Name)));
     }
+    // Speech and typing add or drop spaces: "anti gravity", "whats app", "chrome".
+    const squash = value => normalized(value).replace(/[^a-z0-9]+/g, '');
+    const nicknames = { chrome: 'googlechrome', edge: 'microsoftedge', cmd: 'commandprompt' };
+    const wanted = nicknames[squash(name)] || squash(name);
+    if (!candidates.length) candidates = apps.filter(a => squash(a.Name) === wanted);
+    if (!candidates.length && wanted.length >= 4) {
+      // Otherwise the shortest app whose name starts with it, or has it as a word.
+      candidates = apps.filter(a => !/uninstall|remove|readme|help|documentation|website|license|repair|setup/i.test(a.Name) &&
+        (squash(a.Name).startsWith(wanted) || (' ' + normalized(a.Name) + ' ').includes(' ' + key + ' ')))
+        .sort((a, b) => a.Name.length - b.Name.length).slice(0, 1);
+    }
     const distinct = [...new Map(candidates.map(a => [a.AppID, a])).values()];
     if (distinct.length !== 1) return bad(distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.');
     const target = distinct[0];
@@ -128,7 +139,7 @@ class DesktopWorkflow {
     await this.execute([
       "$ErrorActionPreference = 'Stop'",
       '$target = ' + dataExpression(target.AppID),
-      "Start-Process -FilePath 'explorer.exe' -ArgumentList ('shell:AppsFolder\\' + $target) -ErrorAction Stop"
+      "Start-Process -FilePath 'explorer.exe' -ArgumentList ('\"shell:AppsFolder\\' + $target + '\"') -ErrorAction Stop"
     ].join('\n'));
     return handoff('Windows accepted the request to open ' + target.Name + '. Its window was not independently verified.');
   }

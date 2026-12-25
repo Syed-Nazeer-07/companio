@@ -238,6 +238,14 @@ export class TaskPlanner {
       return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'happy', offline.steps[0].tool === 'win.agent.run' ? 'managed_local' : 'builtin');
     }
 
+    // Settings pages and "latest video" requests have exact rules; no model should guess them.
+    if (/\b(?:wallpaper|background|lock\s?screen|task\s?bar|night\s?light|settings?|(?:latest|newest|new|recent|last)\s+(?:youtube\s+)?videos?)\b/i.test(rawCommand)) {
+      const quick = await desktopBridge.planOfflineSequence({ query: mergeOpenAndSearch(rawCommand) });
+      if (quick?.success && quick.steps?.length && quick.requiresConfirmation === true) {
+        return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', quick.steps, 'happy');
+      }
+    }
+
     const themeAsk = /^(?:turn\s+on|enable|switch\s+to|use|set)\s+(?:(?:the|windows)\s+)*(dark|light)\s+(?:mode|theme)[.!?]?$/i.exec(command);
     if (themeAsk) {
       const mode = themeAsk[1].toLowerCase();
@@ -1503,6 +1511,13 @@ export class TaskPlanner {
           source: 'builtin',
           createdAt: Date.now()
         };
+      }
+      // "open <anything else>" means an installed app, matched against the Start menu.
+      if (/^(?:open|launch|start)\s+\S/i.test(rawCommand)) {
+        const app = await desktopBridge.planOfflineSequence({ query: rawCommand });
+        if (app?.success && app.steps?.length && app.requiresConfirmation === true) {
+          return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', app.steps, 'happy');
+        }
       }
       const managedResult = await this.planViaManagedAiWithStatus(query, aiConfig, planId, recentMsgs, planOptions);
       if (managedResult.plan) return { ...managedResult.plan, query };
