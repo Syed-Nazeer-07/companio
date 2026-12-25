@@ -2,85 +2,89 @@
   <img src="website/assets/mark.svg?v=black" width="72" alt="Companio logo" />
 
   <h1>Companio</h1>
-  <p><strong>An AI companion for your Windows desktop.</strong></p>
-  <p>Voice, chat and supported desktop actions in a customizable floating overlay.</p>
-  <p><a href="https://companio7.vercel.app">Website</a> &nbsp;·&nbsp; <a href="#download">Download</a> &nbsp;·&nbsp; <a href="docs/user-guide.md">User guide</a> &nbsp;·&nbsp; <a href="https://github.com/Syed-Nazeer-07/companio/releases">Release notes</a></p>
-  <p><sub>Windows 11 (ARM64 / x64) · Electron · React · TypeScript · MIT</sub></p>
+  <p><strong>Talk or type, and your Windows PC does it.</strong></p>
+  <p>A desktop assistant that opens apps, arranges windows and searches the web. Speech and everyday commands run on your own PC.</p>
+  <p><a href="https://companio7.vercel.app">Website</a> &nbsp;·&nbsp; <a href="#download">Download</a> &nbsp;·&nbsp; <a href="docs/user-guide.md">User guide</a> &nbsp;·&nbsp; <a href="https://github.com/Syed-Nazeer-07/companio/releases">Releases</a></p>
+  <p><sub>Windows 11 (ARM64 and x64) · MIT</sub></p>
   <a href="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml"><img alt="Main branch CI" src="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
 </div>
 
----
+<p align="center">
+  <img src="docs/images/chat.png" width="760" alt="Companio's Chat page with suggested requests" />
+</p>
+
+## What you can ask
+
+Press **Ctrl + Shift + Space**, then speak or type.
+
+| You say | Companio does |
+| --- | --- |
+| `open camera and calculator` | Opens installed apps, several in one request |
+| `set brightness to 30 and volume to 40` | Changes Windows settings |
+| `open VS Code on the right and a python course on youtube on the left` | Opens both and places the windows |
+| `play lofi music on youtube` | Opens the first matching video or playlist |
+| `search for laptops in chrome` | Searches in the browser you name |
+| `open notepad and type meeting at 5` | Types the words, without pressing Enter |
+| `launch my study workspace` | Opens a saved set of apps and pages |
+| `what is 18% of 2400?` | Answers directly |
+
+> [!NOTE]
+> This page describes the current code on `main`. The download below is an older preview and does not have the new look, Workspaces, pixel pets or window skills yet. [Build from source](#build-from-source) to use them now.
 
 ## Download
 
-**Windows preview v1.1.0-rc.40** — released December 20, 2026.
+**Windows preview v1.1.0-rc.40**, released December 20, 2026.
 
-| Your device | Installer |
+| Your PC | Installer |
 | --- | --- |
 | Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-arm64.exe) |
-| Intel / AMD Windows PC | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe) |
+| Intel / AMD | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.40/Companio-Setup-1.1.0-rc.40-x64.exe) |
 
 > [!IMPORTANT]
-> Preview installers are unsigned. Verify SHA-256 digests in the [RC.40 release notes](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40), keep Windows security protections enabled, and consult the [installation guide](docs/user-guide.md) if you encounter warnings.
+> Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.40), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
-After installation, press **Ctrl + Shift + Space** to summon the companion. Speak or type a request.
+## Workspaces
 
-**[Code signing policy](docs/CODE_SIGNING_POLICY.md):** current releases are unsigned.
-
-## What Companio does
-
-Companio provides a lightweight desktop interface for interacting with Windows without opening a separate web dashboard. Its built-in command engine handles supported tasks offline. Optional local or cloud models extend conversational interaction and flexible command interpretation, while the action registry restricts what the application can execute.
-
-| Capability | Current implementation |
-| --- | --- |
-| Desktop overlay | Movable animated companion, click-through when collapsed, tray access and history suggestions |
-| Voice and text | Push-to-talk, bundled offline English Whisper recognition, editable transcripts, OneCore voices and interruption |
-| Windows actions | App and folder launches, audio/brightness controls, screenshots, timers and notes |
-| Web actions | Browser searches, fixed productivity website launches and bounded managed Edge automation |
-| Control Center | Twelve popular app shortcuts and searchable tools with explicit inputs, review routing and honest verification feedback |
-| Personalization | Minimal or optional animated character mode, light/dark appearance, performance modes and history backup/restore |
-| App updates | Manual architecture-aware release discovery and SHA-256 details, with an explicit GitHub release-page handoff |
-| Action safeguards | Validated allowlisted tools, multi-step review, prompt-injection defenses and outcome reporting |
-
-### Choose an intelligence mode
-
-| Mode | What it offers |
-| --- | --- |
-| Built-in engine | Supported commands offline without downloads or API keys |
-| Managed local AI | Checksum-verified `llama.cpp` runtime and on-device model; Qwen 2.5 1.5B is the default |
-| External local AI | Connect an existing Ollama or LM Studio loopback server |
-| Cloud AI | Optional OpenAI, Gemini, Anthropic, Groq, OpenRouter or custom OpenAI-compatible endpoint; keys encrypted using Windows DPAPI |
-
-Local model downloads require disk space and sufficient memory. Cloud requests depend on the configured provider. Neither mode bypasses action permissions.
-
-### Example requests
-
-- Open Calculator.
-- Open Google Drive.
-- Open Google Calendar.
-- Search YouTube for Python DSA.
-- Set the volume to 60%.
-- Take a screenshot.
-- Open Notepad and set volume to 45% (review required).
-
-## Interface
+Save the apps and pages you use together, give each a side of the screen, and open them all with one sentence.
 
 <p align="center">
-  <img src="website/assets/screens/overlay-live-ai.png" width="255" alt="Historical Companio desktop overlay with local AI" />
-  <img src="website/assets/screens/ai-hub.png" width="390" alt="Historical Companio AI settings" />
+  <img src="docs/images/workspaces.png" width="760" alt="Editing a Study workspace with a YouTube video, VS Code, Claude and ChatGPT" />
 </p>
 
-<sub>Actual Windows 11 ARM64 captures from RC.28; the current preview has since evolved.</sub>
+## Pixel pets
 
-## Release verification
+Optional company on your desktop. Prefer it quiet? Minimal mode shows only the command bar.
 
-The [RC.40 verification report](docs/RC40_VALIDATION.md) documents 390 automated tests, native x64/ARM64 installer and smoke checks, offline Whisper verification using synthetic audio, real managed-model inference on ARM64 CI, and native dashboard captures and accessibility checks. These results are specific to the release candidate, not a guarantee of microphone accuracy or laptop performance.
+<p align="center">
+  <img src="docs/images/pets.png" width="460" alt="Miso the pixel cat, Jelly the blob, Bolt the robot and Pip the penguin" />
+</p>
 
-Physical microphone, battery and unlocked-desktop interaction checks remain required before stable release.
+## How it thinks
+
+| Mode | What it is for |
+| --- | --- |
+| Built-in commands | The requests above, with no model, account or key |
+| Local AI (optional) | Chat and looser wording, using a model downloaded to your PC (Qwen 2.5 1.5B by default) |
+| Your own local server | Ollama or LM Studio on this PC |
+| Cloud AI (optional, experimental) | Harder multi-step tasks with your own OpenAI, Gemini, Anthropic, Groq, OpenRouter or compatible key. It asks you to approve the plan first. Provider charges may apply, and it has not yet been tested against a live provider |
+
+Speech recognition runs offline with Whisper. A "Hey Companio" wake phrase is available and off by default. An optional [browser extension](docs/BROWSER_EXTENSION.md) lets Companio work with one Chrome or Edge tab that you share.
+
+## Privacy and safety
+
+- Speech, built-in commands and local AI run on your PC. Chats and memory are stored there.
+- Web searches go to the search engine or site you asked for. Finding the first video reads YouTube's search results.
+- Cloud AI sends your request, and the names of on-screen controls it needs, to the provider you chose.
+- Ordinary requests run straight away. Emptying the Recycle Bin, clearing data and closing tabs ask first.
+- Companio does not type into terminals, never presses Enter after typing, and cannot control administrator prompts.
+
+## Limits
+
+Companio is a preview. It follows the requests it knows; it is not a general agent that can operate any app. Voice accuracy depends on your microphone and room, and the small local models make mistakes. Only English speech is included; other languages need the optional multilingual speech model.
 
 ## Build from source
 
-Requirements: Windows 11, Git, Node.js 22 and npm.
+You need Windows 11, Git, Node.js 22 and npm.
 
 ```powershell
 git clone https://github.com/Syed-Nazeer-07/companio.git
@@ -90,42 +94,19 @@ npm run build
 npm start
 ```
 
-`npm run dev` opens a browser-only interface preview without native Windows actions. Run `npm run test:unit`, `npm run test:desktop-smoke`, and `npm run test:e2e` for regression verification.
+A source build without the packaged speech files uses Windows dictation for voice. `npm run dev` previews the interface in a browser without Windows actions, and `npm run test:unit` runs the tests.
 
-## Architecture
+Built with Electron, React, TypeScript, Vite and Tailwind CSS. Local AI uses llama.cpp and speech uses whisper.cpp.
 
-```text
-Voice / text → React companion overlay (click-through when collapsed)
-                    ↓
-      Hybrid router + GBNF safety & intent validation
-                    ↓
-               Electron IPC
-                    ↓
-  Windows tools · Browser · Managed llama.cpp · DPAPI Cloud AI
-                    ↓
-         Verified outcome & local history
-```
-
-Built with Electron, React 19, TypeScript, Vite, Tailwind CSS, Framer Motion and Playwright Core. Windows installers use Electron Builder and NSIS; the standalone marketing website is plain HTML, CSS and JavaScript.
-
-## Documentation
+## More
 
 | Guide | Contents |
 | --- | --- |
-| [User guide](docs/user-guide.md) | Setup modes, voice, managed local AI, installation and troubleshooting |
-| [Development](docs/development.md) | Architecture, scripts, project structure and release verification |
-| [Contributing](CONTRIBUTING.md) | Development workflow, tests and reporting |
-| [Security](SECURITY.md) | Security reporting, privacy and supported releases |
-| [Website](website/README.md) | Static site development and deployment |
-
-## Before a stable release
-
-- Trusted code signing certificate setup for publisher verification before any automatic installer support.
-- Expanded physical microphone accuracy benchmarks and live unlocked-desktop pointer pass-through test automation.
-- Physical battery, thermal and display validation.
+| [User guide](docs/user-guide.md) | Setup, voice, local AI and troubleshooting |
+| [Development](docs/development.md) | Architecture, scripts and release checks |
+| [Contributing](CONTRIBUTING.md) | How to help |
+| [Security](SECURITY.md) | Reporting problems and privacy |
 
 ## License
 
-[MIT](LICENSE) · Maintained by [Syed Nazeer S](https://github.com/Syed-Nazeer-07).
-
-Bundled voice components carry their own [third-party notices](build/bundled-voice/NOTICE.md).
+[MIT](LICENSE). Maintained by [Syed Nazeer S](https://github.com/Syed-Nazeer-07). Bundled voice components carry their own [third-party notices](build/bundled-voice/NOTICE.md).
