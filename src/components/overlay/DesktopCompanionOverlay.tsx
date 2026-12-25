@@ -568,7 +568,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       settings.overlay.soundEffects,
       engineChoice,
       {
-        pauseToleranceMs: settings.voice.naturalPauseToleranceMs ?? 2200,
+        pauseToleranceMs: settings.voice.naturalPauseToleranceMs ?? 1400,
         deviceId: settings.voice.microphoneDeviceId
       }
     );

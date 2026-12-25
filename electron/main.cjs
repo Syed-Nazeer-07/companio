@@ -1098,7 +1098,8 @@ secureHandle('managed-ai-plan-structured', async (_event, options) => {
     systemPrompt,
     responseFormat: STRUCTURED_RESPONSE_SCHEMA,
     temperature: 0.15,
-    maxTokens: 450,
+    maxTokens: 220,
+    timeoutMs: 25000,
     stream: false,
     runtimeConfig: cfg
   });

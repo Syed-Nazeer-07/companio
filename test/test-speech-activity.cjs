@@ -77,3 +77,10 @@ test('a noisy room does not hold the recording open after speech ends', () => {
   assert.equal(sample(0.018, 1699).stop, false);
   assert.equal(sample(0.018, 1700).stop, true);
 });
+
+test('soft speech in a quiet room is heard', () => {
+  const sample = createSpeechActivityTracker();
+  for (let t = 90; t <= 900; t += 90) assert.equal(sample(0.0004, t).detected, false);
+  sample(0.0031, 990);
+  assert.equal(sample(0.0030, 1080).detected, true);
+});

@@ -19,3 +19,9 @@ test('explicit Windows or Whisper preference is preserved',()=>{
  assert.equal(migrate({recognitionEngine:'whisper'}).recognitionEngine,'whisper');
  assert.equal(migrate({recognitionEngine:'auto'}).recognitionEngine,'auto');
 });
+
+test('the old long pause choices become quicker ones', () => {
+ assert.equal(migrate({naturalPauseToleranceMs:2200}).naturalPauseToleranceMs,1400);
+ assert.equal(migrate({naturalPauseToleranceMs:3200}).naturalPauseToleranceMs,2500);
+ assert.equal(migrate({naturalPauseToleranceMs:1000}).naturalPauseToleranceMs,1000);
+});

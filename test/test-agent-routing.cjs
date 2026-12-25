@@ -48,3 +48,20 @@ test('a reply cannot claim an action when nothing ran', async () => {
   assert.equal(planner.claimsAction("I can't turn that on."), false);
   assert.equal(planner.claimsAction('RAM is short-term memory.'), false);
 });
+
+test('plain search commands run without a model', async () => {
+  const plan = async (query) => (await engine.planTask(query)).steps[0];
+  assert.equal((await plan('search gaming')).params.query, 'gaming');
+  assert.equal((await plan('search jynzi')).tool, 'browser.search_google');
+  assert.equal((await plan('google weather today')).params.query, 'weather today');
+  assert.match((await plan('open yt and search carryminati')).params.url, /youtube\.com\/results\?search_query=carryminati/);
+  assert.match((await plan('search lofi on youtube')).params.url, /youtube\.com/);
+  const { searchOnOpenSite, parseWebCommand } = load('./webCommandParser');
+  assert.match(searchOnOpenSite(parseWebCommand('search jynzi'), 'search jynzi', 'open yt').params.url, /youtube\.com/);
+  assert.equal(searchOnOpenSite(parseWebCommand('search jynzi'), 'search jynzi', 'open notepad').tool, 'browser.search_google');
+  assert.equal(parseWebCommand('search cats and then open notepad'), null);
+  assert.equal(parseWebCommand('search my files for resume'), null);
+  assert.match((await plan('open youtube and play lofi')).params.url, /search_query=lofi/);
+  assert.deepEqual(await tools('open settings and turn on dark mode'), ['win.settings.open', 'win.theme.set']);
+  assert.deepEqual(await tools('open notepad and search gaming'), ['win.notepad.launch', 'browser.search_google']);
+});

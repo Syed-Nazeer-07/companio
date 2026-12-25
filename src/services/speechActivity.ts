@@ -44,7 +44,7 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
     const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
 
     const threshold = adaptive
-      ? Math.max(0.005, Math.min(0.015, noiseFloor * 1.9))
+      ? Math.max(0.0022, Math.min(0.015, noiseFloor * 1.9))
       : 0.005;
 
     // Sample ambient noise floor only from sub-threshold quiet frames so soft

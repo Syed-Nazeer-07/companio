@@ -113,8 +113,8 @@ test('character TTS actually retains profile pitch/rate and settles once', () =>
     onStart:()=>started++,onEnd:()=>ended++
   });
   assert.equal(h.spoken.length,1);
-  assert.equal(h.spoken[0].pitch,1.1);
-  assert.equal(h.spoken[0].rate,1.08);
+  assert.equal(h.spoken[0].pitch,1.04);
+  assert.equal(h.spoken[0].rate,1.06);
   h.spoken[0].onstart();
   assert.equal(started,1);
   h.service.stopSpeaking();
@@ -247,7 +247,7 @@ test('cancelled Whisper session cannot clear the next active capture', async()=>
  await second;
 });
 
-test('distinct character voice profiles select separate Windows OneCore voices, interrupt TTS cleanly, and filter speaker echo', async () => {
+test('every pet uses one natural voice, interrupt TTS cleanly, and filter speaker echo', async () => {
   const { getCharacterVoiceProfile, isLikelyTtsEcho } = (() => {
     const out = {};
     vm.runInNewContext(compiled, {
@@ -262,11 +262,11 @@ test('distinct character voice profiles select separate Windows OneCore voices, 
     return out;
   })();
 
-  assert.deepEqual(Array.from(getCharacterVoiceProfile('sparky').voiceNameKeywords), ['Mark', 'Guy', 'David', 'George']);
-  assert.deepEqual(Array.from(getCharacterVoiceProfile('boba').voiceNameKeywords), ['Ravi', 'George', 'David', 'Guy']);
-  assert.deepEqual(Array.from(getCharacterVoiceProfile('mochi').voiceNameKeywords), ['Heera', 'Jenny', 'Sonia', 'Zira']);
-  assert.equal(getCharacterVoiceProfile('kiko').pitch, 1.1);
-  assert.equal(getCharacterVoiceProfile('kiko').rate, 1.08);
+  const bolt = getCharacterVoiceProfile('sparky');
+  for (const id of ['kiko', 'pixel', 'cloudie']) {
+    assert.deepEqual({ ...getCharacterVoiceProfile(id), voiceNameKeywords: Array.from(getCharacterVoiceProfile(id).voiceNameKeywords) },
+      { ...bolt, voiceNameKeywords: Array.from(bolt.voiceNameKeywords) });
+  }
 
   // Echo filter rejects near-identical recent TTS playback, accepts genuinely new user commands or late utterances
   assert.equal(isLikelyTtsEcho('Sure, setting volume to fifty percent.', 'Sure setting volume to fifty percent!', 600), true);

@@ -52,23 +52,10 @@ export function isLikelyTtsEcho(transcript: string, lastSpokenText: string, elap
   return overlap >= 0.72;
 }
 
-export function getCharacterVoiceProfile(characterId: string): CharacterVoiceProfile {
-  switch (characterId) {
-    case 'sparky':
-      return { rate: 1.06, pitch: 1.04, voiceNameKeywords: ['Mark', 'Guy', 'David', 'George'] };
-    case 'pixel':
-      return { rate: 1.13, pitch: 1.14, voiceNameKeywords: ['Zira', 'Aria', 'Samantha'] };
-    case 'mochi':
-      return { rate: 0.96, pitch: 1.09, voiceNameKeywords: ['Heera', 'Jenny', 'Sonia', 'Zira'], preferredLangPrefix: 'en-in' };
-    case 'cloudie':
-      return { rate: 0.92, pitch: 0.98, voiceNameKeywords: ['David', 'Sonia', 'Hazel', 'Jenny'] };
-    case 'kiko':
-      return { rate: 1.08, pitch: 1.1, voiceNameKeywords: ['Zira', 'Aria', 'Heera', 'Jenny'] };
-    case 'boba':
-      return { rate: 0.93, pitch: 0.88, voiceNameKeywords: ['Ravi', 'George', 'David', 'Guy'], preferredLangPrefix: 'en-in' };
-    default:
-      return { rate: 1.04, pitch: 1.05, voiceNameKeywords: ['Mark', 'Zira', 'David', 'Jenny'] };
-  }
+// Every pet speaks with the same voice. Per-pet pitch and rate changes made
+// the Windows voices sound synthetic.
+export function getCharacterVoiceProfile(_characterId: string): CharacterVoiceProfile {
+  return { rate: 1.06, pitch: 1.04, voiceNameKeywords: ['Mark', 'Guy', 'David', 'George'] };
 }
 
 export class SpeechService {

@@ -30,6 +30,7 @@ const TOOL_SPECS = Object.freeze({
   'win.volume.mute': ['mute'],
   'win.media.control': ['action'],
   'win.theme.set': ['mode'],
+  'win.settings.open': [],
   'win.settings.category': ['category'],
   'browser.youtube.open': [],
   'browser.youtube.search_and_play': ['creator', 'topic', 'latest'],
@@ -413,6 +414,7 @@ function offlineClause(raw) {
   let m;
   if ((m = text.match(/^(?:turn\s+on|enable|switch\s+to|use|set)\s+(?:(?:the|windows)\s+)*(dark|light)\s+(?:mode|theme)$/i)))
     return { tool: 'win.theme.set', params: { mode: m[1].toLowerCase() } };
+  if (/^open\s+(?:(?:the|my|windows)\s+)*settings$/i.test(text)) return { tool: 'win.settings.open', params: {} };
   if ((m = text.match(/^open\s+(?:(?:the|my|windows)\s+)*(wi-?fi|bluetooth|display|windows\s+update)(?:\s+settings)?$/i))) {
     const name = m[1].toLowerCase();
     return { tool: 'win.settings.category', params: { category: name.startsWith('wi') && !name.startsWith('windows') ? 'wifi' : name.startsWith('windows') ? 'update' : name } };
@@ -520,6 +522,10 @@ function offlineClause(raw) {
   }
   if ((m = text.match(/^search\s+(?:google\s+)?maps\s+(?:for\s+)?(.+)$/i)))
     return { tool: 'browser.maps.search', params: { query: m[1].trim() } };
+  // A search that names no site is a web search.
+  if ((m = text.match(/^(?:search(?:\s+for)?|google)\s+(.+)$/i)) && m[1].length <= 500
+      && !/^(?:my|for|in|files?|google|youtube|wikipedia|github|reddit|stack)\b|\b(?:for|about|on|in)$/i.test(m[1].trim()))
+    return { tool: 'browser.search_google', params: { query: m[1].trim() } };
   return null;
 }
 

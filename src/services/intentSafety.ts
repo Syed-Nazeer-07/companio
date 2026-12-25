@@ -33,6 +33,8 @@ export function isCommandRequest(input: string): boolean {
     return true;
   }
 
+  if (/^google\s+(?!(?:is|was|has|had|are|will|can|does|did)\b)\S/.test(actionable)) return true;
+
   // A small set of direct, read-only status queries.
   if (/^(?:(?:what(?:'s| is)|how much|tell me|give me)\s+)?(?:my|the|current)\s+(?:battery(?:\s+(?:level|percentage|status))?|ip\s+address|network\s+status|system\s+specs|pc\s+specs)(?:\s+.*)?$/.test(request)) {
     return true;

@@ -645,15 +645,15 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
                 </label>
                 <select
                   id="companio-vad-pause"
-                  value={String(settings.voice.naturalPauseToleranceMs ?? 2200)}
+                  value={String(settings.voice.naturalPauseToleranceMs ?? 1400)}
                   onChange={(e) => onUpdateSettings({
                     voice: { ...settings.voice, naturalPauseToleranceMs: Number(e.target.value) }
                   })}
                   className="w-full rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-3 py-1.5 text-xs text-[var(--studio-ink)]"
                 >
-                  <option value="1500">Quick (1.5s gap)</option>
-                  <option value="2200">Balanced (2.2s gap)</option>
-                  <option value="3200">Deliberate (3.2s gap)</option>
+                  <option value="1000">Quick (1s gap)</option>
+                  <option value="1400">Balanced (1.4s gap)</option>
+                  <option value="2500">Patient (2.5s gap)</option>
                 </select>
               </div>
               <div>

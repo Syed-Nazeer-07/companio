@@ -42,6 +42,30 @@ const WELL_KNOWN_SITES: Record<string, string> = {
   'twitter': 'https://x.com'
 };
 
+// Text that goes on to ask for another action must not be swallowed by a search.
+function startsAnotherStep(text: string): boolean {
+  return /(?:,|\band\b|\bthen\b)\s*(?:then\s+)?(?:open|launch|start|close|set|turn|mute|unmute|take|delete|empty|send|type|run|shut|restart|create|add|play)\b/i.test(text);
+}
+
+// "open yt and search X" (or "... and play X") is one search on that site.
+export function mergeOpenAndSearch(input: string): string {
+  const match = input.match(/^(\s*(?:please\s+)?)(?:open|go\s+to|launch)\s+(youtube|yt|google|chrome|edge|wikipedia|github|reddit)\s*(?:,|and(?:\s+then)?|then)\s*(search|play)\s+(?:for\s+|about\s+)?(.+?)\s*[.!?]?$/i);
+  if (!match || startsAnotherStep(match[4])) return input;
+  const [, lead, rawSite, verb, query] = match;
+  const site = rawSite.toLowerCase() === 'yt' ? 'youtube' : rawSite.toLowerCase();
+  if (verb.toLowerCase() === 'play') return site === 'youtube' ? lead + 'search youtube for ' + query : input;
+  return lead + (['google', 'chrome', 'edge'].includes(site) ? 'search for ' + query : 'search ' + site + ' for ' + query);
+}
+
+// After "open YouTube", a search that names no site means YouTube.
+export function searchOnOpenSite(command: WebCommand, request: string, previousRequest: string): WebCommand {
+  if (command.tool !== 'browser.search_google' || !('query' in command.params)) return command;
+  if (/\b(?:google|web|internet|browser)\b/i.test(request)) return command;
+  if (!/^\s*(?:please\s+)?(?:open|launch|go\s+to)\s+(?:youtube|yt|you\s+tube)\s*[.!?]*\s*$/i.test(previousRequest)) return command;
+  const query = command.params.query;
+  return { tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query) }, description: 'Search youtube for ' + query };
+}
+
 export function parseWebCommand(input: string): WebCommand | null {
   if (typeof input !== 'string' || input.length > 2048) return null;
   const trimmed = input.trim();
@@ -61,9 +85,10 @@ export function parseWebCommand(input: string): WebCommand | null {
     'stack overflow': q => 'https://stackoverflow.com/search?q=' + encodeURIComponent(q)
   };
   const lead = normalized.replace(/^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?/i, '');
-  const siteFirst = lead.match(/^search\s+(?:(?:on|in)\s+)?(youtube|wikipedia|github|reddit|google maps|stack overflow)\s+(?:for|about)\s+(.+?)\s*[.!?]?$/i);
-  const termFirst = lead.match(/^(?:search\s+for|look\s+up|find)\s+(.+?)\s+(?:on|in)\s+(youtube|wikipedia|github|reddit|google maps|stack overflow)\s*[.!?]?$/i);
-  const videoSearch = lead.match(/^find\s+(?:videos?|tutorials?)\s+(?:about|for|on)\s+(.+?)\s+on\s+youtube\s*[.!?]?$/i);
+  const spoken = mergeOpenAndSearch(lead).replace(/\byt\b/gi, 'youtube');
+  const siteFirst = spoken.match(/^search\s+(?:(?:on|in)\s+)?(youtube|wikipedia|github|reddit|google maps|stack overflow)\s+(?:for|about)\s+(.+?)\s*[.!?]?$/i);
+  const termFirst = spoken.match(/^(?:search(?:\s+for)?|look\s+up|find)\s+(.+?)\s+(?:on|in)\s+(youtube|wikipedia|github|reddit|google maps|stack overflow)\s*[.!?]?$/i);
+  const videoSearch = spoken.match(/^find\s+(?:videos?|tutorials?)\s+(?:about|for|on)\s+(.+?)\s+on\s+youtube\s*[.!?]?$/i);
   const provider = siteFirst?.[1] || (videoSearch ? 'youtube' : termFirst?.[2]);
   const term = siteFirst?.[2] || videoSearch?.[1] || termFirst?.[1];
   if (provider && term) {
@@ -100,6 +125,19 @@ export function parseWebCommand(input: string): WebCommand | null {
       return { tool: 'browser.search_google', params: { query }, description: 'Search the web for ' + query };
     }
     return null;
+  }
+
+  // A bare "search X" or "google X" is a web search.
+  const bare = spoken.match(/^(search|google)\s+(.+?)\s*[.!?]?$/i);
+  if (bare) {
+    const query = bare[2].trim();
+    const local = /^(?:my|for|in|inside|windows|files?|folders?|apps?|the\s+(?:clipboard|computer|pc|laptop|file))\b/i.test(query);
+    const unfinished = /\b(?:for|about|on|in)$/i.test(query) || /^(?:youtube|wikipedia|github|reddit|stack overflow)\b/i.test(query)
+      || /^(?:is|was|has|had|are|will|can|does|did)\b/i.test(query);
+    const product = bare[1].toLowerCase() === 'google' && /^(?:maps|drive|docs|sheets|calendar|classroom|chrome)$/i.test(query);
+    if (!local && !unfinished && !product && query.length <= 500 && !startsAnotherStep(query)) {
+      return { tool: 'browser.search_google', params: { query }, description: 'Search the web for ' + query };
+    }
   }
 
   const requested = normalized.match(/^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:open|visit|go\s+to|browse|launch)\s+(?:(?:the|website|site)\s+)?(.+?)\s*[.!?]?$/i);

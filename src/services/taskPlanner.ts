@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand } from './webCommandParser';
+import { parseWebCommand, searchOnOpenSite, mergeOpenAndSearch } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -179,7 +179,7 @@ export class TaskPlanner {
     aiConfig?: AiConfig,
     planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
   ): Promise<TaskPlan> {
-    const normalizedQuery = normalizeCommandInput(query).normalized;
+    const normalizedQuery = normalizeCommandInput(mergeOpenAndSearch(query)).normalized;
     const command = normalizedQuery.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
     const q = command.toLowerCase();
     const planId = 'plan_' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -419,7 +419,7 @@ export class TaskPlanner {
             ? `On-device AI unavailable (${managedResult.error}). Replied using Basic mode.`
             : 'On-device AI unavailable. Replied using Basic mode.',
           createdAt: Date.now(),
-          finalMessage: builtInMeta.reply
+          finalMessage: 'The on-device model did not answer that one. Try again, or choose a larger model in AI settings.'
         };
       }
 
@@ -525,7 +525,7 @@ export class TaskPlanner {
     const explicitAction = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|make|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
-    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|inspect|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
+    const multiAction = /\b(?:and\s+then|and\s+also|after\s+that|followed\s+by|(?:and|then)\s+(?=(?:please\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|turn|enable|go\s+to|visit|show|ask|send|write|type|create|switch|focus|activate|list|inspect|click|navigate|delete|clear|remove|empty|close|take|capture|save|read|check|get|install|shutdown|restart|run|copy|move|summarize|lock|stop|skip|increase|decrease|raise|lower|resume|execute)\b))/i.test(command);
     const sharedVerb = /^(?:please\s+)?(?:open|launch|start)\s+[a-z ]+?(?:\s*,\s*|\s+and\s+)(?:calculator|notepad|paint|clock|spotify|youtube)\b/i.test(command);
     const commaChain = /,\s*(?:and\s+|then\s+)?(?:open|launch|start|search|play|pause|mute|unmute|set|turn|take)\b/i.test(command);
     if (explicitAction && (multiAction || sharedVerb || commaChain)) {
@@ -570,8 +570,11 @@ export class TaskPlanner {
     // Direct navigation needs no model, no guesswork, and no separate
     // controlled Edge profile: Windows opens the site in the user's default
     // browser. This handles explicit domains as well as general web searches.
-    const webCommand = parseWebCommand(normalizedQuery);
-    if (webCommand) {
+    const parsedWeb = parseWebCommand(normalizedQuery);
+    if (parsedWeb) {
+      const earlier = recentMsgs
+        .filter((message: any) => message?.sender === 'user' && message.content !== query && Date.now() - message.timestamp < 180000);
+      const webCommand = searchOnOpenSite(parsedWeb, normalizedQuery, earlier.at(-1)?.content || '');
       return {
         id: planId, query, intent: webCommand.tool,
         steps: [{
@@ -1526,7 +1529,7 @@ export class TaskPlanner {
           ? `On-device AI unavailable (${managedFallback.error}). Replied using Basic mode.`
           : 'On-device AI unavailable. Replied using Basic mode.',
         createdAt: Date.now(),
-        finalMessage: builtInMeta?.reply
+        finalMessage: 'The on-device model did not answer that one. Try again, or choose a larger model in AI settings.'
       };
     }
 
@@ -1611,6 +1614,18 @@ export class TaskPlanner {
       // authorization to generate a desktop action. Natural commands already
       // have a deterministic parser; only intentional command requests may plan tools.
       const allowActions = !screenBlock && isCommandRequest(normalized);
+
+      // The 0.6B model cannot produce a usable action plan, only a long wait.
+      if (allowActions && status?.activeModelId === 'qwen3-0.6b') {
+        return {
+          attempted: true,
+          plan: {
+            id: planId, query, intent: 'conversation', steps: [], currentStepIndex: 0,
+            status: 'completed', reactionId: 'thinking', source: 'builtin', createdAt: Date.now(),
+            finalMessage: 'I could not match that to a command I know. Try "open …", "search …" or "set volume to …". The 0.6B model is too small to work out other requests; choose a larger one in AI settings.'
+          }
+        };
+      }
 
       // Fast direct chat path for pure conversational & screen-understanding queries avoids GBNF action schema overhead
       // and guarantees untrusted screen text can never emit executable desktop tool calls.
