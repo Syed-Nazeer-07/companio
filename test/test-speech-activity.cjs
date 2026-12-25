@@ -33,8 +33,9 @@ test('silent recordings end and recordings never run indefinitely',()=>{
  assert.equal(silent(0.001,6500).stop,true);
  const long=createSpeechActivityTracker();
  long(0.01,100);long(0.01,200);
- assert.equal(long(0.01,14000).stop,true);
- assert.equal(long(Number.NaN,16000).stop,true);
+ assert.equal(long(0.01,60000).stop,false,'a minute of talking is not cut off');
+ assert.equal(long(0.01,120000).stop,true);
+ assert.equal(long(Number.NaN,180000).stop,true);
 });
 
 test('sparse energetic syllables keep a recognized phrase alive until a real pause', () => {
@@ -99,4 +100,12 @@ test('steady room noise neither counts as speech nor keeps the recording open', 
   let heard;
   for (let i = 1; i <= 40; i++) heard = noiseOnly(0.008, i * 90);
   assert.equal(heard.detected, false);
+});
+
+test('long dictation allows a longer pause than a short command',()=>{
+ const sample=createSpeechActivityTracker({pauseToleranceMs:1400});
+ // Speech rises and falls; a perfectly steady level counts as room noise.
+ for(let t=100;t<=20000;t+=100) sample(t%500===0?0.002:0.02,t);
+ assert.equal(sample(0.001,21800).stop,false,'a 1.8s thinking pause continues');
+ assert.equal(sample(0.001,22700).stop,true);
 });

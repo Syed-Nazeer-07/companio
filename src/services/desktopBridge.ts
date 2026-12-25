@@ -2,6 +2,8 @@
 
 export type BrowserBridgeStatus = { enabled: boolean; connected: boolean; code: string; error?: string };// Safe bridge to native desktop capabilities via Electron IPC or web fallback
 
+import type { Workspace, WorkspaceResult } from '../types';
+
 export type ReleaseCheckResult =
   | { status: 'current'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number }
   | { status: 'available'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number; preview: boolean; assetName: string; sizeBytes: number; sha256: string; releaseUrl: string }
@@ -161,6 +163,10 @@ interface CompanioDesktopAPI {
     record?: unknown;
     backup?: unknown;
   }) => Promise<{success: boolean; error?: string}>;
+  listWorkspaces?: () => Promise<Workspace[]>;
+  saveWorkspace?: (workspace: { name: string; items: Workspace['items'] }, previousName?: string) => Promise<WorkspaceResult>;
+  deleteWorkspace?: (name: string) => Promise<WorkspaceResult>;
+  listInstalledAppNames?: () => Promise<string[]>;
   listMemories?: () => Promise<{ success: boolean; exists?: boolean; items: any[]; error?: string }>;
   addMemory?: (input: { content: string; category?: string; pinned?: boolean; expiresAt?: number | null; replacesId?: string }) => Promise<{ success: boolean; item?: any; items?: any[]; error?: string }>;
   updateMemory?: (id: string, patch: { content?: string; category?: string; pinned?: boolean; enabled?: boolean; expiresAt?: number | null }) => Promise<{ success: boolean; item?: any; items?: any[]; error?: string }>;
@@ -959,6 +965,22 @@ export const desktopBridge = {
     if (api?.clearMemories) return api.clearMemories();
     try { localStorage.setItem('companio_memory_v1', '[]'); } catch {}
     return { success: true, items: [] };
+  },
+
+  async listWorkspaces(): Promise<Workspace[]> {
+    return (await getDesktopAPI()?.listWorkspaces?.()) || [];
+  },
+
+  async saveWorkspace(workspace: { name: string; items: Workspace['items'] }, previousName?: string): Promise<WorkspaceResult> {
+    return (await getDesktopAPI()?.saveWorkspace?.(workspace, previousName)) || { success: false, error: 'Workspaces need the installed desktop app.' };
+  },
+
+  async deleteWorkspace(name: string): Promise<WorkspaceResult> {
+    return (await getDesktopAPI()?.deleteWorkspace?.(name)) || { success: false, error: 'Workspaces need the installed desktop app.' };
+  },
+
+  async listInstalledAppNames(): Promise<string[]> {
+    return (await getDesktopAPI()?.listInstalledAppNames?.()) || [];
   },
 
   async touchMemories(ids: string[]) {

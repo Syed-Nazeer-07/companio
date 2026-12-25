@@ -1,12 +1,13 @@
 import React from 'react';
 import { version as appVersion } from '../../../package.json';
-import { MessageSquare, Terminal, History, Sliders, Bot, Mic, UserRound, HelpCircle, ExternalLink } from 'lucide-react';
+import { MessageSquare, Terminal, History, Sliders, Bot, Mic, UserRound, HelpCircle, ExternalLink, LayoutGrid } from 'lucide-react';
 import { AppSettings } from '../../types';
 
-export type DashboardTab = 'home' | 'characters' | 'ai' | 'voice' | 'automation' | 'history' | 'settings' | 'help';
+export type DashboardTab = 'home' | 'workspaces' | 'characters' | 'ai' | 'voice' | 'automation' | 'history' | 'settings' | 'help';
 
 export const DASHBOARD_NAV_ITEMS = [
   { id: 'home', label: 'Chat', icon: MessageSquare },
+  { id: 'workspaces', label: 'Workspaces', icon: LayoutGrid },
   { id: 'characters', label: 'Pets', icon: UserRound },
   { id: 'settings', label: 'Settings', icon: Sliders },
   { id: 'ai', label: 'Intelligence', icon: Bot },
@@ -56,13 +57,13 @@ export const DashboardLayout: React.FC<Props> = ({
           <span className="font-display font-semibold text-[17px] tracking-tight">Companio</span>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 space-y-1" aria-label="Control Center navigation">
-          {DASHBOARD_NAV_ITEMS.slice(0, 3).map(item => navItem(item))}
+          {DASHBOARD_NAV_ITEMS.slice(0, 4).map(item => navItem(item))}
           {settingsOpen && <div className="control-nav-group" aria-label="Settings sections">
-            {DASHBOARD_NAV_ITEMS.slice(3, 7).map(item => navItem(item, true))}
+            {DASHBOARD_NAV_ITEMS.slice(4, 8).map(item => navItem(item, true))}
           </div>}
         </nav>
         <div className="px-3 pb-4 space-y-3">
-          {navItem(DASHBOARD_NAV_ITEMS[7])}
+          {navItem(DASHBOARD_NAV_ITEMS[8])}
           <div className="border-t border-[var(--studio-border)] pt-4">
             <button type="button" onClick={onLaunchOverlay} className="desktop-btn-primary w-full">
               <ExternalLink className="w-3.5 h-3.5 shrink-0" /><span>Open assistant</span>

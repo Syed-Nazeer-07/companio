@@ -61,7 +61,8 @@ test('plain search commands run without a model', async () => {
   assert.equal(searchOnOpenSite(parseWebCommand('search jynzi'), 'search jynzi', 'open notepad').tool, 'browser.search_google');
   assert.equal(parseWebCommand('search cats and then open notepad'), null);
   assert.equal(parseWebCommand('search my files for resume'), null);
-  assert.match((await plan('open youtube and play lofi')).params.url, /search_query=lofi/);
+  // "play" now opens the first video instead of stopping at the results.
+  assert.equal(JSON.stringify((await plan('open youtube and play lofi')).params), JSON.stringify({ kind: 'video', target: 'lofi', position: 'any', browser: 'default' }));
   assert.deepEqual(await tools('open settings and turn on dark mode'), ['win.settings.open', 'win.theme.set']);
   assert.deepEqual(await tools('open notepad and search gaming'), ['win.notepad.launch', 'browser.search_google']);
 });

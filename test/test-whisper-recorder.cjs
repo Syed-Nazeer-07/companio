@@ -31,7 +31,8 @@ test('WAV encoder clamps samples and rejects malformed or excessively long recor
  assert.equal(view.getInt16(44,true),32767);
  assert.throws(()=>encodeMonoPcm16(new Float32Array(1),16000));
  assert.throws(()=>encodeMonoPcm16(new Float32Array(48000),0));
- assert.throws(()=>encodeMonoPcm16(new Float32Array(16000*20),16000));
+ assert.ok(encodeMonoPcm16(new Float32Array(16000*120),16000).length>3_800_000,'two minutes is accepted');
+ assert.throws(()=>encodeMonoPcm16(new Float32Array(16000*200),16000));
 });
 
 test('cancel resolves a capture even when MediaRecorder never sends its stop event',async()=>{

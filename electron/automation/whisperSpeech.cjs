@@ -8,7 +8,7 @@ const os = require('node:os');
 const { spawn, execFile } = require('node:child_process');
 
 const MAX_WAV_BYTES = 16 * 1024 * 1024;
-const MAX_TRANSCRIPT = 1600;
+const MAX_TRANSCRIPT = 4000; // two minutes of speech
 const MAX_INFERENCE_MS = 90000;
 const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai, ChatGPT, Claude, Gemini, Chrome, Microsoft Edge.';
 const SUPPORTED_WHISPER_LANGUAGES = new Set(['en', 'auto', 'hi', 'ta']);
@@ -25,6 +25,15 @@ function computeWhisperThreads(cpuCount) {
     ? cpuCount
     : (Array.isArray(os.cpus()) ? os.cpus().length : 4);
   return Math.max(4, Math.min(8, Math.floor((detected || 4) * 0.65)));
+}
+
+// whisper.cpp always analyses a 30 second window, and that is most of the wait
+// on a processor. Analysing only as much as was said (50 units a second, plus
+// room) made short commands about three times faster with the same accuracy on
+// the test clips. Longer recordings use the full window.
+function audioContext(waveBytes) {
+  const seconds = Math.max(0, waveBytes - 44) / 32000;
+  return Math.max(512, Math.min(1500, Math.ceil(seconds * 50) + 128));
 }
 
 function validateWave(input) {
@@ -218,7 +227,8 @@ class WhisperSpeechController {
         };
         try {
           const cliArgs = [
-            '-m',config.model,'-f',audio,'-l',effectiveLang,'-ng','-otxt','-of',output,'-t',String(computeWhisperThreads())
+            '-m',config.model,'-f',audio,'-l',effectiveLang,'-ng','-otxt','-of',output,'-t',String(computeWhisperThreads()),
+            '-ac',String(audioContext(data.length))
           ];
           if (effectiveLang === 'en' || effectiveLang === 'auto') {
             cliArgs.push('-nt', '--prompt', WHISPER_INDIAN_ENGLISH_PROMPT);
@@ -277,4 +287,4 @@ class WhisperSpeechController {
     return {success:true,cancelled:true};
   }
 }
-module.exports={WhisperSpeechController,validateWave,safeSelection,computeWhisperThreads,isMultilingualModelFile,MAX_WAV_BYTES};
+module.exports={WhisperSpeechController,audioContext,validateWave,safeSelection,computeWhisperThreads,isMultilingualModelFile,MAX_WAV_BYTES};

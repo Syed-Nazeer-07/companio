@@ -16,6 +16,7 @@ const loadVoiceSettingsPage = () => import('./components/dashboard/VoiceSettings
 const loadHistoryPage = () => import('./components/dashboard/HistoryPage').then(m => ({ default: m.HistoryPage }));
 const loadSettingsPage = () => import('./components/dashboard/SettingsPage').then(m => ({ default: m.SettingsPage }));
 const loadHelpPage = () => import('./components/dashboard/HelpPage').then(m => ({ default: m.HelpPage }));
+const loadWorkspacesPage = () => import('./components/dashboard/WorkspacesPage').then(m => ({ default: m.WorkspacesPage }));
 
 const CharacterStudioPage = lazy(loadCharacterStudioPage);
 const AutomationPage = lazy(loadAutomationPage);
@@ -24,6 +25,7 @@ const VoiceSettingsPage = lazy(loadVoiceSettingsPage);
 const HistoryPage = lazy(loadHistoryPage);
 const SettingsPage = lazy(loadSettingsPage);
 const HelpPage = lazy(loadHelpPage);
+const WorkspacesPage = lazy(loadWorkspacesPage);
 const SetupWizardModal = lazy(() => import('./components/onboarding/SetupWizardModal').then(m => ({ default: m.SetupWizardModal })));
 const SetupBootstrapperView = lazy(() => import('./components/onboarding/SetupBootstrapperView').then(m => ({ default: m.SetupBootstrapperView })));
 
@@ -34,7 +36,8 @@ const PRELOADABLE_TABS: Array<() => Promise<unknown>> = [
   loadVoiceSettingsPage,
   loadHistoryPage,
   loadSettingsPage,
-  loadHelpPage
+  loadHelpPage,
+  loadWorkspacesPage
 ];
 
 interface NavMetrics {
@@ -391,6 +394,11 @@ export const App: React.FC = () => {
             onOpenDashboard={() => handleSelectTab('settings')}
             onUpdateSettings={handleUpdateSettings}
           />
+        </KeepAliveTabPane>
+      )}
+      {visitedTabs.includes('workspaces') && (
+        <KeepAliveTabPane tab="workspaces" active={currentTab === 'workspaces'} label="Workspaces">
+          <WorkspacesPage isActive={currentTab === 'workspaces'} />
         </KeepAliveTabPane>
       )}
       {visitedTabs.includes('characters') && (

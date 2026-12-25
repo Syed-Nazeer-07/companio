@@ -8,14 +8,17 @@ export interface WhisperCaptureOptions extends SpeechActivityOptions {
 // One-shot microphone capture for offline whisper.cpp inference.
 // Audio is buffered only in memory, converted to 16kHz PCM and handed to the
 // trusted Electron process. No browser speech service receives the recording.
+// Longer than the recording cap, so a full-length request is never rejected.
+const MAX_SECONDS = 185;
+
 export function encodeMonoPcm16(samples: Float32Array, sampleRate: number): Uint8Array {
   if (!(samples instanceof Float32Array) || !Number.isFinite(sampleRate) ||
-      sampleRate < 8000 || sampleRate > 192000 || samples.length > sampleRate * 18 ||
+      sampleRate < 8000 || sampleRate > 192000 || samples.length > sampleRate * MAX_SECONDS ||
       samples.length < sampleRate * 0.1) {
     throw Error('Invalid audio samples for local speech recognition.');
   }
   const outputRate=16000;
-  const count=Math.min(16_000 * 18, Math.floor(samples.length * outputRate / sampleRate));
+  const count=Math.min(16_000 * MAX_SECONDS, Math.floor(samples.length * outputRate / sampleRate));
   const bytes=new Uint8Array(44+count*2);
   const view=new DataView(bytes.buffer);
   const str=(offset:number,value:string)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};

@@ -207,3 +207,17 @@ export interface ChatMessage {
   threadId?: string;
   status?: 'success' | 'error' | 'info';
 }
+
+export interface WorkspaceItem {
+  kind: 'app' | 'url' | 'video' | 'playlist';
+  target: string;
+  position: 'left' | 'right' | 'top' | 'bottom' | 'full' | 'any';
+}
+
+export interface Workspace {
+  name: string;
+  items: WorkspaceItem[];
+  steps: Array<{ tool: string; params: Record<string, string>; description: string }>;
+}
+
+export interface WorkspaceResult { success: boolean; error?: string; workspaces?: Workspace[] }

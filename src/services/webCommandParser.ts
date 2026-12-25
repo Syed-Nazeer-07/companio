@@ -184,7 +184,7 @@ const CONNECTOR = /(\s*,\s*(?:and\s+|then\s+)?|\s+(?:and\s+then|and\s+also|after
 
 export function splitRequests(command: string): string[] {
   const text = command.trim().replace(/[.!?]+$/, '');
-  if (!text || text.length > 400 || /["“”]/.test(text) || LITERAL.test(text)) return [command];
+  if (!text || text.length > 1000 || /["“”]/.test(text) || LITERAL.test(text)) return [command];
   const pieces = text.split(CONNECTOR);
   const clauses: string[] = [];
   let verb = '';
@@ -198,6 +198,8 @@ export function splitRequests(command: string): string[] {
       verb = own;
     } else if (!clauses.length) {
       return [command];
+    } else if (YOUTUBE_END.test(piece) && /^(?:open|launch)\s+(?:the\s+)?(?:vs ?code|vscode|visual studio code|notepad|calculator|chrome|edge|claude|chatgpt|settings|file explorer|spotify|camera|paint)$/i.test(clauses[clauses.length - 1])) {
+      clauses.push('play ' + piece); // "open VS Code and <a course> on YouTube"
     } else if (/^(?:open|launch|start)$/i.test(verb) && !/then|after|followed/i.test(joiner) && piece.split(/\s+/).length <= 3) {
       clauses.push(verb + ' ' + piece); // "open edge and chrome"
     } else if (/^(?:(?:the|my)\s+)?(?:screen\s+)?(?:brightness|volume|sound)\b/i.test(piece) &&
@@ -215,4 +217,159 @@ export function splitRequests(command: string): string[] {
     if (merged !== pair) clauses.splice(i, 2, merged);
   }
   return clauses.length > 1 && clauses.length <= 8 ? clauses : [command];
+}
+
+// Desktop skills: arranging windows, typing into an app, playing the first
+// YouTube result and searching in a named browser. No model is involved.
+export type SkillStep = { tool: string; params: Record<string, string>; description: string };
+
+const KNOWN_APPS = 'vs ?code|vscode|visual studio code|notepad|calculator|chrome|edge|claude|chatgpt|settings|file explorer|spotify|camera|paint';
+const YOUTUBE_END = /\s+(?:on|from|in)\s+(?:youtube|yt)$/i;
+
+function place(kind: 'app' | 'url' | 'video' | 'playlist', target: string, position = 'any', browser = 'default'): SkillStep {
+  const what = kind === 'video' ? 'the first video for “' + target + '”' : kind === 'playlist' ? 'the first playlist for “' + target + '”'
+    : kind === 'url' ? target.replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/$/, '').slice(0, 60) : target;
+  const where: Record<string, string> = { left: ' on the left', right: ' on the right', top: ' at the top', bottom: ' at the bottom', full: ' full screen', minimize: ' minimized', any: '' };
+  return { tool: 'win.layout.place', params: { kind, target, position, browser }, description: 'Open ' + what + where[position] };
+}
+
+function youtubeItem(query: string, playlist = false): SkillStep | null {
+  const wanted = query.replace(/^(?:the\s+)?(?:first|top)\s+(?:video|playlist|result)\s+(?:of|for|from|about|on)\s+/i, '')
+    .replace(/^(?:the|a|an)\s+/i, '');
+  const isList = playlist || /\bplaylist\b/i.test(query);
+  const cleaned = wanted.replace(/\s+playlist$/i, '').trim();
+  if (!cleaned || cleaned.length > 200 || /^(?:my|the|this|that|it)$/i.test(cleaned)) return null;
+  return place(isList ? 'playlist' : 'video', cleaned);
+}
+
+// One named thing in a layout request: an app, a website or something to watch.
+function layoutItem(name: string): SkillStep | null {
+  if (/^(?:youtube|yt|you tube)$/i.test(name)) return place('url', 'https://www.youtube.com');
+  const onYoutube = name.match(/^(.+?)\s+(?:on|from|in)\s+(?:youtube|yt)$/i) || name.match(/^youtube\s+(.+)$/i);
+  if (onYoutube) return youtubeItem(onYoutube[1]);
+  if (/\b(?:course|tutorials?|playlist|videos?|lecture)\b/i.test(name)) return youtubeItem(name);
+  if (/^(?:https?:\/\/|www\.)\S+$|^[\w-]+\.(?:com|org|net|io|ai|in|dev|app)(?:\/\S*)?$/i.test(name)) {
+    return place('url', /^https?:/i.test(name) ? name : 'https://' + name);
+  }
+  if (name.length > 60 || name.split(/\s+/).length > 5 || /^(?:all|everything|windows?|all windows|the windows)$/i.test(name)) return null;
+  return place('app', name);
+}
+
+function parseLayout(text: string): SkillStep[] | null {
+  const single = text.match(/^(maximi[sz]e|minimi[sz]e)\s+(?:the\s+|my\s+)?(.+?)(?:\s+window)?$/i);
+  if (single) {
+    const step = layoutItem(single[2]);
+    return step?.params.kind === 'app' ? [place('app', step.params.target, /^max/i.test(single[1]) ? 'full' : 'minimize')] : null;
+  }
+  const split = /\b(?:split[\s-]?screen|side[\s-]by[\s-]side)\b/i.test(text);
+  const sided = /\b(?:on|to)\s+(?:the\s+|my\s+)?(?:left|right)(?:[\s-](?:hand[\s-])?(?:side|half))?(?=\s*(?:,|and\b|then\b|in\b|$))/i.test(text) || /^snap\s/i.test(text);
+  if (!(split || sided) || !/^(?:open|launch|start|put|snap|move|keep|show|split|arrange|use)\b|split[\s-]?screen|side[\s-]by[\s-]side/i.test(text)) return null;
+  const body = text
+    .replace(/^(?:split[\s-]?screen|arrange)\s+(?:(?:with|between)\s+)?/i, '')
+    .replace(/\s*\b(?:(?:in|into|as|using|with)\s+)?(?:a\s+)?(?:split[\s-]?screen(?:\s+(?:window|mode|view))?|side[\s-]by[\s-]side)\b/gi, '')
+    .replace(/\bso\s+that\b/gi, ' and ');
+  const next = '(?:(?:and|then)\\s+)?(?:open|put|launch|keep|snap|move|play|' + KNOWN_APPS + '|youtube)\\b';
+  const segments = body.split(new RegExp('\\s*(?:,\\s*(?=' + next + ')|\\band\\b|\\bthen\\b)\\s*', 'i')).filter(part => part.trim());
+  const items: Array<{ name: string; step: SkillStep }> = [];
+  let other = '';
+  for (const segment of segments) {
+    const sideMatch = segment.trim().match(/^(.*?)(?:\s+(?:is|should\s+be|be|goes|stays|go))?\s*\b(?:on|to|at)\s+(?:the\s+|my\s+)?(left|right|top|bottom)(?:[\s-](?:hand[\s-])?(?:side|half)(?:\s+of\s+(?:the\s+)?screen)?)?$/i);
+    const position = sideMatch ? sideMatch[2].toLowerCase() : '';
+    const name = (sideMatch ? sideMatch[1] : segment).trim()
+      .replace(/^(?:(?:open|launch|start|put|snap|move|keep|show)\s+)+/i, '')
+      .replace(/^(?:the|my|a|an)\s+/i, '').replace(/\s+(?:app|application|window)$/i, '').trim();
+    if (!name || /^(?:that|it|this|them|both|the other(?: one| window)?|the rest)$/i.test(name)) {
+      if (position) other = position;
+      continue;
+    }
+    const known = items.find(item => item.name.toLowerCase().includes(name.toLowerCase()));
+    const step = known?.step || layoutItem(name);
+    if (!step) return null;
+    if (position) step.params.position = position;
+    if (!known) items.push({ name, step });
+  }
+  if (!items.length || items.length > 6) return null;
+  const free = items.filter(item => item.step.params.position === 'any');
+  const taken = items.filter(item => item.step.params.position !== 'any');
+  if (other && free.length) free[0].step.params.position = other;
+  else if (!taken.length && split && free.length >= 2) {
+    free[0].step.params.position = 'left'; free[1].step.params.position = 'right';
+  } else if (taken.length === 1 && free.length && (split || items.length === 2)) {
+    const opposite: Record<string, string> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+    const side = opposite[taken[0].step.params.position];
+    if (side) free[0].step.params.position = side;
+  }
+  if (!items.some(item => item.step.params.position !== 'any')) return null;
+  // Unplaced things open first, so the placed windows end up in front.
+  return [...items].sort((a, b) => Number(a.step.params.position !== 'any') - Number(b.step.params.position !== 'any'))
+    .map(item => place(item.step.params.kind as 'app', item.step.params.target, item.step.params.position));
+}
+
+function parseTyping(raw: string): SkillStep | null {
+  const app = '(notepad|wordpad|word|microsoft word|vs ?code|visual studio code|chrome|edge|onenote|sticky notes|whatsapp|discord|claude|chatgpt|telegram|excel|powerpoint|terminal|command prompt|powershell)';
+  const opened = raw.match(new RegExp('^(?:open|launch)\\s+' + app + '\\s*(?:,|and(?:\\s+then)?|then)\\s*(?:type|write down)\\s+([\\s\\S]+)$', 'i'));
+  const after = raw.match(new RegExp('^(?:type|write down)\\s+([\\s\\S]+?)\\s+(?:in|into|on)\\s+(?:the\\s+|my\\s+)?' + app + '(?:\\s+app)?[.!?]?$', 'i'));
+  const quoted = raw.match(new RegExp('^write\\s+(["“][\\s\\S]+["”])\\s+(?:in|into|on)\\s+(?:the\\s+|my\\s+)?' + app + '[.!?]?$', 'i'));
+  const target = opened?.[1] || after?.[2] || quoted?.[2];
+  const text = (opened?.[2] || after?.[1] || quoted?.[1] || '').trim().replace(/^["“]([\s\S]*)["”]$/, '$1').trim();
+  if (!target || !text || text.length > 2000) return null;
+  return { tool: 'win.type.text', params: { app: target, text }, description: 'Type into ' + target };
+}
+
+function parseYoutubePlay(text: string): SkillStep | null {
+  const opening = '(?:open\\s+(?:youtube|yt)\\s*(?:,|and(?:\\s+then)?|then)\\s*)?';
+  const first = '\\s*,?\\s*(?:and\\s+(?:then\\s+)?|then\\s+)(?:open|play|watch|start)\\s+(?:the\\s+)?(?:first|top)\\s+(video|one|result|playlist)';
+  const searched = text.match(new RegExp('^' + opening + '(?:search(?:\\s+(?:for|youtube\\s+for))?|find|look\\s+up)\\s+(.+?)(?:\\s+on\\s+(?:youtube|yt))' + first + '$', 'i'))
+    || text.match(new RegExp('^(?:open\\s+(?:youtube|yt)\\s*(?:,|and(?:\\s+then)?|then)\\s*)(?:search(?:\\s+for)?|find)\\s+(.+?)' + first + '$', 'i'))
+    || text.match(new RegExp('^search\\s+youtube\\s+for\\s+(.+?)' + first + '$', 'i'));
+  if (searched) return youtubeItem(searched[1], searched[2].toLowerCase() === 'playlist');
+  const numbered = text.match(new RegExp('^' + opening + '(?:play|open|watch|start)\\s+(?:the\\s+)?(?:first|top)\\s+(video|playlist)\\s+(?:of|for|from|about|on)\\s+(.+?)(?:\\s+on\\s+(?:youtube|yt))?$', 'i'));
+  if (numbered) return youtubeItem(numbered[2].replace(YOUTUBE_END, ''), numbered[1].toLowerCase() === 'playlist');
+  const played = text.match(/^(?:open\s+(?:youtube|yt)\s*(?:,|and(?:\s+then)?|then)\s*)play\s+(.+?)$/i)
+    || text.match(/^(?:play|watch)\s+(.+?)\s+(?:on|from|in)\s+(?:youtube|yt)$/i)
+    || text.match(/^open\s+(.+?)\s+(?:on|in)\s+(?:youtube|yt)$/i)
+    || text.match(/^play\s+(.+?\s+playlist)$/i);
+  const query = played?.[1]?.replace(YOUTUBE_END, '').trim();
+  if (!query || /\b(?:latest|newest|recent|spotify)\b/i.test(query) || startsAnotherStep(query)
+      || new RegExp('^(?:' + KNOWN_APPS + ')\\b', 'i').test(query)) return null;
+  return youtubeItem(query);
+}
+
+// "search X in Chrome": the same search, in the browser that was named.
+function parseBrowserSearch(text: string): SkillStep | null {
+  const named = /\s+(?:in|on|using)\s+(?:the\s+)?(?:google\s+|microsoft\s+)?(chrome|edge)(?:\s+browser)?(?=$|\s+and\b)/i;
+  const match = named.exec(text);
+  if (!match) return null;
+  const browser = match[1].toLowerCase();
+  const rest = text.replace(named, '').trim();
+  const video = parseYoutubePlay(rest);
+  if (video) return place(video.params.kind as 'video', video.params.target, 'any', browser);
+  const web = parseWebCommand(rest);
+  if (!web || (!/^(?:search|look\s+up|google|find)\b/i.test(rest) && mergeOpenAndSearch(rest) === rest)) return null;
+  const url = 'query' in web.params ? 'https://www.google.com/search?q=' + encodeURIComponent(web.params.query) : web.params.url;
+  return { tool: 'browser.open_url', params: { url, browser }, description: web.description + ' in ' + (browser === 'edge' ? 'Edge' : 'Chrome') };
+}
+
+export function parseSkillRequest(command: string): SkillStep[] | null {
+  const raw = command.trim();
+  if (!raw || raw.length > 2100) return null;
+  const typed = parseTyping(raw);
+  if (typed) return [typed];
+  const text = raw.replace(/[.!?]+$/, '').trim()
+    .replace(/\bon\s+(?:your|my|the)\s+(youtube|yt)\b/gi, 'on $1')
+    .replace(/\s+and\s+that$/i, '');
+  if (text.length > 600 || /["“”]/.test(text)) return null;
+  const layout = parseLayout(text);
+  if (layout) return layout;
+  const search = parseBrowserSearch(text);
+  if (search) return [search];
+  const video = parseYoutubePlay(text);
+  return video ? [video] : null;
+}
+
+// "launch my study workspace" → "study". An empty name means "the only one".
+export function parseWorkspaceLaunch(command: string): string | null {
+  const text = command.trim().replace(/[.!?]+$/, '');
+  const match = text.match(/^(?:launch|open|start|run|load|set\s+up)\s+(?:(?:my|the|a)\s+)?(?:(.{1,40}?)\s+workspace|workspace(?:\s+(.{1,40}))?)$/i);
+  return match ? (match[1] || match[2] || '').trim() : null;
 }

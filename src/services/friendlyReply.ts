@@ -3,7 +3,7 @@ import type { TaskPlan, TaskStep } from '../types';
 // What Companio says. The exact native results stay on the task in Activity.
 
 // Tools whose own answer is the thing the user asked to hear.
-const ANSWERS = /^(?:win\.(?:battery|system|network|apps\.list|windows\.list|clipboard\.read|uia\.|agent\.)|utility\.(?:time|notes\.read|memory\.list)|browser\.(?:interact|tab)\.)/;
+const ANSWERS = /^(?:win\.(?:battery|system|network|apps\.list|windows\.list|clipboard\.read|uia\.|agent\.|layout\.|type\.)|utility\.(?:time|notes\.read|memory\.list)|browser\.(?:interact|tab)\.)/;
 
 const SITE_NAMES: Record<string, string> = {
   'chatgpt.com': 'ChatGPT', 'claude.ai': 'Claude', 'gemini.google.com': 'Gemini', 'youtube.com': 'YouTube',
@@ -60,7 +60,10 @@ export function friendlyReply(plan: Pick<TaskPlan, 'status' | 'steps'>): string 
   const reason = String(step.error || '');
   const useful = reason && reason.length <= 140 && !/^(?:execution failed|action attempted)/i.test(reason) ? ' ' + reason : '';
   const opening = step.result?.success ? `I tried to ${what}, but I couldn’t confirm it worked.` : `Oops, I couldn’t ${what}.`;
-  return opening + useful + (plan.steps.length > index + 1 ? ' I skipped the rest.' : '');
+  // A layout keeps going past a window that will not open.
+  const skipped = plan.steps.slice(index + 1).some(next => next.status !== 'success' && next.status !== 'failed');
+  const others = step.tool === 'win.layout.place' && plan.steps.some(other => other.status === 'success');
+  return opening + useful + (skipped ? ' I skipped the rest.' : others ? ' The rest is open.' : '');
 }
 
 // Emoji are for reading, not for reading aloud.

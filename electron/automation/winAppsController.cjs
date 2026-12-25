@@ -160,7 +160,9 @@ $rem = Get-Process -Name "CalculatorApp","Calculator","calc" -ErrorAction Silent
       }
       const script = [
         "$ErrorActionPreference = 'Stop'",
-        '& code' + (target ? ' ' + quotePowerShell(target) : ''),
+        // Started detached: VS Code must not inherit this script's output, or
+        // the script never ends and a launch that worked is reported as failed.
+        "Start-Process -FilePath 'code' -WindowStyle Hidden" + (target ? ' -ArgumentList ' + quotePowerShell('"' + target + '"') : ''),
         '$found = $false',
         'for ($i = 0; $i -lt 16; $i++) {',
         '  Start-Sleep -Milliseconds 250',

@@ -56,6 +56,18 @@ export const TOOL_CATALOG: ToolSchema[] = [
     samplePrompts: ['Open text file "plan.txt"']
   },
   {
+    id: 'win.layout.place', name: 'Arrange windows', category: 'Windows Apps',
+    description: 'Opens an app, website or the first YouTube result and places its window on the side you choose.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'target',type:'string',required:true,description:'App, address or search'}],
+    samplePrompts: ['Open VS Code on the right and YouTube on the left', 'Snap Notepad to the left', 'Play the first video of lofi music']
+  },
+  {
+    id: 'win.type.text', name: 'Type into an app', category: 'Windows Apps',
+    description: 'Types your words into an installed app without pressing Enter. Terminals are refused.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'text',type:'string',required:true,description:'Words to type'}],
+    samplePrompts: ['Type hello world in Notepad']
+  },
+  {
     id: 'win.agent.run', name: 'Supervised computer task', category: 'Windows Apps',
     description: 'Uses the installed local model to choose and verify actions in explicitly approved windows or the controlled browser.',
     permissionsRequired: ['Screen awareness','Managed Local AI','Confirmation'],

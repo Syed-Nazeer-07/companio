@@ -147,6 +147,10 @@ const desktopAPI = {
   mutateHistoryStore: (operation) => ipcRenderer.invoke('history-store-mutate', operation),
 
   // Long-term memory (structured, secret-filtered, locally stored)
+  listWorkspaces: () => ipcRenderer.invoke('workspaces-list'),
+  saveWorkspace: (workspace, previousName) => ipcRenderer.invoke('workspaces-save', { workspace, previousName }),
+  deleteWorkspace: (name) => ipcRenderer.invoke('workspaces-delete', name),
+  listInstalledAppNames: () => ipcRenderer.invoke('installed-app-names'),
   listMemories: () => ipcRenderer.invoke('memory-list'),
   addMemory: (input) => ipcRenderer.invoke('memory-add', input),
   updateMemory: (id, patch) => ipcRenderer.invoke('memory-update', { id, patch }),

@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -237,6 +237,25 @@ export class TaskPlanner {
       }
       return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', offline.steps, 'happy', offline.steps[0].tool === 'win.agent.run' ? 'managed_local' : 'builtin');
     }
+
+    // A saved workspace opens as one step for each thing in it.
+    const workspaceName = parseWorkspaceLaunch(rawCommand);
+    if (workspaceName !== null && typeof desktopBridge.listWorkspaces === 'function') {
+      const saved = await desktopBridge.listWorkspaces();
+      const wanted = workspaceName.toLowerCase();
+      const found = wanted ? saved.find(item => item.name.toLowerCase() === wanted) : saved.length === 1 ? saved[0] : undefined;
+      if (found) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', found.steps, 'excited');
+      return {
+        id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0, status: 'completed', reactionId: 'confused',
+        source: 'builtin', createdAt: Date.now(), clarificationNeeded: true,
+        finalMessage: saved.length ? 'Which workspace? You have ' + saved.map(item => '“' + item.name + '”').join(', ') + '.'
+          : 'You have no workspaces yet. Make one on the Workspaces page, then ask me to launch it.'
+      };
+    }
+
+    // Window layouts, typing, first results and named browsers.
+    const skill = parseSkillRequest(rawCommand);
+    if (skill) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', skill, 'happy');
 
     // Several requests in one message: plan each as if it were sent alone, all or nothing.
     let notUnderstood = '';

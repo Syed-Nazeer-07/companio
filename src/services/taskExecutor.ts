@@ -104,6 +104,8 @@ export class TaskExecutor {
     try {
     plan.status = 'executing';
     publish();
+    // One window that will not open does not stop the rest of a layout.
+    const unopened: string[] = [];
 
     for (let i = 0; i < plan.steps.length; i++) {
       if (signal.aborted) {
@@ -350,8 +352,13 @@ export class TaskExecutor {
           step.status = 'failed';
           step.result = result;
           step.error = result?.error || (result?.success ? 'Action attempted but outcome not verified.' : 'Execution failed.');
-          fail(i, `Step stopped: ${step.description}. ${step.error}`);
           dbService.addLog(step.tool, step.params, result, false, duration);
+          if (step.tool === 'win.layout.place' && plan.steps.length > 1 && plan.steps.slice(i + 1).every(next => next.tool === 'win.layout.place')) {
+            unopened.push(step.error || step.description + ' did not work.');
+            publish();
+            continue;
+          }
+          fail(i, `Step stopped: ${step.description}. ${step.error}`);
           publish();
           return plan;
         }
@@ -366,6 +373,14 @@ export class TaskExecutor {
       }
 
       publish();
+    }
+
+    if (unopened.length) {
+      plan.status = 'failed';
+      plan.error = unopened.join(' ') + (unopened.length < plan.steps.length ? ' The rest is open.' : '');
+      plan.retryable = false;
+      publish();
+      return plan;
     }
 
     plan.status = 'completed';

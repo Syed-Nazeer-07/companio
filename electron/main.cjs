@@ -17,7 +17,7 @@ const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
 const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('./automation/browserInteraction.cjs');
 const { DesktopWorkflow, NEW_TOOLS } = require('./automation/desktopWorkflow.cjs');
-const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target), openUrl: url => defaultBrowser.open(url) });
+const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target), openUrl: url => defaultBrowser.open(url), openInBrowser: (url, browser) => winAppsController.openInBrowser(url, browser) });
 const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');
@@ -38,6 +38,7 @@ const cloudAiController = require('./automation/cloudAiController.cjs');
 const historyBackupController = require('./automation/historyBackupController.cjs');
 const { NativeHistoryStore } = require('./automation/nativeHistoryStore.cjs');
 const { MemoryStore } = require('./automation/memoryStore.cjs');
+const { WorkspaceStore } = require('./automation/workspaceStore.cjs');
 const { updateShortcutWithRollback, updateOverlayWithRollback } = require('./automation/settingsTransaction.cjs');
 const { writeConfigAtomically } = require('./automation/atomicConfigStore.cjs');
 const { createStartupController } = require('./automation/startupController.cjs');
@@ -77,6 +78,7 @@ if (SMOKE_TEST) app.disableHardwareAcceleration();
 const CONFIG_PATH = path.join(app.getPath('userData'), 'companio_window_config.json');
 const nativeHistoryStore = new NativeHistoryStore(path.join(app.getPath('userData'), 'companio_history_v1.json'));
 const memoryStore = new MemoryStore(path.join(app.getPath('userData'), 'companio_memory_v1.json'));
+const workspaceStore = new WorkspaceStore({ userData: app.getPath('userData') });
 const secretStore = new SecretStore({ filePath: path.join(app.getPath('userData'), 'companio_secrets_v1.json'), safeStorageImpl: safeStorage });
 browserController.configureProfileDirectory(path.join(app.getPath('userData'), 'controlled_edge_profile'));
 const defaultBrowser = new DefaultBrowserController(shell);
@@ -1152,6 +1154,12 @@ secureHandle('desktop-diagnostics', async () => {
 });
 secureHandle('history-store-mutate', async (_, operation) => nativeHistoryStore.mutate(operation));
 secureHandle('memory-list', async () => memoryStore.load());
+secureHandle('workspaces-list', async () => workspaceStore.list());
+secureHandle('workspaces-save', async (_, payload) => workspaceStore.save(payload?.workspace, payload?.previousName));
+secureHandle('workspaces-delete', async (_, name) => workspaceStore.remove(name));
+secureHandle('installed-app-names', async () => {
+  try { return [...new Set((await desktopWorkflow.apps()).map(item => item.Name))]; } catch { return []; }
+});
 secureHandle('memory-add', async (_, input) => {
   const res = memoryStore.add(input);
   if (res.success && Array.isArray(res.items)) broadcastManagedAiEvent('memory-updated', res.items);

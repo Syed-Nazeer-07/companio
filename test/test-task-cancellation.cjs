@@ -217,3 +217,18 @@ test('pomodoro requests notification permission when default and tracks timer ha
   executor.activePomodoroTimers.clear();
   assert.equal(clearedTimer, true);
 });
+
+test('a window that will not open does not stop the rest of a layout',async()=>{
+  const calls=[];
+  const {engine}=createEngine(async(tool,params)=>{
+    calls.push(params.target);
+    return params.target==='Missing'?{success:false,verified:false,error:'Missing is not installed.'}:{success:true,verified:true};
+  });
+  const p=plan();
+  p.steps=['Missing','Notepad'].map((target,i)=>({id:String(i),tool:'win.layout.place',description:target,params:{target},status:'pending'}));
+  const result=await engine.executePlan(p,()=>{});
+  assert.equal(calls.join(),'Missing,Notepad');
+  assert.equal(result.status,'failed');
+  assert.match(result.error,/Missing is not installed.*rest is open/);
+  assert.equal(result.steps[1].status,'success');
+});

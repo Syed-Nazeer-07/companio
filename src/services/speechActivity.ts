@@ -14,7 +14,7 @@ export interface SpeechActivityOptions {
   pauseToleranceMs?: number;
   /** Maximum wait before any speech is heard (default 6500ms). */
   initialTimeoutMs?: number;
-  /** Hard cap on a single utterance capture (default 14000ms). */
+  /** Hard cap on a single utterance capture (default two minutes). */
   maxDurationMs?: number;
   /** Adapt threshold slightly upward in steady room noise (default true). */
   adaptiveNoiseFloor?: boolean;
@@ -28,8 +28,8 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
     ? Math.max(2500, Math.min(12000, Number(options.initialTimeoutMs)))
     : 6500;
   const maxDurationMs = Number.isFinite(options.maxDurationMs)
-    ? Math.max(5000, Math.min(16000, Number(options.maxDurationMs)))
-    : 14000;
+    ? Math.max(5000, Math.min(180000, Number(options.maxDurationMs)))
+    : 120000;
   const adaptive = options.adaptiveNoiseFloor !== false;
 
   let sustainedFrames = 0;
@@ -82,7 +82,9 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
     }
     const stop = elapsed >= maxDurationMs
       || (!detected && elapsed >= initialTimeoutMs)
-      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= pauseToleranceMs);
+      // A short command ends quickly; someone dictating a long request gets
+      // longer to think between sentences.
+      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= (elapsed < 8000 ? pauseToleranceMs : Math.max(pauseToleranceMs, 2600)));
     return { detected, stop, threshold };
   };
 }

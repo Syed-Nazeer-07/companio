@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { runPowerShell } = require('./psHelper.cjs');
+const { SKILL_TOOLS, DesktopSkills, validateSkill, describeSkill } = require('./desktopSkills.cjs');
 
 const LIMITS = { app: 120, title: 240, name: 100, text: 8000 };
 const bad = error => ({ success: false, verified: false, error });
@@ -20,11 +21,13 @@ const NEW_TOOLS = Object.freeze({
   'win.windows.focus': ['title'],
   'win.clipboard.write': ['text'],
   'win.textfile.create': ['name', 'text'],
-  'win.textfile.open': ['name']
+  'win.textfile.open': ['name'],
+  ...SKILL_TOOLS
 });
 
 function validateDesktopWorkflow(tool, input) {
   if (!Object.hasOwn(NEW_TOOLS, tool)) return null;
+  if (Object.hasOwn(SKILL_TOOLS, tool)) return validateSkill(tool, input);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return bad('Invalid parameters.');
   const keys = NEW_TOOLS[tool];
   if (Object.keys(input).length !== keys.length || keys.some(key => !Object.hasOwn(input, key))) return bad('Missing or unexpected parameters.');
@@ -72,6 +75,7 @@ function parseDesktopWorkflow(raw) {
 }
 
 function describeDesktopWorkflow(tool, p) {
+  if (Object.hasOwn(SKILL_TOOLS, tool)) return describeSkill(tool, p);
   switch (tool) {
     case 'win.apps.list': return 'List installed Start menu apps';
     case 'win.apps.open_installed': return 'Open installed app: ' + p.app;
@@ -91,8 +95,9 @@ const WEBSITES = Object.freeze({
 });
 
 class DesktopWorkflow {
-  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, selfPid = process.pid } = {}) {
+  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, openInBrowser, search, selfPid = process.pid } = {}) {
     this.openUrl = openUrl;
+    this.skills = new DesktopSkills({ execute, openUrl, openInBrowser, search, selfPid, findApp: name => this.findApp(name) });
     this.execute = execute;
     this.clipboard = clipboard;
     this.documents = documents;
@@ -120,7 +125,8 @@ class DesktopWorkflow {
       (names.length > shown.length ? '\n… ' + (names.length - shown.length) + ' more. Use the exact Start menu app name to open one.' : ''), { count: names.length });
   }
 
-  async openInstalled(name, confirm) {
+  // The one app a spoken or typed name means, or why there is none.
+  async findApp(name) {
     const apps = await this.apps();
     const key = normalized(name);
     let candidates = apps.filter(a => normalized(a.Name) === key);
@@ -130,7 +136,7 @@ class DesktopWorkflow {
     }
     // Speech and typing add or drop spaces: "anti gravity", "whats app", "chrome".
     const squash = value => normalized(value).replace(/[^a-z0-9]+/g, '');
-    const nicknames = { chrome: 'googlechrome', edge: 'microsoftedge', cmd: 'commandprompt' };
+    const nicknames = { chrome: 'googlechrome', edge: 'microsoftedge', cmd: 'commandprompt', vscode: 'visualstudiocode', code: 'visualstudiocode', explorer: 'fileexplorer' };
     const wanted = nicknames[squash(name)] || squash(name);
     if (!candidates.length) candidates = apps.filter(a => squash(a.Name) === wanted);
     if (!candidates.length && wanted.length >= 4) {
@@ -141,9 +147,16 @@ class DesktopWorkflow {
     }
     const distinct = [...new Map(candidates.map(a => [a.AppID, a])).values()];
     // Not installed, but it has a website.
-    if (!distinct.length && this.openUrl && Object.hasOwn(WEBSITES, squash(name))) return this.openUrl(WEBSITES[squash(name)]);
-    if (distinct.length !== 1) return bad(distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.');
-    const target = distinct[0];
+    if (!distinct.length && Object.hasOwn(WEBSITES, squash(name))) return { website: WEBSITES[squash(name)] };
+    if (distinct.length !== 1) return { error: distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.' };
+    return { app: distinct[0] };
+  }
+
+  async openInstalled(name, confirm) {
+    const found = await this.findApp(name);
+    if (found.website && this.openUrl) return this.openUrl(found.website);
+    const target = found.app;
+    if (!target) return bad(found.error || 'No exact installed Start menu app named "' + name + '".');
     // Opening an app just happens. Removing or resetting one still asks.
     if (/uninstall|remove|reset|format/i.test(target.Name) && !await confirm('Run this Windows tool?', target.Name + '\n' + target.AppID)) return bad('Action cancelled.');
     await this.execute([
@@ -234,6 +247,8 @@ class DesktopWorkflow {
     const p = check.params;
     try {
       switch (tool) {
+        case 'win.layout.place':
+        case 'win.type.text': return await this.skills.run(tool, p);
         case 'win.apps.list': return await this.listApps();
         case 'win.apps.open_installed': return await this.openInstalled(p.app, confirm);
         case 'win.windows.list': return await this.listWindows();
