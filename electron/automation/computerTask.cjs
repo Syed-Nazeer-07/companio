@@ -69,6 +69,22 @@ function eligibleControl(c, origin) {
 function describeControls(controls,origin) {
   return controls.flatMap((c,i)=>eligibleControl(c,origin)?[{number:i+1,label:clean(c.name,80),role:clean(c.role,25),ops:c.ops.filter(x=>x==='click'||x==='type'),state:clean(c.state,40)}]:[]).filter(c=>c.ops.length);
 }
+// The reply format only offers what the current controls support, and leaves out fields
+// already typed into and buttons already pressed, so a small model cannot pick those.
+function schemaFor(controls,scopeCount,current,receipts) {
+  const done=new Set(receipts.filter(r=>r.targetIndex===current).map(r=>r.action+'\n'+r.label));
+  const step=(action,control,target,text)=>({type:'object',additionalProperties:false,required:['action','control','target','text'],
+    properties:{action:{type:'string',enum:action},control:{type:'integer',enum:control},target:{type:'integer',enum:target},
+      text:text?{type:'string'}:{type:'string',enum:['']}}});
+  const branches=['click','type'].flatMap(op=>{
+    const numbers=controls.filter(c=>c.ops.includes(op)&&!done.has(op+'\n'+c.label)).map(c=>c.number);
+    return numbers.length?[step([op],numbers,[0],op==='type')]:[];
+  });
+  const others=Array.from({length:scopeCount},(_,i)=>i+1).filter(n=>n!==current+1);
+  if(others.length)branches.push(step(['switch'],[0],others,false));
+  branches.push(step(receipts.length?['finish','stop']:['stop'],[0],[0],false));
+  return {type:'json_schema',json_schema:{name:'computer_task_step',strict:true,schema:{anyOf:branches}}};
+}
 function literalText(goal,text) {
   if (typeof text!=='string'||!text.trim()||text.length>1000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)||PROTECTED.test(text)||DANGEROUS.test(text)||HIGH_RISK.test(text.replace(/[_-]+/g,' '))) return false;
   if(goal.includes(text)) return true;
@@ -82,7 +98,8 @@ function validateDecision(output,{goal,observation,scopeCount,current}) {
   if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).length!==4||Object.keys(d).some(k=>!['action','control','target','text'].includes(k))||!['click','type','switch','finish','stop'].includes(d.action)||!Number.isInteger(d.control)||!Number.isInteger(d.target)||typeof d.text!=='string')throw Error('The model returned an invalid step schema.');
   if(d.action==='click'||d.action==='type'){
     const c=observation.controls.find(c=>c.number===d.control);
-    if(!c||!c.ops.includes(d.action)||d.target!==0)throw Error('The proposed control was not in the current observation.');
+    if(c&&!c.ops.includes(d.action))throw Error('Control '+c.number+' does not support '+d.action+'. It supports only: '+c.ops.join(', ')+'.');
+    if(!c||d.target!==0)throw Error('The proposed control was not in the current observation.');
     if(d.action==='type'?!literalText(goal,d.text):d.text!=='')throw Error('Typing requires literal text from the user goal.');
     return {action:d.action,control:d.control,text:d.text,label:c.label};
   }
@@ -168,12 +185,13 @@ async function runComputerTask(task,{adapter,decide,confirm,signal,progress=()=>
       turns++;report('planning');
       let step;
       try{
-        const output=await decide({prompt:promptFor({task,targets,current,observation,receipts,correction}),systemPrompt:SYSTEM,responseFormat:SCHEMA,signal});
+        const output=await decide({prompt:promptFor({task,targets,current,observation,receipts,correction}),systemPrompt:SYSTEM,responseFormat:schemaFor(observation.controls,targets.length,current,receipts),signal});
         check();
         step=validateDecision(output,{goal:task.goal,observation,scopeCount:targets.length,current});
       }catch(e){
         check();
-        if(!replans++){correction='Previous proposal failed validation. Choose an available control or stop.';continue;}
+        // Say why, so a small model can correct itself instead of repeating the same step.
+        if(!replans++){correction='Previous proposal failed validation: '+clean(e.message,120)+' Choose a listed operation or stop.';continue;}
         return result('Local planning failed or returned an invalid action. Nothing else was executed.');
       }
       correction='';
@@ -196,11 +214,11 @@ async function runComputerTask(task,{adapter,decide,confirm,signal,progress=()=>
         if(outcome?.retrySafe===true && !replans++){correction='The control changed before any action. Inspect the current controls and choose a new operation.';continue;}
         return result(outcome?.error||'The action could not be verified. Check the app before retrying.');
       }
-      actions++;seen.add(signature);receipts.push({target:targets[current].label,action:step.action,label:step.label});
+      actions++;seen.add(signature);receipts.push({target:targets[current].label,targetIndex:current,action:step.action,label:step.label});
       report('verified');check();
     }
     return result('The computer task reached its bounded action or planning limit. Review the partial result.');
   }catch(e){return result(clean(e.message||'Computer task stopped.',250));}
   finally{await adapter.clear().catch(()=>{});}
 }
-module.exports={TOOL,MAX_DURATION,SCHEMA,SYSTEM,parseComputerTask,validateComputerTask,validateDecision,createComputerAdapter,runComputerTask,describeControls};
+module.exports={TOOL,MAX_DURATION,SCHEMA,SYSTEM,schemaFor,parseComputerTask,validateComputerTask,validateDecision,createComputerAdapter,runComputerTask,describeControls};

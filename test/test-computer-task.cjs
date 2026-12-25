@@ -92,3 +92,12 @@ test('cancellation stops all later observations, model proposals and actions',as
   const f=fixture({signal:controller.signal,decisions:[decision('click',2),decision('finish')],confirm:async()=>{controller.abort();return true;}});
   const out=await f.run();assert.equal(out.success,false);assert.equal(f.prompts.length,0);assert.deepEqual(f.calls,[['clear']]);
 });
+
+test('the reply format never offers an unsupported or already verified operation',()=>{
+  const {schemaFor}=require('../electron/automation/computerTask.cjs');
+  const controls=[{number:1,label:'Search',ops:['type']},{number:2,label:'Go',ops:['click']}];
+  const offered=receipts=>schemaFor(controls,1,0,receipts).json_schema.schema.anyOf
+    .map(b=>b.properties.action.enum[0]+':'+b.properties.control.enum.join(','));
+  assert.deepEqual(offered([]),['click:2','type:1','stop:0']);
+  assert.deepEqual(offered([{targetIndex:0,action:'type',label:'Search'}]),['click:2','finish:0']);
+});
