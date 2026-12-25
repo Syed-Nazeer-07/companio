@@ -1854,31 +1854,31 @@ app.whenReady().then(async () => {
       smokeReport({ stage: 'screen-awareness-ipc-verified' });
 
       // Draft handoff must prefill the composer without submitting a task.
-      overlayActivation.activate('Open Notepad and set volume to 45%');
+      // Only destructive requests ask; clearing notes is harmless in the throwaway smoke profile.
+      overlayActivation.activate('clear my notes');
       const approvalFound = await win.webContents.executeJavaScript(
         `(async () => {
           const selector = '[aria-label="Companio command"]';
           let input;
           for (let attempts = 0; attempts < 40; attempts++) {
             input = document.querySelector(selector);
-            if (input?.value === 'Open Notepad and set volume to 45%') break;
+            if (input?.value === 'clear my notes') break;
             await new Promise(resolve => setTimeout(resolve, 100));
           }
-          if (input?.value !== 'Open Notepad and set volume to 45%') return false;
+          if (input?.value !== 'clear my notes') return false;
           const dialogSelector = '[role="dialog"][aria-labelledby="companio-approval-title"]';
           const history = await window.companioDesktop.loadHistoryStore();
           if (document.querySelector(dialogSelector) || history.backup?.conversations?.some(msg => msg.sender === 'user' && msg.content === input.value)) return false;
           input.closest('form')?.requestSubmit();
           for (let attempts = 0; attempts < 70; attempts++) {
             const dialog = document.querySelector(dialogSelector);
-            if (dialog) return dialog.textContent.includes('win.notepad.launch')
-              && dialog.textContent.includes('win.volume.set');
+            if (dialog) return dialog.textContent.includes('utility.notes.clear');
             await new Promise(resolve => setTimeout(resolve, 100));
           }
           return false;
         })()`
       );
-      if (!approvalFound) throw new Error('The safe two-step action review dialog did not appear');
+      if (!approvalFound) throw new Error('The destructive action review dialog did not appear');
       smokeReport({ stage: 'approval-dialog-visible' });
       const cancelledDialog = await win.webContents.executeJavaScript(
         `(() => {
@@ -1895,7 +1895,7 @@ app.whenReady().then(async () => {
       );
       if (!historyAfterCancel?.success ||
           historyAfterCancel.backup?.automationLogs?.some(log =>
-            ['win.notepad.launch','win.volume.set'].includes(log.tool))) {
+            log.tool === 'utility.notes.clear')) {
         throw new Error('A native action executed even though the user cancelled the approval.');
       }
       smokeReport({ stage: 'approval-cancelled-safely' });
