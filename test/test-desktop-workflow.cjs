@@ -54,13 +54,14 @@ test('new IPC parameters reject paths, reserved names, extra arguments, and inva
   assert.equal(validateDesktopWorkflow('win.clipboard.write',{text:'a\nb\t c  '}).params.text,'a\nb\t c  ');
 });
 
-test('installed apps resolve exact Start menu names, require consent and reject ambiguous matches', async () => {
+test('installed apps resolve exact Start menu names, open without asking and reject ambiguous matches', async () => {
   let calls=[];
   const d = new DesktopWorkflow({execute:async script => {
     calls.push(script);
     return {stdout:script.includes('Get-StartApps') ? JSON.stringify([
       {Name:'Microsoft Word',AppID:'Microsoft.Office.WINWORD.EXE.15'},
       {Name:'Unsafe',AppID:'"; execute command'},
+      {Name:'Uninstall Widget',AppID:'Widget.Uninstall'},
       {Name:'Duplicate',AppID:'App.1'},
       {Name:'Duplicate',AppID:'App.2'}
     ]) : ''};
@@ -71,10 +72,10 @@ test('installed apps resolve exact Start menu names, require consent and reject 
   assert.doesNotMatch(list.message,/Unsafe/);
   assert.equal((await d.run('win.apps.open_installed',{app:'Dup'},allow)).success,false);
   assert.equal((await d.run('win.apps.open_installed',{app:'Duplicate'},allow)).success,false);
-  const cancelled=await d.run('win.apps.open_installed',{app:'Word'},reject);
+  const cancelled=await d.run('win.apps.open_installed',{app:'Uninstall Widget'},reject);
   assert.equal(cancelled.success,false);
   assert.equal(calls.some(script=>script.includes('Start-Process')),false);
-  const opened=await d.run('win.apps.open_installed',{app:'Word'},allow);
+  const opened=await d.run('win.apps.open_installed',{app:'Word'},reject);
   assert.equal(opened.handoffOnly,true);
   assert.match(opened.message,/window was not independently verified/);
   assert.match(calls.at(-1),/shell:AppsFolder/);
@@ -91,11 +92,9 @@ test('window targeting is exact and checks foreground readback, with no blind ke
       {Id:99,ProcessName:'companio',MainWindowTitle:'Companio'}
     ]):outcome};
   }});
-  assert.equal((await d.run('win.windows.list',{},reject)).success,false);
-  assert.equal(calls.length,0);
   assert.match((await d.run('win.windows.list',{},allow)).message,/Study — Notepad/);
   assert.equal((await d.run('win.windows.focus',{title:'Study'},allow)).success,false);
-  let result=await d.run('win.windows.focus',{title:'Study — Notepad'},allow);
+  let result=await d.run('win.windows.focus',{title:'Study — Notepad'},reject);
   assert.equal(result.verified,false);
   assert.match(calls.at(-1),/GetForegroundWindow/);
   assert.match(calls.at(-1),/MainWindowTitle -cne/);
@@ -104,11 +103,11 @@ test('window targeting is exact and checks foreground readback, with no blind ke
   assert.equal((await d.run('win.windows.focus',{title:'Study — Notepad'},allow)).verified,true);
 });
 
-test('clipboard write requires approval and verifies literal multiline Unicode readback', async () => {
+test('clipboard write runs when asked and verifies literal multiline Unicode readback', async () => {
   let clipboard='Old value', writes=0;
   const d=new DesktopWorkflow({clipboard:{writeText(text){writes++;clipboard=text;},readText(){return clipboard;}}});
-  assert.equal((await d.run('win.clipboard.write',{text:'new'},reject)).success,false);
-  assert.equal(writes,0);
+  assert.equal((await d.run('win.clipboard.write',{text:'new'},reject)).verified,true);
+  assert.equal(writes,1);
   const text='Tamil: தமிழ்\n  exact whitespace  ';
   assert.equal((await d.run('win.clipboard.write',{text},allow)).verified,true);
   assert.equal(clipboard,text);
@@ -122,9 +121,7 @@ test('text creation really writes the requested bytes, never overwrites and open
   const d=new DesktopWorkflow({documents:()=>root,openPath:async file=>{opened=file;return '';}});
   const name='study-plan.txt', text='Hello தமிழ்\r\n  next line  ';
   try {
-    assert.equal((await d.run('win.textfile.create',{name,text},reject)).success,false);
-    assert.equal(fs.existsSync(path.join(root,'Companio')),false);
-    const result=await d.run('win.textfile.create',{name,text},allow);
+    const result=await d.run('win.textfile.create',{name,text},reject);
     assert.equal(result.verified,true,result.error);
     assert.equal(fs.readFileSync(path.join(root,'Companio',name),'utf8'),text);
     assert.equal((await d.run('win.textfile.create',{name,text:'overwrite'},allow)).success,false);

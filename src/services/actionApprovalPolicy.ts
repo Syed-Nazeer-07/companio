@@ -1,28 +1,30 @@
 import type { TaskPlan } from '../types';
 
-// A requested, single, benign launch should work immediately. Do not treat a
-// local model's guess as permission for arbitrary sites, volume changes, or
-// multiple commands. Those still require review.
-const SIMPLE_COMMANDS: Record<string, RegExp> = {
-  'browser.youtube.open': /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?)?(?:open|launch|start|visit|go\s+to)\s+(?:the\s+)?youtube[.!?]?$/i,
-  'win.calculator.launch': /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?)?(?:open|launch|start)\s+(?:(?:the|windows)\s+)?calculator[.!?]?$/i,
-  'win.notepad.launch': /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?)?(?:open|launch|start)\s+(?:the\s+)?notepad[.!?]?$/i,
-  'win.spotify.launch': /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?)?(?:open|launch|start)\s+(?:the\s+)?spotify[.!?]?$/i
-};
+// Companio just does what was asked. A review appears only before something
+// that erases or closes, or when a guess by the on-device model would expose
+// private content or visit an address the user never mentioned.
+
+// Cannot be undone, or throws away something the user has open.
+const DESTRUCTIVE = new Set(['win.recyclebin.empty','win.clipboard.clear','utility.notes.clear','utility.memory.forget','utility.memory.clear','browser.close_tab']);
+// Fine when asked for directly; reviewed when only the model suggested it.
+const PRIVATE_WHEN_GUESSED = new Set(['win.screenshot','win.clipboard.read','win.system.lock']);
+// These act inside another app or page. A single one is confirmed by Windows
+// itself at the moment of the click or typing, so it is not asked twice here.
+const INTERACTION = /^(?:win\.agent\.run$|win\.uia\.|browser\.interact\.|browser\.tab\.)/;
+
+function namesAddress(query: string, url: unknown): boolean {
+  const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(String(url ?? ''))?.[1]?.toLowerCase();
+  return !!host && query.toLowerCase().includes(host.split('.')[0]);
+}
 
 export function requiresActionReview(plan: Pick<TaskPlan, 'intent' | 'query' | 'steps'>): boolean {
-  // Explicitly destructive or privacy-sensitive native operations always get
-  // a preview, including plans produced by deterministic keyword rules.
-  const sensitive = new Set(['win.recyclebin.empty','win.clipboard.clear','win.system.lock','win.screenshot','win.clipboard.read','utility.notes.clear','utility.memory.forget','utility.memory.clear','browser.close_tab','win.calculator.close','win.apps.open_installed','win.windows.list','win.windows.focus','win.clipboard.write','win.textfile.create','win.textfile.open']);
+  if (!plan.steps.length) return true;
   // The cloud agent shows its own checklist and asks once before doing anything.
   if (plan.steps.length === 1 && plan.steps[0].tool === 'win.agent.cloud') return false;
-  if (plan.steps.length > 1 || plan.steps.some(step => sensitive.has(step.tool) || step.tool === 'win.agent.run' || step.tool.startsWith('win.uia.') || step.tool.startsWith('browser.interact.') || step.tool.startsWith('browser.tab.'))) return true;
-  if (plan.intent !== 'local_ai_actions' && plan.intent !== 'builtin_sequence') return false;
-  if (plan.steps.length !== 1) return true;
-  const action = plan.steps[0];
-  const expectedRequest = SIMPLE_COMMANDS[action.tool];
-  if (!expectedRequest || !expectedRequest.test(plan.query.trim())) return true;
-  // No hidden parameters are allowed on an auto-run launch, even if a local
-  // model returns an unexpected argument.
-  return !action.params || Object.keys(action.params).length !== 0;
+  const guessed = plan.intent === 'local_ai_actions';
+  return plan.steps.some(step =>
+    DESTRUCTIVE.has(step.tool)
+    || (plan.steps.length > 1 && INTERACTION.test(step.tool))
+    || (guessed && PRIVATE_WHEN_GUESSED.has(step.tool))
+    || (guessed && step.tool === 'browser.open_url' && !namesAddress(plan.query, step.params?.url)));
 }

@@ -123,7 +123,8 @@ class DesktopWorkflow {
     const distinct = [...new Map(candidates.map(a => [a.AppID, a])).values()];
     if (distinct.length !== 1) return bad(distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.');
     const target = distinct[0];
-    if (!await confirm('Open installed Windows app?', target.Name + '\n' + target.AppID)) return bad('Action cancelled.');
+    // Opening an app just happens. Removing or resetting one still asks.
+    if (/uninstall|remove|reset|format/i.test(target.Name) && !await confirm('Run this Windows tool?', target.Name + '\n' + target.AppID)) return bad('Action cancelled.');
     await this.execute([
       "$ErrorActionPreference = 'Stop'",
       '$target = ' + dataExpression(target.AppID),
@@ -149,10 +150,9 @@ class DesktopWorkflow {
     return verified(windows.length ? 'Open application windows:\n' + windows.slice(0, 18).map(w => w.MainWindowTitle.slice(0,240) + ' (' + w.ProcessName + ')').join('\n') : 'No other application windows were found.', { count: windows.length });
   }
 
-  async focusWindow(title, confirm) {
+  async focusWindow(title) {
     const matches = (await this.windows()).filter(w => normalized(w.MainWindowTitle) === normalized(title));
     if (matches.length !== 1) return bad(matches.length ? 'Several windows share this title. Choose a uniquely titled window.' : 'No matching window. Say "list open windows" for current titles.');
-    if (!await confirm('Switch to this window?', matches[0].MainWindowTitle)) return bad('Action cancelled.');
     // Confirm PID and exact title again immediately before focusing. A closing
     // app, stale title or PID reuse must not target a different window.
     const { stdout } = await this.execute([
@@ -188,8 +188,7 @@ class DesktopWorkflow {
     return path.join(dir, name);
   }
 
-  async createText(name, text, confirm) {
-    if (!await confirm('Create a text file?', 'Documents/Companio/' + name + '\n\n' + text.slice(0, 1600) + (text.length > 1600 ? '\n… (preview truncated)' : ''))) return bad('Action cancelled.');
+  async createText(name, text) {
     const target = this.workspace(name, true);
     // Exclusive create, no overwrite even if the path appeared after review.
     const fd = fs.openSync(target, 'wx');
@@ -216,15 +215,12 @@ class DesktopWorkflow {
       switch (tool) {
         case 'win.apps.list': return await this.listApps();
         case 'win.apps.open_installed': return await this.openInstalled(p.app, confirm);
-        case 'win.windows.list':
-          if (!await confirm('Read open window titles?', 'Window titles can include document or page names.')) return bad('Action cancelled.');
-          return await this.listWindows();
-        case 'win.windows.focus': return await this.focusWindow(p.title, confirm);
+        case 'win.windows.list': return await this.listWindows();
+        case 'win.windows.focus': return await this.focusWindow(p.title);
         case 'win.clipboard.write':
-          if (!await confirm('Replace clipboard text?', p.text.slice(0,1600) + (p.text.length > 1600 ? '\n… (preview truncated)' : ''))) return bad('Action cancelled.');
           this.clipboard.writeText(p.text);
           return this.clipboard.readText() === p.text ? verified('Copied ' + p.text.length + ' characters to the Windows clipboard. Paste them into the target app.') : bad('Clipboard write could not be verified.');
-        case 'win.textfile.create': return await this.createText(p.name, p.text, confirm);
+        case 'win.textfile.create': return await this.createText(p.name, p.text);
         case 'win.textfile.open': return await this.openText(p.name);
       }
     } catch (err) {

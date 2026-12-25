@@ -30,32 +30,41 @@ test('a simple explicitly requested app or YouTube launch does not prompt twice'
   }
 });
 
-test('model suggestions cannot silently run an unrelated or parameterized action', () => {
+test('harmless actions run without a review, whoever planned them', () => {
   for (const [query,tool,params] of [
-    ['Open YouTube','win.notepad.launch',{}],
-    ['Open Notepad','browser.youtube.open',{}],
-    ['Open YouTube','browser.open_url',{url:'https://evil.example'}],
-    ['Open YouTube','browser.youtube.open',{latest:true}],
-    ['Open Calculator','win.volume.set',{level:100}],
-    ['Open Calculator','win.calculator.launch',{cmd:'unexpected'}],
-    ['Open YouTube and set volume to 90','browser.youtube.open',{}]
-  ]) assert.equal(requiresActionReview(plan(query,tool,'local_ai_actions',params)), true, query);
+    ['can you search MrBeast','browser.search_google',{query:'MrBeast'}],
+    ['turn it up','win.volume.set',{level:80}],
+    ['open whatsapp','win.apps.open_installed',{app:'whatsapp'}],
+    ['open github','browser.open_url',{url:'https://github.com'}]
+  ]) assert.equal(requiresActionReview(plan(query,tool,'local_ai_actions',params)), false, query);
+  const several=plan('open notepad and set volume to 30','win.notepad.launch','builtin_sequence');
+  several.steps.push({tool:'win.volume.set',params:{level:30}});
+  assert.equal(requiresActionReview(several),false);
 });
 
-test('multi-step plans always require review, even for benign operations', () => {
-  const candidate=plan('Open YouTube and then open Notepad','browser.youtube.open','builtin_sequence');
-  candidate.steps.push({tool:'win.notepad.launch',params:{}});
+test('a model guess still cannot silently read private content or visit an unnamed address', () => {
+  for (const [query,tool,params] of [
+    ['Open YouTube','browser.open_url',{url:'https://evil.example'}],
+    ['Open YouTube','win.screenshot',{}],
+    ['Open YouTube','win.clipboard.read',{}],
+    ['Open YouTube','win.system.lock',{}]
+  ]) assert.equal(requiresActionReview(plan(query,tool,'local_ai_actions',params)), true, tool);
+});
+
+test('one destructive step makes the whole plan ask', () => {
+  const candidate=plan('open notepad and empty the recycle bin','win.notepad.launch','builtin_sequence');
+  candidate.steps.push({tool:'win.recyclebin.empty',params:{}});
   assert.equal(requiresActionReview(candidate),true);
-  const empty={query:'Open YouTube',intent:'local_ai_actions',steps:[]};
-  assert.equal(requiresActionReview(empty),true);
+  assert.equal(requiresActionReview({query:'Open YouTube',intent:'local_ai_actions',steps:[]}),true);
 });
 
 test('ordinary deterministic commands retain their existing direct execution behavior', () => {
   assert.equal(requiresActionReview(plan('Open YouTube','browser.youtube.open','browser.youtube.open')),false);
 });
 
-test('destructive and sensitive built-in operations always require review',()=>{
- for(const tool of ['win.recyclebin.empty','win.clipboard.clear','win.screenshot','utility.notes.clear','win.system.lock','browser.close_tab']){
+test('destructive operations always require review',()=>{
+ for(const tool of ['win.recyclebin.empty','win.clipboard.clear','utility.notes.clear','utility.memory.clear','browser.close_tab']){
   assert.equal(requiresActionReview(plan('Explicit command',tool,tool)),true,tool);
  }
+ for(const tool of ['win.screenshot','win.system.lock']) assert.equal(requiresActionReview(plan('Explicit command',tool,tool)),false,tool);
 });
