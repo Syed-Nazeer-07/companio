@@ -10,7 +10,7 @@ const { spawn, execFile } = require('node:child_process');
 const MAX_WAV_BYTES = 16 * 1024 * 1024;
 const MAX_TRANSCRIPT = 1600;
 const MAX_INFERENCE_MS = 90000;
-const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai';
+const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai, ChatGPT, Claude, Gemini, Chrome, Microsoft Edge.';
 const SUPPORTED_WHISPER_LANGUAGES = new Set(['en', 'auto', 'hi', 'ta']);
 
 function isMultilingualModelFile(filePath) {

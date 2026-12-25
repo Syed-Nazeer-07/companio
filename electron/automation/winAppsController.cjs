@@ -576,6 +576,18 @@ $os = (Get-CimInstance Win32_OperatingSystem).Caption.Trim()
     }
   }
 
+  // Open a validated web address in the browser the user named.
+  async openInBrowser(url, browser) {
+    const name = browser === 'chrome' ? 'Google Chrome' : 'Microsoft Edge';
+    const exe = browser === 'chrome' ? 'chrome.exe' : 'msedge.exe';
+    const encoded = Buffer.from(url, 'utf8').toString('base64');
+    try {
+      return await this.sendLaunchRequest(`$address = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')); Start-Process -FilePath '${exe}' -ArgumentList $address -ErrorAction Stop`, name);
+    } catch {
+      return { success: false, verified: false, error: 'I could not start ' + name + '.' };
+    }
+  }
+
   // Set Monitor Brightness
   async setBrightness(level) {
     try {
@@ -586,9 +598,14 @@ $ProgressPreference = 'SilentlyContinue'
 $m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($m) {
   Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]${clamped} } -ErrorAction Stop | Out-Null
-  $after = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($after -and [int]$after.CurrentBrightness -eq ${clamped}) { Write-Output "ok" }
-  else { Write-Output "unverified" }
+  # The panel reports the new level a moment later and may round it to a step it supports.
+  $result = "unverified"
+  foreach ($try in 1..8) {
+    Start-Sleep -Milliseconds 150
+    $after = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($after -and [math]::Abs([int]$after.CurrentBrightness - ${clamped}) -le 3) { $result = "ok"; break }
+  }
+  Write-Output $result
 } else {
   $w = Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($w) {
@@ -627,8 +644,16 @@ $target = [math]::Max(10, [math]::Min(100, $lvl + ${Math.round(delta)}))
 $m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($m) {
   Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$target } -ErrorAction Stop | Out-Null
-  $after = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($after -and [int]$after.CurrentBrightness -eq [int]$target) { "$target" } else { "unverified" }
+  # The panel reports the new level a moment later and may round it to a step it supports.
+  $result = "unverified"
+  foreach ($try in 1..8) {
+    Start-Sleep -Milliseconds 150
+    $after = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $after) { continue }
+    $now = [int]$after.CurrentBrightness
+    if ([math]::Abs($now - [int]$target) -le 3 -or (($now - $lvl) * ${Math.sign(delta)}) -gt 0) { $result = "$now"; break }
+  }
+  $result
 } else {
   $w = Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($w) {

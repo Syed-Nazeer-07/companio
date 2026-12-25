@@ -32,7 +32,6 @@ export const SpeechBubble: React.FC<Props> = ({
   const isStopped = activePlan?.status === 'cancelled';
   const isFailed = !isClarification && !isStopped && (activePlan?.status === 'failed' || state === 'confused' || state === 'failure');
   const isCompleted = !isClarification && !!(activePlan && activePlan.steps.length > 0 && activePlan.status === 'completed');
-  const isHandoff = !!(isCompleted && activePlan?.steps.length && activePlan.steps.some(step => step.result?.handoffOnly === true));
   const isListening = state === 'listening';
   const isThinking = state === 'thinking';
   const sourceLabel = activePlan?.source === 'managed_local' || activePlan?.source === 'external_local'
@@ -66,9 +65,9 @@ export const SpeechBubble: React.FC<Props> = ({
             ) : isStopped ? (
               <><Square className="h-3.5 w-3.5 text-zinc-400" /><span className={isDark ? 'text-zinc-300' : 'text-zinc-700'}>Stopped</span></>
             ) : isFailed ? (
-              <><AlertCircle className="h-3.5 w-3.5 text-rose-500" /><span className={isDark ? 'text-rose-400' : 'text-rose-700'}>Needs attention</span></>
+              <><AlertCircle className="h-3.5 w-3.5 text-rose-500" /><span className={isDark ? 'text-rose-400' : 'text-rose-700'}>Oops</span></>
             ) : isCompleted ? (
-              <><CheckCircle2 className="h-3.5 w-3.5 text-zinc-500" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>{isHandoff ? 'Handoff reported' : 'Verified'}</span></>
+              <><CheckCircle2 className="h-3.5 w-3.5 text-zinc-500" /><span className={isDark ? 'text-zinc-200' : 'text-zinc-900'}>Done</span></>
             ) : state === 'sleeping' ? (
               <><Moon className="h-3.5 w-3.5 text-zinc-400" /><span className={isDark ? 'text-zinc-300' : 'text-zinc-600'}>Resting</span></>
             ) : <span className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>Companio</span>}
@@ -114,16 +113,16 @@ export const SpeechBubble: React.FC<Props> = ({
               ? (isDark ? 'border-amber-800/80 bg-amber-950/50 text-amber-200' : 'border-amber-200 bg-amber-50/70 text-amber-900')
               : (isDark ? 'border-zinc-800 bg-zinc-900/60 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-700')
           }`}>
-            {activePlan.recoveryHint}
+            {activePlan.recoveryHint.startsWith('On-device AI unavailable') ? 'Replied in Basic mode.' : activePlan.recoveryHint}
           </p>
         )}
-        {activePlan && activePlan.steps.length > 1 && (isExecuting || activePlan.status === 'planning' || activePlan.status === 'failed' || activePlan.status === 'cancelled' || isCompleted) && (
+        {activePlan && activePlan.steps.length > 1 && (isExecuting || activePlan.status === 'planning' || activePlan.status === 'failed' || activePlan.status === 'cancelled') && (
           <div className={`mt-2.5 space-y-1 border-t pt-2 ${isDark ? 'border-neutral-800' : 'border-neutral-100'}`}>
             {activePlan.steps.map((step, idx) => (
               <div key={step.id} className="flex items-start justify-between gap-3 text-xs">
                 <span className={`min-w-0 break-words ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}>{idx + 1}. {step.description}</span>
                 <span className={`shrink-0 font-medium ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                  {step.status === 'success' ? (step.result?.handoffOnly ? 'Sent' : 'Verified') : step.status === 'running' ? 'Working' : step.status === 'failed' ? (step.result?.success ? 'Unverified' : 'Failed') : step.status === 'cancelled' ? 'Not continued' : 'Queued'}
+                  {step.status === 'success' ? 'Done' : step.status === 'running' ? 'Working' : step.status === 'failed' ? (step.result?.success ? 'Unverified' : 'Failed') : step.status === 'cancelled' ? 'Not continued' : 'Queued'}
                 </span>
               </div>
             ))}

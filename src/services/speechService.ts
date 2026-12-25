@@ -58,6 +58,14 @@ export function getCharacterVoiceProfile(_characterId: string): CharacterVoicePr
   return { rate: 1.06, pitch: 1.04, voiceNameKeywords: ['Mark', 'Guy', 'David', 'George'] };
 }
 
+// Names the speech model commonly writes as ordinary words.
+export function fixHeardNames(text: string): string {
+  return text
+    .replace(/\b(?:chat|chad|jack|jet|chart|chap)[\s-]*g\.?\s*p\.?\s*t\b/gi, 'ChatGPT')
+    .replace(/\b(open|launch|and|then)\s+cloud(?=\s+(?:on|in)\s+(?:the\s+)?(?:microsoft\s+|google\s+)?(?:edge|chrome)\b)/gi, '$1 Claude')
+    .replace(/\b(open|launch)\s+cloud(?=\s*[.!?]*\s*$)/gi, '$1 Claude');
+}
+
 export class SpeechService {
   private recognition: any = null;
   private isListening: boolean = false;
@@ -129,7 +137,7 @@ export class SpeechService {
           onStop?.();
           return;
         }
-        onFinal(cleanTranscript, metadata);
+        onFinal(fixHeardNames(cleanTranscript), metadata);
       } else if (kind === 'error') onError(detail || 'Speech recognition did not start.');
       else onStop?.();
     };

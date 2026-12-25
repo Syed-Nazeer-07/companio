@@ -2,7 +2,7 @@
 // through a model or get interpreted as shell commands.
 export type WebCommand = {
   tool: 'browser.open_url' | 'browser.search_google';
-  params: { url: string } | { query: string };
+  params: { url: string; browser?: 'chrome' | 'edge' } | { query: string };
   description: string;
 };
 
@@ -41,6 +41,30 @@ const WELL_KNOWN_SITES: Record<string, string> = {
   'pypi': 'https://pypi.org',
   'twitter': 'https://x.com'
 };
+
+const ASSISTANT_SITES: Record<string, string> = {
+  'chatgpt': 'https://chatgpt.com', 'chat gpt': 'https://chatgpt.com', 'claude': 'https://claude.ai',
+  'gemini': 'https://gemini.google.com', 'youtube': 'https://www.youtube.com', 'yt': 'https://www.youtube.com',
+  'gmail': 'https://mail.google.com', 'whatsapp': 'https://web.whatsapp.com', 'github': 'https://github.com',
+  'netflix': 'https://www.netflix.com', 'reddit': 'https://www.reddit.com', 'linkedin': 'https://www.linkedin.com'
+};
+
+// "open ChatGPT on Chrome and Claude on Edge": each site goes to the browser named.
+// Returns null unless every part is a known site followed by a browser.
+export function parseNamedBrowserOpen(input: string): WebCommand[] | null {
+  const match = input.trim().match(/^(?:open|launch|start|go\s+to)\s+(.+?)\s*[.!?]*$/i);
+  if (!match || match[1].length > 300) return null;
+  const commands: WebCommand[] = [];
+  for (const raw of match[1].split(/\s*(?:,|\band\s+then\b|\bthen\b|\band\b)\s*/i).filter(Boolean)) {
+    const part = raw.replace(/^(?:open|launch)\s+/i, '').match(/^(.+?)\s+(?:on|in)\s+(?:the\s+)?(?:google\s+|microsoft\s+)?(chrome|edge)(?:\s+browser)?$/i);
+    const name = part?.[1].trim();
+    const url = name ? ASSISTANT_SITES[name.toLowerCase()] || WELL_KNOWN_SITES[name.toLowerCase()] : undefined;
+    if (!part || !url) return null;
+    const browser = part[2].toLowerCase() as 'chrome' | 'edge';
+    commands.push({ tool: 'browser.open_url', params: { url, browser }, description: 'Open ' + name + ' in ' + (browser === 'edge' ? 'Edge' : 'Chrome') });
+  }
+  return commands.length && commands.length <= 4 ? commands : null;
+}
 
 // Text that goes on to ask for another action must not be swallowed by a search.
 function startsAnotherStep(text: string): boolean {

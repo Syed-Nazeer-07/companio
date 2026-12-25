@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, searchOnOpenSite, mergeOpenAndSearch } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -415,11 +415,12 @@ export class TaskPlanner {
           status: 'completed',
           reactionId: builtInMeta.reactionId,
           source: 'builtin',
+          // Recorded for history; the bubble shows only the friendly line.
           recoveryHint: managedResult.error
             ? `On-device AI unavailable (${managedResult.error}). Replied using Basic mode.`
             : 'On-device AI unavailable. Replied using Basic mode.',
           createdAt: Date.now(),
-          finalMessage: 'The on-device model did not answer that one. Try again, or choose a larger model in AI settings.'
+          finalMessage: 'Hmm, I don’t know how to do that one yet 🤔 Try “open …”, “search …” or “set volume to …”.'
         };
       }
 
@@ -522,6 +523,9 @@ export class TaskPlanner {
 
     // Explicit chains must be recognized before a search parser can absorb the
     // second operation into a search term. Plain conjunctions remain valid text.
+    const inBrowser = parseNamedBrowserOpen(command);
+    if (inBrowser) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', inBrowser, 'happy');
+
     const explicitAction = /^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:open|launch|start|search|find|look\s+up|play|pause|mute|unmute|set|change|make|go\s+to|visit|show|take|capture|save|add|read|check|get|clear|delete|empty|close|quit|lock|skip|stop|increase|decrease|raise|lower|dim)\b/i.test(command);
     // "Tom and Jerry" or "back then" is not a two-step instruction, but
     // "open YouTube and play ..." or "open Notepad then close ..." is.
@@ -1525,11 +1529,12 @@ export class TaskPlanner {
         status: 'completed',
         reactionId: builtInMeta?.reactionId || 'happy',
         source: 'builtin',
+        // Recorded for history; the bubble shows only the friendly line.
         recoveryHint: managedFallback.error
           ? `On-device AI unavailable (${managedFallback.error}). Replied using Basic mode.`
           : 'On-device AI unavailable. Replied using Basic mode.',
         createdAt: Date.now(),
-        finalMessage: 'The on-device model did not answer that one. Try again, or choose a larger model in AI settings.'
+        finalMessage: 'Hmm, I don’t know how to do that one yet 🤔 Try “open …”, “search …” or “set volume to …”.'
       };
     }
 

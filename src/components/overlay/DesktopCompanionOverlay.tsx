@@ -9,8 +9,9 @@ import { speechService } from '../../services/speechService';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { dbService } from '../../services/dbService';
 import { requiresActionReview } from '../../services/actionApprovalPolicy';
+import { friendlyReply, spokenText } from '../../services/friendlyReply';
 import { deriveHistorySuggestions } from '../../services/commandSuggestions';
-import { GripHorizontal, Moon, Sliders, X } from 'lucide-react';
+import { GripHorizontal, Moon, Sliders, X, Power } from 'lucide-react';
 import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
 import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
@@ -879,9 +880,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
           }
         }
 
-        const successMsg = finalPlan.finalMessage || 'Task completed.';
+        const successMsg = friendlyReply(finalPlan) || finalPlan.finalMessage || 'All done! ✨';
         setBubbleText(successMsg);
-        speakReply(successMsg);
+        speakReply(spokenText(successMsg));
 
         dbService.addMessage({
           id: 'msg_' + crypto.randomUUID(),
@@ -912,9 +913,9 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         setCharacterState('failure');
         setReactionId('concerned');
         if (settings.overlay.soundEffects) speechService.playChime('error');
-        const errorMsg = finalPlan.error || 'Execution encountered an issue.';
+        const errorMsg = friendlyReply(finalPlan) || finalPlan.error || 'Oops, something went wrong.';
         setBubbleText(errorMsg);
-        speakReply(errorMsg);
+        speakReply(spokenText(errorMsg));
 
         dbService.addMessage({
           id: 'msg_' + crypto.randomUUID(),
@@ -1056,7 +1057,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
 
   shortcutActionsRef.current = {
     toggle: () => {
-      if (approvalResolverRef.current || (isInputOpen && !isClosing)) handleDismiss();
+      if (approvalResolverRef.current || (isInputOpen && !isClosing)) handleDismiss(true);
       else handleWakeAndActivate();
     },
     dismiss: () => handleDismiss(),
@@ -1180,6 +1181,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
               <button type="button" className="overlay-icon-button" onClick={handleToggleSleep} aria-label="Put Companio to sleep" title="Sleep mode"><Moon className="w-4 h-4" /></button>
               <button type="button" className="overlay-icon-button" onClick={onOpenDashboard} aria-label="Open Settings Dashboard" title="Open Control Center"><Sliders className="w-4 h-4" /></button>
               <button type="button" className="overlay-icon-button" onClick={() => handleDismiss()} aria-label="Close chat" title={'Close chat (Esc or ' + settings.activationShortcut + ')'}><X className="w-4 h-4" /></button>
+              <button type="button" className="overlay-icon-button" onClick={() => { handleDismiss(); void desktopBridge.quitApp(); }} aria-label="Quit Companio" title="Quit Companio"><Power className="w-4 h-4" /></button>
             </div>
           </header>
           <div className="overlay-panel-body">

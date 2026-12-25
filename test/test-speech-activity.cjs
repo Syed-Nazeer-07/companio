@@ -84,3 +84,19 @@ test('soft speech in a quiet room is heard', () => {
   sample(0.0031, 990);
   assert.equal(sample(0.0030, 1080).detected, true);
 });
+
+test('steady room noise neither counts as speech nor keeps the recording open', () => {
+  const sample = createSpeechActivityTracker({ pauseToleranceMs: 1400 });
+  let t = 0;
+  const run = (rms, frames) => { let last; for (let i = 0; i < frames; i++) last = sample(rms, t += 90); return last; };
+  run(0.008, 3);
+  run(0.04, 14);
+  const after = run(0.008, 22);
+  assert.equal(after.detected, true);
+  assert.equal(after.stop, true);
+
+  const noiseOnly = createSpeechActivityTracker();
+  let heard;
+  for (let i = 1; i <= 40; i++) heard = noiseOnly(0.008, i * 90);
+  assert.equal(heard.detected, false);
+});

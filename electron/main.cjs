@@ -716,7 +716,9 @@ async function dispatchTool(event, toolName, params, review) {
     case 'browser.youtube.control':
       return await browserController.controlYouTube(params.action);
     case 'browser.open_url':
-      return await defaultBrowser.open(params.url);
+      return params.browser
+        ? await winAppsController.openInBrowser(params.url, params.browser)
+        : await defaultBrowser.open(params.url);
     case 'browser.search_google':
       return await defaultBrowser.searchGoogle(params.query);
     case 'browser.open_tabs':

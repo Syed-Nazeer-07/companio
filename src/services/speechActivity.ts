@@ -38,6 +38,8 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
   let noiseFloor = 0.0025;
   let noiseSamples = 0;
   let speechPeak = 0;
+  // The quietest moment of the last ~2 seconds is the room itself, however loud.
+  const recent: number[] = [];
 
   return (rms: number, elapsedMs: number): SpeechActivitySample => {
     const energy = Number.isFinite(rms) ? Math.max(0, rms) : 0;
@@ -54,8 +56,18 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
       noiseSamples++;
     }
 
+    recent.push(energy);
+    if (recent.length > 20) recent.shift();
+    const room = adaptive && recent.length === 20 ? Math.min(...recent) : 0;
+    // A fan or street noise that never dips is not someone talking.
+    if (detected && room > 0 && speechPeak < room * 1.8) { detected = false; speechPeak = 0; }
+
     // Once someone is talking, background noise well below their voice counts as a pause.
-    const voiced = detected ? Math.max(threshold, Math.min(0.03, speechPeak * 0.18)) : threshold;
+    const voiced = Math.max(
+      threshold,
+      detected ? Math.min(0.03, speechPeak * 0.18) : 0,
+      Math.min(room * 1.8, detected ? speechPeak * 0.6 : 0.03)
+    );
     if (energy >= voiced) {
       speechPeak = Math.max(speechPeak * 0.995, energy);
       sustainedFrames++;

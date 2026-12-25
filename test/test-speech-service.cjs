@@ -347,3 +347,15 @@ test('explicit Hindi or Tamil never silently records with English-only recognize
   await h.service.startListening(()=>{},()=>{},e=>errors.push(e),undefined,undefined,'ta-IN',false,'windows');
   assert.match(errors[1],/supports English/);
 });
+
+test('misheard assistant names are corrected without touching ordinary words', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/services/speechService.ts'), 'utf8');
+  const body = source.slice(source.indexOf('export function fixHeardNames'), source.indexOf('\n}', source.indexOf('export function fixHeardNames')) + 2);
+  const exportsObject = {};
+  require('node:vm').runInNewContext(require('typescript').transpileModule(body, { compilerOptions: { module: 1, target: 99 } }).outputText, { exports: exportsObject });
+  const fix = exportsObject.fixHeardNames;
+  assert.equal(fix('open JackGPT on Chrome and Cloud on Microsoft Edge'), 'open ChatGPT on Chrome and Claude on Microsoft Edge');
+  assert.equal(fix('open cloud.'), 'open Claude.');
+  assert.equal(fix('open cloud storage'), 'open cloud storage');
+  assert.equal(fix('search rain and cloud'), 'search rain and cloud');
+});

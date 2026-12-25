@@ -59,7 +59,7 @@ function validateToolRequest(payload) {
   const input = payload.params == null ? {} : payload.params;
   if (!input || typeof input !== 'object' || Array.isArray(input)) return error('Invalid tool parameters');
   const allowed = new Set([...(texts[toolName] || []), ...Object.keys(numbers[toolName] || {}), ...Object.keys(choices[toolName] || {})]);
-  if (toolName === 'browser.open_url') allowed.add('url');
+  if (toolName === 'browser.open_url') { allowed.add('url'); allowed.add('browser'); }
   if (toolName === 'browser.open_tabs') allowed.add('urls');
   if (toolName === 'win.volume.mute') allowed.add('mute');
   if (toolName === 'browser.youtube.search_and_play') allowed.add('latest');
@@ -83,6 +83,9 @@ function validateToolRequest(payload) {
       } else if (key === 'mute') {
         if (typeof value !== 'boolean') return error('Mute must be true or false');
         params[key] = value;
+      } else if (key === 'browser') {
+        if (value !== 'chrome' && value !== 'edge') return error('Browser must be Chrome or Edge');
+        params.browser = value;
       } else if (key === 'url') params[key] = safeHttpUrl(value);
       else if (key === 'urls') {
         if (!Array.isArray(value) || value.length < 1 || value.length > 10) return error('Only 1–10 URLs may be opened');

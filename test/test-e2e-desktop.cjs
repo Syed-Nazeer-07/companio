@@ -516,7 +516,7 @@ async function run() {
         const bubble = document.querySelector('.companio-speech');
         if (!bubble) return false;
         const text = bubble.textContent || '';
-        return !text.includes('Working') && !text.includes('Queued') && text.includes('Verified');
+        return !text.includes('Working') && !text.includes('Queued') && text.includes('Done');
       },
       { timeout: 45000 }
     );

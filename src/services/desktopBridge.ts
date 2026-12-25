@@ -347,6 +347,10 @@ export const desktopBridge = {
     return true;
   },
 
+  async quitApp() {
+    await getDesktopAPI()?.quitApp?.();
+  },
+
   async hideOverlay() {
     const api = getDesktopAPI();
     if (api?.hideOverlay) {
