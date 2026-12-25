@@ -9,10 +9,6 @@
   <a href="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml"><img alt="Main branch CI" src="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
 </div>
 
-<p align="center">
-  <img src="docs/images/chat.png" width="760" alt="Companio's Chat page with suggested requests" />
-</p>
-
 ## What you can ask
 
 Press **Ctrl + Shift + Space**, then speak or type.
