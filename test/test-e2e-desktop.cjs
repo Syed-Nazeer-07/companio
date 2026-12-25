@@ -194,8 +194,9 @@ async function verifyPhase2Interface(dashboard, overlay, report) {
   await dashboard.getByRole('button', {name:'Open assistant'}).click();
   const input = overlay.getByRole('textbox', {name:'Companio command'});
   await input.waitFor({state:'visible'});
-  await input.fill('Open Notepad and set volume to 45%');
-  await overlay.waitForFunction(() => document.querySelector('[aria-label="Companio command"]')?.value === 'Open Notepad and set volume to 45%');
+  // Only destructive requests ask now. Clearing notes is harmless in this throwaway profile.
+  await input.fill('clear my notes');
+  await overlay.waitForFunction(() => document.querySelector('[aria-label="Companio command"]')?.value === 'clear my notes');
   const dialog = overlay.locator('[role="dialog"][aria-labelledby="companio-approval-title"]');
   assert.equal(await dialog.count(), 0, 'Draft must not trigger review until submitted');
   const before = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
@@ -208,27 +209,13 @@ async function verifyPhase2Interface(dashboard, overlay, report) {
   await dialog.getByRole('button', {name:'Cancel', exact:true}).click();
   await dialog.waitFor({state:'hidden'});
   await overlay.waitForFunction(() => document.querySelector('.companio-speech')?.textContent?.toLowerCase().includes('cancel'));
-  await input.fill('Create text file "ci-test.txt" with "A  B" then open text file "ci-test.txt"');
-  await input.press('Enter');
-  await dialog.waitFor({state:'visible', timeout:10000});
-  const workflow = await dialog.textContent();
-  assert.match(workflow || '', /win\.textfile\.create/);
-  assert.match(workflow || '', /win\.textfile\.open/);
-  assert.match(workflow || '', /A  B/);
-  await overlay.screenshot({path: path.join(out, 'overlay-cross-app-review.png'), animations:'disabled'});
-  await dialog.getByRole('button', {name:'Cancel', exact:true}).click();
-  await dialog.waitFor({state:'hidden'});
-  await overlay.waitForFunction(() => document.querySelector('.companio-speech')?.textContent?.toLowerCase().includes('cancel'));
-  const workflowHistory = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
-  assert.equal(workflowHistory.backup.automationLogs.some(log=>log.tool.startsWith('win.textfile.')), false);
-  report.steps.push('cross_app_file_workflow_review_cancel_verified');
   await input.fill('12 * 15');
   await overlay.getByRole('button', {name:'Send command'}).click();
   await overlay.locator('.companio-speech').filter({hasText:'180'}).waitFor({state:'visible'});
   await assertOverlayBounds(overlay);
   await overlay.screenshot({path: path.join(out, 'overlay-response.png'), animations:'disabled'});
   const after = await overlay.evaluate(() => window.companioDesktop.loadHistoryStore());
-  assert.equal(after.backup.automationLogs.some(log=>['win.notepad.launch','win.volume.set'].includes(log.tool)), false);
+  assert.equal(after.backup.automationLogs.some(log=>log.tool === 'utility.notes.clear'), false);
   report.steps.push('minimal_character_mode_switch_theme_layout_draft_review_and_math');
 }
 
