@@ -31,12 +31,12 @@ async function main() {
     fs.mkdirSync(destination,{recursive:true});
     const releaseDest = path.join(destination, 'Release');
     fs.mkdirSync(releaseDest, { recursive: true });
-    // Copy only whisper-cli.exe and runtime DLLs; exclude test/bench/conversion executables to keep base installer lean.
+    // Copy only the two speech programs and runtime DLLs; exclude test/bench/conversion executables to keep base installer lean.
     const binaryDir = path.dirname(binary.filePath);
     for (const entry of fs.readdirSync(binaryDir, { withFileTypes: true })) {
       if (!entry.isFile()) continue;
       const lower = entry.name.toLowerCase();
-      if (lower === 'whisper-cli.exe' || lower.endsWith('.dll')) {
+      if (lower === 'whisper-cli.exe' || lower === 'whisper-server.exe' || lower.endsWith('.dll')) {
         fs.copyFileSync(path.join(binaryDir, entry.name), path.join(releaseDest, entry.name));
       }
     }

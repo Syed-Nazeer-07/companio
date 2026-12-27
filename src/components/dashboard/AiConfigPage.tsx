@@ -1006,6 +1006,13 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
         <SectionCard bodyClassName="divide-y divide-[var(--studio-border)] !p-0">
           <label className="flex items-start justify-between gap-4 px-5 py-3.5 cursor-pointer">
             <span>
+              <strong className="text-xs font-semibold text-[var(--studio-ink)]">Keep the AI ready</strong>
+              <span className="block mt-0.5 text-xs text-[var(--studio-muted)]">Load the on-device model when you open the assistant, so the first request is quick. Uses a few GB of memory until it unloads. Needs 16 GB of RAM.</span>
+            </span>
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--studio-accent)]" checked={settings.ai.preloadModel !== false} onChange={e => onUpdateSettings({ ai: { ...settings.ai, preloadModel: e.target.checked } })} />
+          </label>
+          <label className="flex items-start justify-between gap-4 px-5 py-3.5 cursor-pointer">
+            <span>
               <strong className="text-xs font-semibold text-[var(--studio-ink)]">Conversation continuity</strong>
               <span className="block mt-0.5 text-xs text-[var(--studio-muted)]">Include up to 2 recent question-and-answer pairs for follow-up understanding. Cloud and external providers use history only when enabled.</span>
             </span>

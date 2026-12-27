@@ -18,6 +18,8 @@ import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue'
 import { ChatScreen } from '../chat/ChatScreen';
 import { startWakeListener } from '../../services/wakeWord';
 import { LocalWhisperRecorder } from '../../services/whisperRecorder';
+import { remainingSteps } from '../../services/failureRecovery';
+import { REWRITE_PROMPT } from '../../services/webCommandParser';
 
 interface Props {
   settings: AppSettings;
@@ -648,11 +650,17 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setBubbleText('Screen context cleared.');
   };
 
+  // Get the on-device model ready before the first request is typed.
+  useEffect(() => {
+    const local = settings.ai.provider === 'auto' || settings.ai.provider === 'managed_local';
+    if (isInputOpen && local && settings.ai.preloadModel !== false) void desktopBridge.warmManagedAi?.(REWRITE_PROMPT);
+  }, [isInputOpen, settings.ai.provider, settings.ai.preloadModel]);
+
   const handleVoiceToggle = (allowFromSleeping = false) => {
     startVoiceSession(allowFromSleeping);
   };
 
-  const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean } = {}) => {
+  const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean; retry?: TaskPlan } = {}) => {
     if (approvalResolverRef.current) return;
     const requestId = ++requestIdRef.current;
     setIsProcessing(false);
@@ -745,7 +753,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       : () => {};
 
     try {
-      const plan = await agentEngine.planTask(query, settings.ai, {
+      const plan = execOptions.retry ?? await agentEngine.planTask(query, settings.ai, {
         requestId: streamReqId,
         stream: true,
         attachScreenContext: Boolean(screenContextSummary)
@@ -1077,8 +1085,13 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const reply = (
     <SpeechBubble text={bubbleText} state={characterState} activePlan={activePlan}
               onCancel={handleCancelTask} isProcessing={isProcessing}
-              onRetry={!isProcessing && activePlan?.status === 'failed' && activePlan.retryable && activePlan.steps.length === 1
-                ? () => { void handleExecuteQuery(activePlan.query); } : undefined}
+              onRetry={isProcessing || activePlan?.status !== 'failed' ? undefined
+                : activePlan.retryable && activePlan.steps.length === 1
+                  ? () => { void handleExecuteQuery(activePlan.query); }
+                  : remainingSteps(activePlan).length
+                    ? () => { void handleExecuteQuery(activePlan.query, { retry: { ...activePlan, id: activePlan.id + '_retry', status: 'planning', error: undefined, recoveryHint: undefined, currentStepIndex: 0,
+                        steps: remainingSteps(activePlan).map(step => ({ ...step, status: 'pending' as const, result: undefined, error: undefined })) } }); }
+                    : undefined}
               audioLevel={audioLevel} isDark={isDark} />
   );
   const composer = (

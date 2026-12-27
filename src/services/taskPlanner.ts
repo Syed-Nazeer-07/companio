@@ -198,7 +198,8 @@ export class TaskPlanner {
     });
     if (!answer?.success) return null;
     const steps: TaskStep[] = [];
-    for (const command of rewriteCommands(String(answer.reply || ''))) {
+    const commands = rewriteCommands(String(answer.reply || ''));
+    for (const command of commands) {
       const part = await this.planTaskUnchecked(command, rules).catch(() => null);
       if (!part?.steps.length) return null;
       steps.push(...part.steps);
@@ -206,7 +207,7 @@ export class TaskPlanner {
     if (!steps.length || steps.length > 8) return null;
     // A model may invent text to type; typing happens only when the user asked for it.
     if (steps.some(step => step.tool === 'win.type.text') && !/\b(?:type|write)\b/i.test(query)) return null;
-    return this.buildApprovedActionPlan(query, 'plan_' + Date.now() + '_understood', 'builtin_sequence', steps, 'happy', 'managed_local');
+    return { ...this.buildApprovedActionPlan(query, 'plan_' + Date.now() + '_understood', 'builtin_sequence', steps, 'happy', 'managed_local'), understood: commands.join(', ') };
   }
 
   private async planTaskUnchecked(

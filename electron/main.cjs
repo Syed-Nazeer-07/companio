@@ -1,5 +1,6 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, session, dialog, shell, desktopCapturer, safeStorage, powerMonitor, clipboard } = require('electron');
 const path = require('path');
+const os = require('os');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { validateToolRequest, validateShortcut } = require('./automation/requestValidation.cjs');
@@ -1066,7 +1067,28 @@ secureHandle('managed-ai-set-performance-mode', (_event, modeOrOptions) => {
 secureHandle('managed-ai-consume-installer-setup', () => {
   return managedModelManager.consumeInstallerSetupManifest();
 });
+// Loads the model and reads the instructions once, so the first request isn't slow.
+// Any real request cancels it. Skipped on PCs with too little memory to spare.
+let warmAbort = null;
+secureHandle('managed-ai-warm', async (_event, options) => {
+  const cfg = managedModelManager.getActiveRuntimeConfig();
+  if (!cfg || warmAbort || os.totalmem() < 15 * 1024 ** 3) return { success: false };
+  const abort = warmAbort = new AbortController();
+  try {
+    await managedLlmRuntime.ensureStarted(cfg);
+    const systemPrompt = typeof options?.systemPrompt === 'string' ? options.systemPrompt.slice(0, 4000) : '';
+    if (systemPrompt && !abort.signal.aborted) {
+      await managedLlmRuntime.chat({ prompt: 'message: hello =>', systemPrompt, temperature: 0, maxTokens: 2, runtimeConfig: cfg, signal: abort.signal });
+    }
+    return { success: true };
+  } catch {
+    return { success: false };
+  } finally {
+    if (warmAbort === abort) warmAbort = null;
+  }
+});
 secureHandle('managed-ai-chat', async (event, options) => {
+  warmAbort?.abort();
   const image = typeof options?.imageDataUrl === 'string' && options.imageDataUrl.length <= 750000 && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(options.imageDataUrl);
   const cfg = (image ? managedModelManager.getActiveRuntimeConfig({ vision: true }) : null) || managedModelManager.getActiveRuntimeConfig();
   if (!cfg) {
@@ -1087,6 +1109,7 @@ secureHandle('managed-ai-cancel-chat', () => ({
   cancelled: managedLlmRuntime.cancelActiveRequest()
 }));
 secureHandle('managed-ai-plan-structured', async (_event, options) => {
+  warmAbort?.abort();
   const prompt = typeof options?.prompt === 'string' ? options.prompt.trim() : '';
   if (!prompt) {
     return { success: false, error: 'Prompt is required.' };
@@ -1489,6 +1512,7 @@ secureHandle('whisper-transcribe', (_event, wav, language = 'en') => {
   return whisperSpeech.transcribe(wav, allowedLang);
 });
 secureHandle('whisper-cancel', () => whisperSpeech.cancel());
+secureHandle('whisper-warm', () => whisperSpeech.warm());
 
 // Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)
 secureHandle('browser-bridge-status', () => bridgeStatus());
@@ -1958,6 +1982,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  whisperSpeech.stopServer();
   void browserBridge.stop();
   globalShortcut.unregisterAll();
   stopOverlayHitPolling();

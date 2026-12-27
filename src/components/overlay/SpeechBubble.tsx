@@ -107,6 +107,9 @@ export const SpeechBubble: React.FC<Props> = ({
           {bodyText}
           {isStreaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-zinc-500 animate-pulse" aria-hidden="true" />}
         </p>
+        {activePlan?.understood && (
+          <p className={`mt-1.5 text-[11px] leading-snug ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>I understood: {activePlan.understood}</p>
+        )}
         {activePlan?.recoveryHint && (
           <p className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
             isFailed

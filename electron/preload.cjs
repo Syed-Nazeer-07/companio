@@ -68,6 +68,8 @@ const desktopAPI = {
   chooseWhisperFile: (kind) => ipcRenderer.invoke('whisper-choose-file', kind),
   transcribeWithWhisper: (wav, language = 'en') => ipcRenderer.invoke('whisper-transcribe', wav, language),
   cancelWhisper: () => ipcRenderer.invoke('whisper-cancel'),
+  warmWhisper: () => ipcRenderer.invoke('whisper-warm'),
+  warmManagedAi: (options) => ipcRenderer.invoke('managed-ai-warm', options),
   downloadWhisperModel: (options) => {
     const safe = {};
     if (options && options.forceReinstall === true) safe.forceReinstall = true;

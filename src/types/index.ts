@@ -58,6 +58,8 @@ export interface AiConfig {
   localEndpoint?: string;
   /** Explicit opt-in to sending recent local conversation to the loopback model. */
   useConversationContext?: boolean;
+  /** Load the on-device model before it is needed (default on; needs 16 GB). */
+  preloadModel?: boolean;
   /** Controls whether curated long-term memories are retrieved for conversational context. */
   useLongTermMemory?: boolean;
 }
@@ -181,6 +183,8 @@ export interface TaskPlan {
   currentStepIndex: number;
   status: 'planning' | 'executing' | 'verifying' | 'completed' | 'failed' | 'cancelled';
   error?: string;
+  /** The plain commands a loosely worded request was read as. */
+  understood?: string;
   finalMessage?: string;
   clarificationNeeded?: boolean;
   recoveryHint?: string;

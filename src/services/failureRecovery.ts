@@ -3,6 +3,19 @@ export interface FailureRecoveryAdvice {
   retryable: boolean;
 }
 
+type Step = { tool: string; status: string; error?: string };
+
+// Retrying a longer task runs only what has not succeeded. Typing is never
+// repeated, because some of the text may already be there.
+export function remainingSteps<T extends Step>(plan: { status: string; steps: T[] }): T[] {
+  if (plan.status !== 'failed' || plan.steps.length < 2) return [];
+  const failed = plan.steps.find(step => step.status === 'failed');
+  const left = plan.steps.filter(step => step.status !== 'success');
+  if (!failed || !classifyFailureRecovery(failed.tool, failed.error || '').retryable
+    || left.some(step => step.tool === 'win.type.text')) return [];
+  return left;
+}
+
 export function classifyFailureRecovery(tool: string, error: string): FailureRecoveryAdvice {
   const msg = String(error || '').toLowerCase();
 

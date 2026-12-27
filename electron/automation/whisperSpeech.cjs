@@ -5,11 +5,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const net = require('node:net');
 const { spawn, execFile } = require('node:child_process');
 
 const MAX_WAV_BYTES = 16 * 1024 * 1024;
 const MAX_TRANSCRIPT = 4000; // two minutes of speech
 const MAX_INFERENCE_MS = 90000;
+const SERVER_IDLE_MS = 10 * 60 * 1000; // then the model's memory is freed
 const WHISPER_INDIAN_ENGLISH_PROMPT = 'Companio, Sparky, Boba, YouTube, Spotify, Notepad, Calculator, CarryMinati, lo-fi, volume, brightness, timer, reminder, arre yaar, bhai, ChatGPT, Claude, Gemini, Chrome, Microsoft Edge.';
 const SUPPORTED_WHISPER_LANGUAGES = new Set(['en', 'auto', 'hi', 'ta']);
 
@@ -34,6 +36,22 @@ function computeWhisperThreads(cpuCount) {
 function audioContext(waveBytes) {
   const seconds = Math.max(0, waveBytes - 44) / 32000;
   return Math.max(512, Math.min(1500, Math.ceil(seconds * 50) + 128));
+}
+
+// A port nothing else is using, so the server can't be guessed at a fixed address.
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
+  });
+}
+
+function transcriptAnswer(value) {
+  const transcript = String(value).replace(/\s+/g, ' ').trim();
+  if (!transcript || /^\[(?:blank_audio|silence|music|noise)\]$/i.test(transcript)) return { success: true, silence: true, text: '' };
+  if (transcript.length > MAX_TRANSCRIPT) throw Error('Whisper returned an unexpectedly long transcript.');
+  return { success: true, text: transcript };
 }
 
 function validateWave(input) {
@@ -83,6 +101,93 @@ class WhisperSpeechController {
     this.configPath = path.join(userData, 'whisper-speech.json');
     this.bundledRoot = typeof bundledRoot === 'string' && path.isAbsolute(bundledRoot) ? bundledRoot : null;
     this.active = null;
+    this.server = null;
+  }
+
+  // whisper-server keeps the model in memory between commands, which saves
+  // loading it every time. Without it, each recording runs whisper-cli once.
+  hasServer(config) {
+    return this.fileSystem.existsSync(path.join(path.dirname(config.binary), 'whisper-server.exe'));
+  }
+
+  async startServer(config) {
+    if (!this.hasServer(config)) return null;
+    const binary = path.join(path.dirname(config.binary), 'whisper-server.exe');
+    const key = binary + '|' + config.model;
+    if (this.server?.key === key) return this.server.ready;
+    this.stopServer();
+    const server = { key, child: null, timer: null };
+    this.server = server;
+    server.ready = (async () => {
+      const port = await freePort();
+      server.child = this.spawnProcess(binary,
+        ['-m', config.model, '-l', 'en', '-ng', '-nt', '-t', String(computeWhisperThreads()), '--host', '127.0.0.1', '--port', String(port)],
+        { windowsHide: true, stdio: 'ignore', shell: false, cwd: path.dirname(binary) });
+      let ended = false;
+      const gone = () => { ended = true; if (this.server === server) this.server = null; };
+      server.child.once('error', gone);
+      server.child.once('close', gone);
+      const url = 'http://127.0.0.1:' + port;
+      for (let attempt = 0; attempt < 100 && !ended; attempt++) {
+        try { await fetch(url + '/', { signal: AbortSignal.timeout(1000) }); return url; }
+        catch { await new Promise(resolve => setTimeout(resolve, 200)); }
+      }
+      throw Error('The speech server did not start.');
+    })().catch(() => { if (this.server === server) this.stopServer(); return null; });
+    return server.ready;
+  }
+
+  // Loads the model while the user is still talking. Nothing is transcribed.
+  warm() {
+    const config = this.platform === 'win32' && !this.active ? this.readConfig() : null;
+    if (config) void this.startServer(config).then(() => this.idleLater());
+    return { success: true };
+  }
+
+  idleLater() {
+    const server = this.server;
+    if (!server) return;
+    clearTimeout(server.timer);
+    server.timer = setTimeout(() => this.stopServer(), SERVER_IDLE_MS);
+    server.timer.unref?.();
+  }
+
+  stopServer() {
+    const server = this.server;
+    this.server = null;
+    if (!server) return;
+    clearTimeout(server.timer);
+    try { server.child?.kill(); } catch {}
+  }
+
+  // Returns null when the server can't be used, so whisper-cli takes over.
+  async transcribeLoaded(config, data) {
+    const abort = new AbortController();
+    const job = { cancelled: false, cancel: () => { job.cancelled = true; abort.abort(); } };
+    this.active = job;
+    const cancelled = { success: false, cancelled: true, error: 'Whisper listening cancelled.' };
+    try {
+      const url = await this.startServer(config);
+      if (job.cancelled) return cancelled;
+      if (!url) return null;
+      const form = new FormData();
+      form.set('file', new Blob([data]), 'recording.wav');
+      form.set('response_format', 'json');
+      form.set('audio_ctx', String(audioContext(data.length)));
+      form.set('prompt', WHISPER_INDIAN_ENGLISH_PROMPT);
+      const reply = await fetch(url + '/inference', { method: 'POST', body: form,
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(this.timeoutMs)]) });
+      const body = await reply.json();
+      if (!reply.ok || typeof body.text !== 'string') throw Error('Unreadable reply from the speech server.');
+      return { ...transcriptAnswer(body.text), language: 'en' };
+    } catch {
+      if (job.cancelled) return cancelled;
+      this.stopServer();
+      return null;
+    } finally {
+      if (this.active === job) this.active = null;
+      this.idleLater();
+    }
   }
 
   bundledSelections() {
@@ -179,6 +284,7 @@ class WhisperSpeechController {
       if (this.active) throw Error('Stop listening before changing speech files.');
       if (this.platform !== 'win32') throw Error('Local Whisper setup is available in Windows desktop builds.');
       const file = safeSelection(kind, selectedPath,this.fileSystem);
+      this.stopServer();
       const existing = (()=>{try{return JSON.parse(this.fileSystem.readFileSync(this.configPath,'utf8'));}catch{return {};}})();
       const next={...existing,[kind]:file};
       this.fileSystem.mkdirSync(this.userData,{recursive:true});
@@ -211,6 +317,10 @@ class WhisperSpeechController {
     }
     let data;
     try {data=validateWave(wav);}catch(error){return {success:false,error:error.message};}
+    if (effectiveLang === 'en' && this.hasServer(config)) {
+      const quick = await this.transcribeLoaded(config, data);
+      if (quick) return quick.success && fallbackWarning ? { ...quick, warning: fallbackWarning } : quick;
+    }
     const folder=this.fileSystem.mkdtempSync(path.join(os.tmpdir(),'companio-whisper-'));
     const audio=path.join(folder,'recording.wav');
     const output=path.join(folder,'transcript');

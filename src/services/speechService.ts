@@ -178,6 +178,7 @@ export class SpeechService {
         const capture = new LocalWhisperRecorder();
         captureForCleanup = capture;
         this.whisperCapture = capture;
+        if (typeof desktopBridge.warmWhisper === 'function') void desktopBridge.warmWhisper();
         const wav = await capture.capture(onAudioLevel, {
           pauseToleranceMs: listenOptions.pauseToleranceMs,
           deviceId: listenOptions.deviceId,

@@ -99,6 +99,7 @@ test('loose wording is rewritten by the local model and planned by the same rule
     reply = 'play relaxing music on youtube';
     const plan = await planner.planTask('can u put sum relaxing musik', { provider: 'auto' });
     assert.equal(plan.steps.map(show).join('; '), 'win.layout.place video relaxing music');
+    assert.equal(plan.understood, 'play relaxing music on youtube');
     reply = 'CHAT';
     assert.equal((await planner.planTask('that video was nice', { provider: 'auto' })).steps.length, 0);
     // A reply the rules can't read runs nothing.
@@ -108,4 +109,13 @@ test('loose wording is rewritten by the local model and planned by the same rule
     delete bridge.getManagedAiStatus;
     delete bridge.chatManagedAi;
   }
+});
+
+test('retrying a longer task runs only what has not succeeded', () => {
+  const { remainingSteps } = load('./failureRecovery');
+  const step = (tool, status) => ({ tool, status, error: status === 'failed' ? 'Could not find that process.' : undefined });
+  const plan = steps => ({ status: 'failed', steps });
+  assert.equal(remainingSteps(plan([step('win.edge.launch', 'success'), step('win.chrome.launch', 'failed'), step('win.paint.launch', 'cancelled')]))
+    .map(item => item.tool).join(), 'win.chrome.launch,win.paint.launch');
+  assert.equal(remainingSteps(plan([step('win.chrome.launch', 'failed'), step('win.type.text', 'cancelled')])).length, 0);
 });
