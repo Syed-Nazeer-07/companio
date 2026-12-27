@@ -357,7 +357,10 @@ test('exact native workflows precede keyword rules, preserve literal payloads an
   const c=await engine.planTask('Copy to clipboard: "Report  at 10"');
   assert.equal(c.steps[0].params.text,'Report  at 10');
   assert.equal((await engine.planTask('Open Word')).steps[0].tool,'win.apps.open_installed');
-  await assert.rejects(engine.planTask('Close Notepad'),/cannot safely close/i);
+  // Closing asks the app like its X button does, so unsaved work still prompts.
+  assert.deepEqual(JSON.parse(JSON.stringify((await engine.planTask('Close Notepad')).steps.map(s=>[s.tool,s.params]))),
+    [['win.window.control',{app:'Notepad',action:'close'}]]);
+  await assert.rejects(engine.planTask('Close all windows'),/cannot safely close/i);
   assert.equal((await engine.planTask('Close the calculator')).steps[0].tool,'win.calculator.close');
   await assert.rejects(engine.planTask('Create text file "../bad.txt" with "X"'),/filename/i);
   assert.equal((await engine.planTask('How can I create a text file?')).steps.length,0);

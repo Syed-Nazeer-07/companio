@@ -7,8 +7,10 @@ const { findOnYouTube, searchUrl } = require('./youtubeSearch.cjs');
 
 const SKILL_TOOLS = Object.freeze({
   'win.layout.place': ['kind', 'target', 'position', 'browser'],
-  'win.type.text': ['app', 'text']
+  'win.type.text': ['app', 'text'],
+  'win.window.control': ['app', 'action']
 });
+const ACTIONS = ['close', 'minimize', 'maximize', 'switch'];
 const KINDS = ['app', 'url', 'video', 'playlist'];
 const POSITIONS = ['left', 'right', 'top', 'bottom', 'full', 'minimize', 'any'];
 const BROWSERS = ['default', 'chrome', 'edge'];
@@ -28,6 +30,13 @@ function webAddress(value) {
 
 function validateSkill(tool, input) {
   if (!Object.hasOwn(SKILL_TOOLS, tool)) return null;
+  // Which search result to play is optional; the first is the default.
+  const { pick, ...rest } = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  if (pick !== undefined) {
+    if (tool !== 'win.layout.place' || !/^(?:[1-9]|10)$/.test(String(pick))) return bad('Unsupported result number.');
+    const checked = validateSkill(tool, rest);
+    return checked.success ? { ...checked, params: { ...checked.params, pick: String(pick) } } : checked;
+  }
   const keys = SKILL_TOOLS[tool];
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
       Object.keys(input).length !== keys.length || keys.some(key => typeof input[key] !== 'string' || !input[key].trim())) {
@@ -40,6 +49,12 @@ function validateSkill(tool, input) {
     if (NO_TYPING.test(app)) return bad('I don’t type into terminals or system tools, because the text could run as a command.');
     return { success: true, toolName: tool, params: { app, text } };
   }
+  if (tool === 'win.window.control') {
+    const app = input.app.trim();
+    if (app.length > 120 || /[\x00-\x1f\x7f]/.test(app)) return bad('Invalid app name.');
+    if (!ACTIONS.includes(input.action)) return bad('Unsupported window action.');
+    return { success: true, toolName: tool, params: { app, action: input.action } };
+  }
   const params = { kind: input.kind, target: input.target.trim(), position: input.position, browser: input.browser };
   if (!KINDS.includes(params.kind) || !POSITIONS.includes(params.position) || !BROWSERS.includes(params.browser)) return bad('Unsupported window request.');
   if (params.target.length > 500 || /[\x00-\x1f\x7f]/.test(params.target)) return bad('Invalid target.');
@@ -51,7 +66,9 @@ const WHERE = { left: 'on the left', right: 'on the right', top: 'at the top', b
 
 function describeSkill(tool, p) {
   if (tool === 'win.type.text') return 'Type into ' + p.app;
-  const what = p.kind === 'video' ? 'the first video for “' + p.target + '”'
+  if (tool === 'win.window.control') return ({ close: 'Close ', minimize: 'Minimize ', maximize: 'Maximize ', switch: 'Switch to ' })[p.action] + p.app;
+  const nth = p.pick && p.pick !== '1' ? 'video number ' + p.pick : 'the first video';
+  const what = p.kind === 'video' ? nth + ' for “' + p.target + '”'
     : p.kind === 'playlist' ? 'the first playlist for “' + p.target + '”'
     : p.kind === 'url' ? p.target.replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/$/, '').slice(0, 60) : p.target;
   return ('Open ' + what + ' ' + WHERE[p.position]).trim();
@@ -96,6 +113,8 @@ public static class CompanioWindow {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
+  public static bool Close(IntPtr h) { return PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
@@ -212,6 +231,37 @@ function windowScript({ appId, url, browser, processes, title, selfPid, position
   ].join('\n');
 }
 
+// Acts on the windows an app already has open. Closing only asks, the same as
+// the window's X button, so unsaved work still gets its own prompt.
+function controlScript({ action, processes, name, selfPid }) {
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
+    "Add-Type -TypeDefinition @'" + NATIVE + "\n'@",
+    '$names = @(' + processes.map(data).join(', ') + ')',
+    '$name = ' + data(name),
+    // Titles must be the app's name or end with it, so a document that only mentions it is left alone.
+    'function Get-Mine { foreach ($row in [CompanioWindow]::List()) { $p = $row -split "`t", 3',
+    '  if ([int]$p[1] -eq ' + (Number(selfPid) || 0) + ') { continue }',
+    '  $proc = (Get-Process -Id ([int]$p[1]) -ErrorAction SilentlyContinue).ProcessName',
+    "  if ($proc -eq 'companio') { continue }",
+    '  if (($names -contains $proc) -or ($p[2] -eq $name) -or $p[2].EndsWith("- $name", [StringComparison]::OrdinalIgnoreCase)) { [int64]$p[0] } } }',
+    '$mine = @(Get-Mine)',
+    "if (-not $mine.Count) { 'COMPANIO_NO_WINDOW'; return }",
+    ...(action === 'close' ? [
+      '$sent = 0; foreach ($h in $mine) { if ([CompanioWindow]::Close([IntPtr]$h)) { $sent++ } }',
+      "if (-not $sent) { 'COMPANIO_REFUSED'; return }",
+      'for ($i = 0; $i -lt 12; $i++) { Start-Sleep -Milliseconds 250; $left = @(Get-Mine | Where-Object { $mine -contains $_ }); if (-not $left.Count) { break } }',
+      "if ($left.Count) { 'COMPANIO_STILL_OPEN' } else { 'COMPANIO_DONE' }"
+    ] : action === 'switch' ? [
+      "if ([CompanioWindow]::Focus([IntPtr]$mine[0])) { 'COMPANIO_DONE' } else { 'COMPANIO_REFUSED' }"
+    ] : [
+      '$ok = $true; foreach ($h in ' + (action === 'minimize' ? '$mine' : '@($mine[0])') + ") { if (-not [CompanioWindow]::Place([IntPtr]$h, '" + (action === 'minimize' ? 'minimize' : 'full') + "')) { $ok = $false } }",
+      "if ($ok) { 'COMPANIO_DONE' } else { 'COMPANIO_REFUSED' }"
+    ])
+  ].join('\n');
+}
+
 class DesktopSkills {
   constructor({ execute, findApp, openUrl, openInBrowser, search = findOnYouTube, selfPid = process.pid }) {
     Object.assign(this, { execute, findApp, openUrl, openInBrowser, search, selfPid });
@@ -222,10 +272,23 @@ class DesktopSkills {
     return String(stdout).trim().split(/\r?\n/).pop();
   }
 
-  async place({ kind, target, position, browser }) {
+  async control({ app, action }) {
+    const found = await this.findApp(app);
+    if (found.website) return bad(app + ' is a website here, not an installed app. Say “close this tab” while it is in front.');
+    const label = found.app?.Name || app;
+    const { stdout } = await this.execute(controlScript({ action, selfPid: this.selfPid, processes: windowHints(label).processes, name: label }), 28000);
+    const state = String(stdout).trim().split(/\r?\n/).pop();
+    const past = { close: 'Closed ', minimize: 'Minimized ', maximize: 'Maximized ', switch: 'Switched to ' }[action];
+    if (state === 'COMPANIO_DONE') return done(past + label + '.');
+    return bad(state === 'COMPANIO_NO_WINDOW' ? label + ' has no open window.'
+      : state === 'COMPANIO_STILL_OPEN' ? label + ' is still open. It may be asking about unsaved work, so check it.'
+      : 'Windows would not let me do that to ' + label + '. Apps running as administrator can’t be controlled.');
+  }
+
+  async place({ kind, target, position, browser, pick }) {
     let url = null, label = target, appId = null;
     if (kind === 'video' || kind === 'playlist') {
-      url = await this.search(target, kind);
+      url = await this.search(target, kind, undefined, Number(pick) || 1);
       // YouTube could not be read: show the results instead of nothing.
       label = url ? 'the first ' + kind + ' for “' + target + '”' : 'YouTube results for “' + target + '”';
       url = url || searchUrl(target, kind);
@@ -275,9 +338,10 @@ class DesktopSkills {
     const check = validateSkill(tool, input);
     if (!check?.success) return check || bad('Unsupported action.');
     try {
+      if (tool === 'win.window.control') return await this.control(check.params);
       return tool === 'win.type.text' ? await this.type(check.params) : await this.place(check.params);
     } catch (error) { return bad(error?.message || 'Desktop action failed.'); }
   }
 }
 
-module.exports = { SKILL_TOOLS, DesktopSkills, validateSkill, describeSkill, windowScript, windowHints };
+module.exports = { SKILL_TOOLS, DesktopSkills, validateSkill, describeSkill, windowScript, controlScript, windowHints };

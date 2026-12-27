@@ -70,7 +70,13 @@ const REQUESTS = [
   ['open vs code and cpde with harry yt course split screen', 'win.layout.place app vs code left; win.layout.place video code with harry course right'],
   ['open new claude chat', 'browser.open_url https://claude.ai/new'],
   ['open agy in terminal', 'win.terminal.launch agy'],
-  ['make my screen a bit brihgter', 'win.brightness.change 15']
+  ['make my screen a bit brihgter', 'win.brightness.change 15'],
+  ['close chrome', 'win.window.control chrome close'],
+  ['minimize vs code', 'win.window.control vs code minimize'],
+  ['switch to claude', 'win.window.control claude switch'],
+  ['create a folder called Projects in documents', 'win.folder.create Projects documents'],
+  ['open my college folder', 'win.folder.open college'],
+  ['find my resume pdf', 'win.files.find resume pdf']
 ];
 
 test('every example request plans the expected actions', async () => {
@@ -118,4 +124,30 @@ test('retrying a longer task runs only what has not succeeded', () => {
   assert.equal(remainingSteps(plan([step('win.edge.launch', 'success'), step('win.chrome.launch', 'failed'), step('win.paint.launch', 'cancelled')]))
     .map(item => item.tool).join(), 'win.chrome.launch,win.paint.launch');
   assert.equal(remainingSteps(plan([step('win.chrome.launch', 'failed'), step('win.type.text', 'cancelled')])).length, 0);
+});
+
+test('"the next one" counts on from what was last played', () => {
+  const { parseResultPick, lastVideoSearch } = load('./webCommandParser');
+  assert.equal(parseResultPick('play the second one'), 2);
+  assert.equal(parseResultPick('next video'), 'next');
+  assert.equal(parseResultPick('open the second folder'), null);
+  assert.equal(JSON.stringify(lastVideoSearch([{ tool: 'win.layout.place', params: { kind: 'video', target: 'lofi', pick: '2' } }])), '{"target":"lofi","pick":2}');
+  assert.equal(lastVideoSearch([{ tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=java%20course' } }]).target, 'java course');
+});
+
+test('folders are made and files found only inside the user folders', async () => {
+  const os = require('node:os');
+  const { FileSkills } = require('../electron/automation/fileSkills.cjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-files-'));
+  try {
+    let shown = '';
+    const skills = new FileSkills({ getPath: () => home, openPath: async () => '', reveal: target => { shown = target; } });
+    assert.equal(skills.createFolder('Projects', 'desktop').success, true);
+    assert.equal(skills.createFolder('Projects', 'desktop').success, false);
+    assert.equal(skills.createFolder('..\\outside', 'desktop').success, false);
+    fs.writeFileSync(path.join(home, 'Projects', 'My Resume.pdf'), 'x');
+    assert.match((await skills.findFiles('resume pdf')).message, /My Resume\.pdf/);
+    assert.equal(path.basename(shown), 'My Resume.pdf');
+    assert.equal((await skills.openFolder('projects')).success, true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

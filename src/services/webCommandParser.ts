@@ -413,6 +413,8 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (!raw || raw.length > 2100) return null;
   const typed = parseTyping(raw);
   if (typed) return [typed];
+  const managed = parseWindowOrFile(raw);
+  if (managed) return [managed];
   const assistant = parseAssistantRequest(raw);
   if (assistant) return [assistant];
   const text = raw.replace(/[.!?]+$/, '').trim()
@@ -427,6 +429,61 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (search) return [search];
   const video = parseYoutubePlay(text);
   return video ? [video] : null;
+}
+
+const PLACE = '(desktop|documents|downloads|pictures|videos|music)';
+
+// Closing, minimising and switching apps, folders, and finding files by name.
+function parseWindowOrFile(raw: string): SkillStep | null {
+  const text = raw.replace(/[.!?]+$/, '').trim();
+  if (text.length > 200 || /[\r\n]/.test(text)) return null;
+  const control = text.match(/^(close|quit|exit|minimi[sz]e|switch\s+(?:over\s+)?to|go\s+back\s+to)\s+(?:the\s+|my\s+)?(.+?)(?:\s+(?:app|application|window))?$/i);
+  if (control) {
+    const app = control[2].trim();
+    const vague = /^(?:it|this|that|them|everything|all|windows?|companio|companion|assistant|chat|tab|calculator|(?:dark|light)\s+(?:mode|theme))$|\b(?:tabs?|all|every|and|then|file|folder|window)\b|,/i;
+    if (app.length <= 40 && app.split(/\s+/).length <= 4 && !vague.test(app)) {
+      const action = /^(?:close|quit|exit)$/i.test(control[1]) ? 'close' : /^mini/i.test(control[1]) ? 'minimize' : 'switch';
+      return { tool: 'win.window.control', params: { app, action }, description: action.charAt(0).toUpperCase() + action.slice(1) + ' ' + app };
+    }
+  }
+  const make = text.match(new RegExp('^(?:create|make|add)\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?folder\\s+(?:called\\s+|named\\s+)?["“]?(.+?)["”]?(?:\\s+(?:in|on)\\s+(?:my\\s+|the\\s+)?' + PLACE + '(?:\\s+folder)?)?$', 'i'));
+  if (make && !/^(?:in|on)\s/i.test(make[1])) {
+    const place = (make[2] || 'desktop').toLowerCase();
+    return { tool: 'win.folder.create', params: { name: make[1].trim(), place }, description: 'Create the folder ' + make[1].trim() };
+  }
+  const folder = text.match(/^(?:open|show)\s+(?:(?:my|the)\s+)?(?:folder\s+(?:called\s+|named\s+)?(.+)|(.+?)\s+folder)$/i);
+  const named = folder && (folder[1] || folder[2]).trim();
+  if (named && !/^(?:a|new|a new|this|that)$|^(?:downloads?|documents?|pictures|videos|music|desktop)$|\band\b/i.test(named)) {
+    return { tool: 'win.folder.open', params: { name: named }, description: 'Open the folder ' + named };
+  }
+  const find = text.match(/^(?:find|locate|search\s+for|look\s+for|where(?:'s|\s+is))\s+(?:my\s+|the\s+|a\s+)?(?:file\s+(?:called\s+|named\s+)?(.+)|(.+?)\s+(file|document|pdf)|(.+?)\s+in\s+my\s+files)$/i)
+    || text.match(/^search\s+(?:my\s+)?files\s+for\s+(.+)$/i);
+  if (find && !/\b(?:on|in)\s+(?:youtube|google|chrome|edge|amazon|the\s+web)\b/i.test(text)) {
+    const query = ((find[1] || find[2] || find[4] || '') + (find[3]?.toLowerCase() === 'pdf' ? ' pdf' : '')).trim();
+    if (query && query.length <= 120) return { tool: 'win.files.find', params: { query }, description: 'Find files named ' + query };
+  }
+  return null;
+}
+
+// "the second one", "next video": which result of the last search is meant.
+const ORDINALS: Record<string, number> = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5 };
+export function parseResultPick(command: string): number | 'next' | null {
+  const match = command.trim().replace(/[.!?]+$/, '').match(/^(?:(?:now|then)\s+)?(?:(?:play|open|watch|start)\s+)?(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|next)(?:\s+(?:one|video|result))(?:\s+instead)?$/i);
+  if (!match) return null;
+  const word = match[1].toLowerCase();
+  return word === 'next' ? 'next' : ORDINALS[word];
+}
+
+// The last thing searched for or played on YouTube, and which result it was.
+export function lastVideoSearch(steps: Array<{ tool: string; params?: Record<string, any> }>): { target: string; pick: number } | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const { tool, params = {} } = steps[i];
+    if (tool === 'win.layout.place' && params.kind === 'video') return { target: String(params.target), pick: Number(params.pick) || 1 };
+    const search = tool === 'browser.open_url' && /youtube\.com\/results\?search_query=([^&]+)/.exec(String(params.url || ''));
+    // A search page played nothing yet, so "next" means the first result.
+    if (search) return { target: decodeURIComponent(search[1].replace(/\+/g, ' ')), pick: 0 };
+  }
+  return null;
 }
 
 // "open a new Claude chat" and "open agy in terminal".
@@ -450,7 +507,7 @@ function parseAssistantRequest(raw: string): SkillStep | null {
 export const REWRITE_PROMPT = [
   'You turn a message from a Windows user into short commands. Fix spelling mistakes. Use the earlier messages to work out what "it", "that", "first video" or "again" mean.',
   'Reply with only the commands, one per line, or with the single word CHAT if the message is a question or small talk.',
-  'Command forms: open <app> | open <app> on the left | open <app> on the right | open claude and chatgpt side by side | open <website> in chrome | search for <words> | search youtube for <words> | play <words> on youtube | open a new claude chat | open <agy|claude|codex|gemini> in terminal | set volume to <number> | set brightness to <number> | increase volume | decrease brightness | mute | turn on dark mode | take a screenshot | type <text> in notepad | set a timer for <number> minutes',
+  'Command forms: open <app> | open <app> on the left | open <app> on the right | open claude and chatgpt side by side | open <website> in chrome | search for <words> | search youtube for <words> | play <words> on youtube | open a new claude chat | open <agy|claude|codex|gemini> in terminal | close <app> | minimize <app> | switch to <app> | create folder <name> in downloads | open <name> folder | find file <name> | set volume to <number> | set brightness to <number> | increase volume | decrease brightness | mute | turn on dark mode | take a screenshot | type <text> in notepad | set a timer for <number> minutes',
   'Examples:',
   'opn crome n serch cricket scor => search for cricket score in chrome',
   'can u put sum lofi songs => play lofi songs on youtube',
@@ -465,7 +522,7 @@ export const REWRITE_PROMPT = [
   'what is a binary tree => CHAT'
 ].join('\n');
 
-const ACTION_HINT = /\b(?:op[a-z]{0,2}n|launch|start|run|play|put|search|serch|seach|find|show|close|set|turn|make|switch|mute|volume|sound|bright\w*|brihgt\w*|dim|screen|window|tab|chat|video|vid|song|music|youtube|yt|chrome|crome|edge|browser|app|code|claude|claud|note\w*|type|timer|remind|terminal|folder|settings|wifi|bluetooth|dark|light|watch|want|need|go|fire|pull|bring|let'?s|please|pls|can\s+(?:you|u)|gmail|mail|calculator|notepad|louder|quieter)\b/i;
+const ACTION_HINT = /\b(?:op[a-z]{0,2}n|launch|start|run|play|put|search|serch|seach|find|show|close|set|turn|make|switch|mute|volume|sound|bright\w*|brihgt\w*|dim|screen|window|tab|chat|video|vid|song|music|youtube|yt|chrome|crome|edge|browser|app|code|claude|claud|note\w*|type|timer|remind|terminal|folder|settings|wifi|bluetooth|dark|light|quit|minimi[sz]e|switch|folder|file|watch|want|need|go|fire|pull|bring|let'?s|please|pls|can\s+(?:you|u)|gmail|mail|calculator|notepad|louder|quieter)\b/i;
 
 // Common misspellings of command words. Text to be typed or quoted is left alone.
 const TYPOS: Record<string, string> = { opn: 'open', serach: 'search', seach: 'search', crome: 'chrome', chorme: 'chrome', cpde: 'code', claud: 'claude', cluade: 'claude', chatgtp: 'chatgpt', vid: 'video', vids: 'videos',

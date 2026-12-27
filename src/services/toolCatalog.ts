@@ -62,6 +62,30 @@ export const TOOL_CATALOG: ToolSchema[] = [
     samplePrompts: ['Open VS Code on the right and YouTube on the left', 'Snap Notepad to the left', 'Play the first video of lofi music']
   },
   {
+    id: 'win.window.control', name: 'Close or switch apps', category: 'Windows Apps',
+    description: 'Closes, minimizes or switches to an open app. Closing asks the app normally.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'app',type:'string',required:true,description:'App name'}],
+    samplePrompts: ['Close Notepad', 'Minimize Chrome', 'Switch to VS Code']
+  },
+  {
+    id: 'win.folder.create', name: 'Create a folder', category: 'Windows Apps',
+    description: 'Makes a new folder in your own folders. Nothing is overwritten.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'name',type:'string',required:true,description:'Folder name'}],
+    samplePrompts: ['Create a folder called Projects in Documents']
+  },
+  {
+    id: 'win.folder.open', name: 'Open a folder', category: 'Windows Apps',
+    description: 'Finds a folder by name in your own folders and opens it.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'name',type:'string',required:true,description:'Folder name'}],
+    samplePrompts: ['Open my Projects folder']
+  },
+  {
+    id: 'win.files.find', name: 'Find a file', category: 'Windows Apps',
+    description: 'Finds files by name in your own folders. Contents are not read.',
+    permissionsRequired: ['Local Windows access'], parameters: [{name:'query',type:'string',required:true,description:'Part of the file name'}],
+    samplePrompts: ['Find my resume pdf']
+  },
+  {
     id: 'win.type.text', name: 'Type into an app', category: 'Windows Apps',
     description: 'Types your words into an installed app without pressing Enter. Terminals are refused.',
     permissionsRequired: ['Local Windows access'], parameters: [{name:'text',type:'string',required:true,description:'Words to type'}],

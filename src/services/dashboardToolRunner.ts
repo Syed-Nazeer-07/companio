@@ -9,7 +9,7 @@ const CHAT_ONLY = new Set([
   'win.recyclebin.empty', 'win.clipboard.clear', 'win.system.lock',
   'win.screenshot', 'win.clipboard.read', 'browser.close_tab', 'win.calculator.close',
   'win.apps.open_installed', 'win.windows.list', 'win.windows.focus', 'win.clipboard.write', 'win.textfile.create', 'win.textfile.open',
-  'win.layout.place', 'win.type.text'
+  'win.layout.place', 'win.type.text', 'win.window.control', 'win.folder.create', 'win.folder.open', 'win.files.find'
 ]);
 
 export function isChatOnly(toolId: string): boolean {

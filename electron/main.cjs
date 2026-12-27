@@ -18,7 +18,7 @@ const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
 const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('./automation/browserInteraction.cjs');
 const { DesktopWorkflow, NEW_TOOLS } = require('./automation/desktopWorkflow.cjs');
-const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target), openUrl: url => defaultBrowser.open(url), openInBrowser: (url, browser) => winAppsController.openInBrowser(url, browser) });
+const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target), openUrl: url => defaultBrowser.open(url), openInBrowser: (url, browser) => winAppsController.openInBrowser(url, browser), getPath: name => app.getPath(name), reveal: target => shell.showItemInFolder(target) });
 const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');

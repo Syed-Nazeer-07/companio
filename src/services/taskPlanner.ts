@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos, parseResultPick, lastVideoSearch } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -207,6 +207,8 @@ export class TaskPlanner {
     if (!steps.length || steps.length > 8) return null;
     // A model may invent text to type; typing happens only when the user asked for it.
     if (steps.some(step => step.tool === 'win.type.text') && !/\b(?:type|write)\b/i.test(query)) return null;
+    // Likewise nothing is closed unless the words for it were said.
+    if (steps.some(step => step.params?.action === 'close') && !/\b(?:close|quit|exit|shut)\b/i.test(query)) return null;
     return { ...this.buildApprovedActionPlan(query, 'plan_' + Date.now() + '_understood', 'builtin_sequence', steps, 'happy', 'managed_local'), understood: commands.join(', ') };
   }
 
@@ -306,6 +308,20 @@ export class TaskPlanner {
         finalMessage: saved.length ? 'Which workspace? You have ' + saved.map(item => '“' + item.name + '”').join(', ') + '.'
           : 'You have no workspaces yet. Make one on the Workspaces page, then ask me to launch it.'
       };
+    }
+
+    const pick = parseResultPick(rawCommand);
+    if (pick !== null && typeof dbService?.getMessages === 'function') {
+      const done = dbService.getMessages()
+        .filter((message: any) => message.taskPlan && (message.threadId || '') === (dbService.currentThreadId?.() || ''))
+        .flatMap((message: any) => message.taskPlan.steps);
+      const last = lastVideoSearch(done);
+      if (last) {
+        const number = String(Math.min(10, pick === 'next' ? last.pick + 1 : pick));
+        return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', [{ tool: 'win.layout.place',
+          params: { kind: 'video', target: last.target, position: 'any', browser: 'default', pick: number },
+          description: 'Play video number ' + number + ' for “' + last.target + '”' }], 'happy');
+      }
     }
 
     // Window layouts, typing, first results and named browsers.

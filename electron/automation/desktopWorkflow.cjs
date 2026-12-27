@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { runPowerShell } = require('./psHelper.cjs');
 const { SKILL_TOOLS, DesktopSkills, validateSkill, describeSkill } = require('./desktopSkills.cjs');
+const { FileSkills, PLACES, folderNameProblem } = require('./fileSkills.cjs');
 
-const LIMITS = { app: 120, title: 240, name: 100, text: 8000 };
+const LIMITS = { app: 120, title: 240, name: 100, text: 8000, place: 20, query: 120 };
 const bad = error => ({ success: false, verified: false, error });
 const verified = (message, data = {}) => ({ success: true, verified: true, message, ...data });
 const handoff = message => verified(message, { handoffOnly: true, verificationScope: 'windows-launch-handoff' });
@@ -22,6 +23,9 @@ const NEW_TOOLS = Object.freeze({
   'win.clipboard.write': ['text'],
   'win.textfile.create': ['name', 'text'],
   'win.textfile.open': ['name'],
+  'win.folder.create': ['name', 'place'],
+  'win.folder.open': ['name'],
+  'win.files.find': ['query'],
   ...SKILL_TOOLS
 });
 
@@ -39,6 +43,12 @@ function validateDesktopWorkflow(tool, input) {
       return bad('Invalid ' + key + '.');
     }
     params[key] = key === 'text' ? value : value.trim();
+  }
+  if (tool === 'win.folder.create' || tool === 'win.folder.open') {
+    const problem = folderNameProblem(params.name);
+    if (problem) return bad(problem);
+    if (params.place && !PLACES.includes(params.place)) return bad('Folders can be made in ' + PLACES.join(', ') + '.');
+    return { success: true, toolName: tool, params };
   }
   if (params.name && (!/^[a-z0-9][a-z0-9 _.-]{0,94}\.txt$/i.test(params.name) ||
       /\.\.|[. ]\.txt$/i.test(params.name) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(params.name))) {
@@ -79,6 +89,9 @@ function describeDesktopWorkflow(tool, p) {
   switch (tool) {
     case 'win.apps.list': return 'List installed Start menu apps';
     case 'win.apps.open_installed': return 'Open installed app: ' + p.app;
+    case 'win.folder.create': return 'Create the folder ' + p.name + ' in ' + p.place;
+    case 'win.folder.open': return 'Open the folder ' + p.name;
+    case 'win.files.find': return 'Find files named ' + p.query;
     case 'win.windows.list': return 'List open application windows';
     case 'win.windows.focus': return 'Switch to window: ' + p.title;
     case 'win.clipboard.write': return 'Replace clipboard with ' + p.text.length + ' characters';
@@ -95,7 +108,8 @@ const WEBSITES = Object.freeze({
 });
 
 class DesktopWorkflow {
-  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, openInBrowser, search, selfPid = process.pid } = {}) {
+  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, openInBrowser, search, getPath, reveal, selfPid = process.pid } = {}) {
+    this.files = new FileSkills({ getPath, openPath, reveal });
     this.openUrl = openUrl;
     this.skills = new DesktopSkills({ execute, openUrl, openInBrowser, search, selfPid, findApp: name => this.findApp(name) });
     this.execute = execute;
@@ -247,6 +261,10 @@ class DesktopWorkflow {
     const p = check.params;
     try {
       switch (tool) {
+        case 'win.folder.create': return this.files.createFolder(p.name, p.place);
+        case 'win.folder.open': return await this.files.openFolder(p.name);
+        case 'win.files.find': return await this.files.findFiles(p.query);
+        case 'win.window.control':
         case 'win.layout.place':
         case 'win.type.text': return await this.skills.run(tool, p);
         case 'win.apps.list': return await this.listApps();
