@@ -50,7 +50,7 @@ class UIAInteraction {
     const { controls } = await this.request({ mode: 'scan', window: target.windowTitle, target });
     this.guard(target);
     if (!Array.isArray(controls)) throw Error('Could not inspect controls.');
-    return controls.filter(permittedControl).slice(0,24);
+    return controls.filter(permittedControl).slice(0,60); // Calculator's digits come after some 30 other buttons.
   }
   async run(tool, params, confirm) {
     try {

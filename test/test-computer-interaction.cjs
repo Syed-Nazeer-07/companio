@@ -215,3 +215,12 @@ test('real controlled Edge fills, clicks, rejects detached controls, and blocks 
     assert.equal((await interaction.run('browser.interact.inspect',{},allow)).success,false);
   } finally { if(interaction)await interaction.clear();if(browser)await browser.close();server.close(); }
 });
+
+test("an app window lists enough buttons for Calculator's digits, and Settings stays blocked", async () => {
+  const controls = Array.from({ length: 45 }, (_, i) => ({ name: 'Key ' + i, role: 'Button', runtime: String(i), ops: ['click'] }));
+  const open = processName => new UIAInteraction({ status: () => ({ enabled: true, excludedApps: [] }),
+    runner: async r => (r.mode === 'target' ? { target: { id: 1, handle: '2', windowTitle: 'Calculator', processName } } : { controls }) })
+    .run('win.uia.inspect', { window: 'Calculator' }, async () => true);
+  assert.match((await open('CalculatorApp')).message, /45\. Key 44/);
+  assert.equal((await open('SystemSettings')).success, false);
+});

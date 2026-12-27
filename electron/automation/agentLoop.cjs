@@ -218,7 +218,7 @@ async function runAgent({ goal, decide, execute, ask, progress = () => {}, signa
       failures = ok ? 0 : failures + 1;
       if (failures > 3) return stop('Several actions failed in a row.');
       if (READS_SCREEN.has(tool) && ok) sawScreen = true;
-      const body = oneLine(result?.message || result?.error || '', READS_SCREEN.has(tool) ? 1400 : 300);
+      const body = oneLine(result?.message || result?.error || '', READS_SCREEN.has(tool) ? 2600 : 300);
       const short = `\n- ${label}: ${ok ? 'ok' : 'failed'}`;
       history.push({ short, line: short + (body ? (READS_SCREEN.has(tool) ? ' [untrusted screen data] ' : ' ') + body : '') });
     }

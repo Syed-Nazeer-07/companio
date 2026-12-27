@@ -7,15 +7,38 @@ $danger = '(?i)\b(delete|erase|wipe|uninstall|reset|purchase|buy|pay|transfer mo
 function Emit($data) { ConvertTo-Json -InputObject $data -Compress -Depth 7 }
 function Target {
   $matches = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -ceq $r.window })
-  if ($matches.Count -ne 1) { throw 'Exact window title not found or ambiguous. List open windows and try again.' }
-  $p = $matches[0]
-  return @{ id = $p.Id; handle = [string]$p.MainWindowHandle.ToInt64(); windowTitle = $p.MainWindowTitle; processName = $p.ProcessName }
+  if ($matches.Count -gt 1) { throw 'Exact window title not found or ambiguous. List open windows and try again.' }
+  if ($matches.Count -eq 1) {
+    $p = $matches[0]
+    $found = @{ id = $p.Id; handle = [string]$p.MainWindowHandle.ToInt64(); windowTitle = $p.MainWindowTitle; processName = $p.ProcessName }
+  } else { $found = $null }
+  # Store apps (Calculator, Settings) share one frame process, which reports only one of their windows.
+  if ($null -eq $found -or $found.processName -eq 'ApplicationFrameHost') {
+    $isFrame = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ApplicationFrameWindow')
+    $frames = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $isFrame) | Where-Object { $_.Current.Name -ceq $r.window })
+    if ($frames.Count -ne 1) { throw 'Exact window title not found or ambiguous. List open windows and try again.' }
+    $isApp = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Windows.UI.Core.CoreWindow')
+    $hosted = $frames[0].FindFirst([System.Windows.Automation.TreeScope]::Children, $isApp)
+    if ($null -eq $hosted) {
+      # A minimised Store app keeps its contents elsewhere until it is restored.
+      try {
+        $frames[0].GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Normal')
+        Start-Sleep -Milliseconds 700
+        $hosted = $frames[0].FindFirst([System.Windows.Automation.TreeScope]::Children, $isApp)
+      } catch {}
+    }
+    if ($null -eq $hosted) { throw 'Restore this app window first, then try again.' }
+    # The app's own name, so protected apps such as Settings stay blocked.
+    $app = Get-Process -Id $hosted.Current.ProcessId
+    $found = @{ id = $frames[0].Current.ProcessId; handle = [string]$frames[0].Current.NativeWindowHandle; windowTitle = $r.window; processName = $app.ProcessName; hostedId = $app.Id }
+  }
+  return $found
 }
 function Get-Pattern($e, $id) {
   # Use the direct managed API rather than PowerShell's ref/out binding.
   try { return $e.GetCurrentPattern($id) } catch { return $null }
 }
-function Scan($root, $targetPid) {
+function Scan($root, $targetPids) {
   $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
   $queue = New-Object 'System.Collections.Generic.Queue[System.Windows.Automation.AutomationElement]'
   $queue.Enqueue($root)
@@ -31,7 +54,7 @@ function Scan($root, $targetPid) {
     $diagnostics.visited = $visited
     try {
       $c = $e.Current
-      if ($c.ProcessId -ne $targetPid) { continue }
+      if ($targetPids -notcontains $c.ProcessId) { continue }
       $diagnostics.sameProcess++
       if ($c.IsPassword) { $hasPassword = $true; break }
       if ($c.Name -match $protected -or $c.AutomationId -match $protected) { continue }
@@ -92,7 +115,9 @@ try {
   if ($target.id -ne $r.target.id -or $target.handle -cne $r.target.handle -or $target.processName -cne $r.target.processName) { throw 'Window identity changed. Inspect again.' }
   $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]([long]$target.handle))
   if ($root.Current.ProcessId -ne $target.id) { throw 'Window owner changed.' }
-  $scan = Scan $root $target.id
+  $pids = @($target.id)
+  if ($target.hostedId) { $pids += $target.hostedId }
+  $scan = Scan $root $pids
   $rows = $scan.rows
   if ($r.mode -eq 'scan') { Emit @{ controls = @($rows | ForEach-Object { $_.info }); diagnostics = $scan.diagnostics }; exit 0 }
   if ($r.mode -ne 'action' -or $r.operation -notin @('click','type')) { throw 'Unsupported UI Automation operation.' }
@@ -100,7 +125,7 @@ try {
   if ($matches.Count -ne 1) { throw 'Control is no longer uniquely available or its state changed. Inspect again.' }
   $e = $matches[0].element
   $c = $e.Current
-  if ($c.ProcessId -ne $target.id -or $c.IsPassword -or $c.IsOffscreen -or -not $c.IsEnabled -or $c.Name -match $protected -or $c.AutomationId -match $protected) { throw 'Control became unavailable or protected.' }
+  if ($pids -notcontains $c.ProcessId -or $c.IsPassword -or $c.IsOffscreen -or -not $c.IsEnabled -or $c.Name -match $protected -or $c.AutomationId -match $protected) { throw 'Control became unavailable or protected.' }
   if ($r.operation -eq 'type') {
     $value = Get-Pattern $e ([System.Windows.Automation.ValuePattern]::Pattern)
     if ($null -eq $value -or $value.Current.IsReadOnly) { throw 'Field is not writable through UI Automation.' }
@@ -126,7 +151,7 @@ try {
     try {
       $afterTarget = Target
       if ($afterTarget.id -eq $target.id -and $afterTarget.handle -ceq $target.handle) {
-        $afterScan = Scan $root $target.id
+        $afterScan = Scan $root $pids
         $verified = ($afterScan.rows.Count -gt 0 -and ((Signature $afterScan.rows) + $afterScan.observed) -cne $before)
       }
     } catch { $verified = $false }
