@@ -794,7 +794,7 @@ async function dispatchTool(event, toolName, params, review) {
     case 'win.snipping.launch':
       return await winAppsController.launchSnippingTool();
     case 'win.terminal.launch':
-      return await winAppsController.launchTerminal();
+      return await winAppsController.launchTerminal(params?.program);
     case 'win.cmd.launch':
       return await winAppsController.launchCmd();
     case 'win.powershell.launch':

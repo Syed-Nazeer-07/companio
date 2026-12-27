@@ -1,7 +1,7 @@
 import { TaskPlan, TaskStep, AiConfig } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
-import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock } from './webCommandParser';
+import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos } from './webCommandParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -166,12 +166,47 @@ export class TaskPlanner {
     aiConfig?: AiConfig,
     planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
   ): Promise<TaskPlan> {
+    const understood = await this.understand(query, aiConfig, planOptions?.attachScreenContext).catch(() => null);
+    if (understood) return understood;
     const plan = await this.planTaskUnchecked(query, aiConfig, planOptions);
     if (plan.steps.length === 0 && plan.source !== 'builtin' && isCommandRequest(normalizeCommandInput(query).normalized)
         && claimsAction(plan.finalMessage)) {
       return { ...plan, finalMessage: "I haven't done that. I can't carry out this request yet, so nothing on your PC changed." };
     }
     return plan;
+  }
+
+  // When the built-in rules can't place a request (typos, loose wording, "that one"),
+  // the on-device model rewrites it into plain commands and the same rules plan those.
+  private async understand(query: string, aiConfig?: AiConfig, attachScreen?: boolean): Promise<TaskPlan | null> {
+    const provider = aiConfig?.provider;
+    if (provider !== 'auto' && provider !== 'managed_local') return null;
+    if (attachScreen || !mayBeRequest(query) || detectBlockedOrInjectedQuery(query) || detectUnsupportedRequest(query)) return null;
+    if (typeof desktopBridge.chatManagedAi !== 'function' || typeof desktopBridge.getManagedAiStatus !== 'function') return null;
+    const rules = { ...aiConfig, provider: 'rules' } as unknown as AiConfig;
+    const direct = await this.planTaskUnchecked(query, rules).catch(() => null);
+    // "open it in chrome" needs the earlier message, which the rules never see.
+    if (direct?.steps.length && !/\b(?:it|that one|the same)\b/i.test(query)) return null;
+    if (!(await desktopBridge.getManagedAiStatus())?.ready) return null;
+    const earlier = (typeof dbService?.getMessages === 'function' ? dbService.getMessages() : [])
+      .filter((message: any) => message.sender === 'user' && message.content !== query
+        && (message.threadId || '') === (dbService.currentThreadId?.() || '') && Date.now() - message.timestamp < 600000)
+      .slice(-3).map((message: any) => String(message.content).slice(0, 120));
+    const answer = await desktopBridge.chatManagedAi({
+      prompt: (earlier.length ? 'earlier: ' + earlier.join(' ; ') + ' | ' : '') + 'message: ' + fixTypos(query) + ' =>',
+      systemPrompt: REWRITE_PROMPT, temperature: 0, maxTokens: 80
+    });
+    if (!answer?.success) return null;
+    const steps: TaskStep[] = [];
+    for (const command of rewriteCommands(String(answer.reply || ''))) {
+      const part = await this.planTaskUnchecked(command, rules).catch(() => null);
+      if (!part?.steps.length) return null;
+      steps.push(...part.steps);
+    }
+    if (!steps.length || steps.length > 8) return null;
+    // A model may invent text to type; typing happens only when the user asked for it.
+    if (steps.some(step => step.tool === 'win.type.text') && !/\b(?:type|write)\b/i.test(query)) return null;
+    return this.buildApprovedActionPlan(query, 'plan_' + Date.now() + '_understood', 'builtin_sequence', steps, 'happy', 'managed_local');
   }
 
   private async planTaskUnchecked(
@@ -273,13 +308,14 @@ export class TaskPlanner {
     }
 
     // Window layouts, typing, first results and named browsers.
-    const skill = parseSkillRequest(rawCommand);
+    const tidy = fixTypos(rawCommand);
+    const skill = parseSkillRequest(tidy);
     if (skill) return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', skill, 'happy');
 
     // Several requests in one message: plan each as if it were sent alone, all or nothing.
     let notUnderstood = '';
-    const clauses = splitRequests(rawCommand);
-    if (clauses.length > 1 && !parseNamedBrowserOpen(rawCommand)) {
+    const clauses = splitRequests(tidy);
+    if (clauses.length > 1 && !parseNamedBrowserOpen(tidy)) {
       const combined: TaskStep[] = [];
       for (const clause of clauses) {
         // Built-in rules only, so no model has to guess a part.
@@ -1567,8 +1603,8 @@ export class TaskPlanner {
         };
       }
       // "open <anything else>" means an installed app, matched against the Start menu.
-      if (/^(?:open|launch|start)\s+\S/i.test(rawCommand)) {
-        const app = await desktopBridge.planOfflineSequence({ query: rawCommand });
+      if (/^(?:open|launch|start)\s+\S/i.test(tidy)) {
+        const app = await desktopBridge.planOfflineSequence({ query: tidy });
         if (app?.success && app.steps?.length && app.requiresConfirmation === true) {
           return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', app.steps, 'happy');
         }

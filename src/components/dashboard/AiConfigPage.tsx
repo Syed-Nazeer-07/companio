@@ -424,7 +424,10 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
       ];
 
   const hw = managedStatus?.hardware || {};
-  const operation = managedStatus?.operation || managedProgress?.operation || {
+  // The status is a snapshot; live progress is newer. Show whichever was updated last.
+  const reported = [managedProgress?.operation, managedStatus?.operation].filter(Boolean)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  const operation = reported || {
     active: false,
     status: 'idle',
     pausable: false,

@@ -392,7 +392,11 @@ Test-Path -LiteralPath ${quotePowerShell(fullPath)}
   }
 
   // Launch Windows Terminal
-  async launchTerminal() {
+  async launchTerminal(program) {
+    // A fixed list: nothing the user says becomes a shell command.
+    if (['agy', 'claude', 'codex', 'gemini'].includes(program)) {
+      return this.sendLaunchRequest(`$a=@('powershell.exe','-NoExit','-Command','${program}'); try { Start-Process "wt.exe" -ArgumentList $a -ErrorAction Stop } catch { Start-Process "powershell.exe" -ArgumentList $a[1..3] -ErrorAction Stop }`, `${program} in a terminal`);
+    }
     return this.sendLaunchRequest('try { Start-Process "wt.exe" -ErrorAction Stop } catch { Start-Process "powershell.exe" -ErrorAction Stop }','Windows Terminal (PowerShell fallback)');
   }
 

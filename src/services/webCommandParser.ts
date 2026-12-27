@@ -237,7 +237,7 @@ function youtubeItem(query: string, playlist = false): SkillStep | null {
   const wanted = query.replace(/^(?:the\s+)?(?:first|top)\s+(?:video|playlist|result)\s+(?:of|for|from|about|on)\s+/i, '')
     .replace(/^(?:the|a|an)\s+/i, '');
   const isList = playlist || /\bplaylist\b/i.test(query);
-  const cleaned = wanted.replace(/\s+playlist$/i, '').trim();
+  const cleaned = wanted.replace(/\s+playlist$/i, '').replace(/\s+(?:yt|youtube)\b/gi, '').trim();
   if (!cleaned || cleaned.length > 200 || /^(?:my|the|this|that|it)$/i.test(cleaned)) return null;
   return place(isList ? 'playlist' : 'video', cleaned);
 }
@@ -413,6 +413,8 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (!raw || raw.length > 2100) return null;
   const typed = parseTyping(raw);
   if (typed) return [typed];
+  const assistant = parseAssistantRequest(raw);
+  if (assistant) return [assistant];
   const text = raw.replace(/[.!?]+$/, '').trim()
     .replace(/\bon\s+(?:your|my|the)\s+(youtube|yt)\b/gi, 'on $1')
     .replace(/\s+and\s+that$/i, '');
@@ -425,6 +427,68 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (search) return [search];
   const video = parseYoutubePlay(text);
   return video ? [video] : null;
+}
+
+// "open a new Claude chat" and "open agy in terminal".
+function parseAssistantRequest(raw: string): SkillStep | null {
+  const text = raw.replace(/[.!?]+$/, '').trim();
+  const chat = text.match(/^(?:open|start|create|launch)\s+(?:a\s+)?new\s+(claude|chatgpt|chat gpt|gemini)\s+(?:chat|conversation)$/i)
+    || text.match(/^(?:open|start|create)\s+(?:a\s+)?new\s+chat\s+(?:in|on|with)\s+(claude|chatgpt|chat gpt|gemini)$/i);
+  if (chat) {
+    const name = chat[1].toLowerCase().replace(' ', '');
+    const url = name === 'claude' ? 'https://claude.ai/new' : name === 'gemini' ? 'https://gemini.google.com/app' : 'https://chatgpt.com/';
+    return { tool: 'browser.open_url', params: { url }, description: 'Start a new ' + chat[1] + ' chat' };
+  }
+  const run = text.match(/^(?:open|run|start|launch)\s+(agy|antigravity cli|claude code|claude|codex|gemini)\s+(?:in|on)\s+(?:the\s+|a\s+)?(?:terminal|powershell)$/i);
+  if (!run) return null;
+  const said = run[1].toLowerCase();
+  const program = said === 'antigravity cli' ? 'agy' : said === 'claude code' ? 'claude' : said;
+  return { tool: 'win.terminal.launch', params: { program }, description: 'Start ' + program + ' in a terminal' };
+}
+
+// Turning loose wording into the plain commands above is the local model's job.
+export const REWRITE_PROMPT = [
+  'You turn a message from a Windows user into short commands. Fix spelling mistakes. Use the earlier messages to work out what "it", "that", "first video" or "again" mean.',
+  'Reply with only the commands, one per line, or with the single word CHAT if the message is a question or small talk.',
+  'Command forms: open <app> | open <app> on the left | open <app> on the right | open claude and chatgpt side by side | open <website> in chrome | search for <words> | search youtube for <words> | play <words> on youtube | open a new claude chat | open <agy|claude|codex|gemini> in terminal | set volume to <number> | set brightness to <number> | increase volume | decrease brightness | mute | turn on dark mode | take a screenshot | type <text> in notepad | set a timer for <number> minutes',
+  'Examples:',
+  'opn crome n serch cricket scor => search for cricket score in chrome',
+  'can u put sum lofi songs => play lofi songs on youtube',
+  'screen is too dim make it brite => increase brightness',
+  'earlier: search youtube for java course | message: open teh first one => play java course on youtube',
+  'too bright, hurts my eyes => decrease brightness',
+  'make it louder => increase volume',
+  'earlier: open claude | message: now put it on chrome => open claude in chrome',
+  'that song was great => CHAT',
+  'open up calc and notepad => open calculator\nopen notepad',
+  'how are you => CHAT',
+  'what is a binary tree => CHAT'
+].join('\n');
+
+const ACTION_HINT = /\b(?:op[a-z]{0,2}n|launch|start|run|play|put|search|serch|seach|find|show|close|set|turn|make|switch|mute|volume|sound|bright\w*|brihgt\w*|dim|screen|window|tab|chat|video|vid|song|music|youtube|yt|chrome|crome|edge|browser|app|code|claude|claud|note\w*|type|timer|remind|terminal|folder|settings|wifi|bluetooth|dark|light|watch|want|need|go|fire|pull|bring|let'?s|please|pls|can\s+(?:you|u)|gmail|mail|calculator|notepad|louder|quieter)\b/i;
+
+// Common misspellings of command words. Text to be typed or quoted is left alone.
+const TYPOS: Record<string, string> = { opn: 'open', serach: 'search', seach: 'search', crome: 'chrome', chorme: 'chrome', cpde: 'code', claud: 'claude', cluade: 'claude', chatgtp: 'chatgpt', vid: 'video', vids: 'videos',
+  crom: 'chrome', lowder: 'louder', lounder: 'louder', gmial: 'gmail', gmai: 'gmail', calcluator: 'calculator', notpad: 'notepad' };
+export function fixTypos(command: string): string {
+  if (/\b(?:type|write|note|remember|copy)\b|["“]/i.test(command)) return command;
+  return command.replace(/\bfire\s+up\b/gi, 'open').replace(/(?<![\w./])[a-z]+(?![\w./])/gi, word => TYPOS[word.toLowerCase()] || word);
+}
+
+// Worth asking the model about? Questions and refusals to act are not.
+export function mayBeRequest(message: string): boolean {
+  const text = message.trim().toLowerCase();
+  if (!text || text.length > 300) return false;
+  if (/^(?:please\s+)?(?:don'?t|do not|never|stop asking)\b/.test(text)) return false;
+  if (/^(?:what|why|who|when|where|how|is|are|am|do|does|did|should|would|explain|tell me|define)\b/.test(text)) return false;
+  return ACTION_HINT.test(text) || /^(?:now|again|also|then|same)\b/.test(text) || /\b(?:it|that|this) (?:in|on|again|too|instead)\b/.test(text);
+}
+
+export function rewriteCommands(reply: string): string[] {
+  const lines = reply.replace(/<think>[\s\S]*?<\/think>/gi, '').split(/\r?\n/)
+    .map(line => line.replace(/^.*=>/, '').replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').replace(/["`]/g, '').trim()).filter(Boolean);
+  if (!lines.length || lines.length > 6 || lines.some(line => /^chat\b/i.test(line) || line.length > 200)) return [];
+  return lines;
 }
 
 // "launch my study workspace" → "study". An empty name means "the only one".

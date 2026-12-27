@@ -17,7 +17,7 @@ export function parseCompanionCommand(input: string): CompanionCommand | null {
   if (/^(?:wake(?:\s+up)?|rise\s+and\s+shine)$/.test(action)) return { kind: 'wake' };
   if (/^(?:(?:close|hide|dismiss|minimize)\s+(?:the\s+)?(?:companion|assistant|companio)|go\s+away|goodbye\s+companio)$/.test(action))
     return { kind: 'hide' };
-  if (/^(?:(?:open|show|summon|activate)\s+(?:the\s+)?(?:companion|assistant|companio)|come\s+back)$/.test(action))
+  if (/^(?:(?:open|show|summon|activate)\s+(?:the\s+)?(?:companion|assistant|companio)(?:\s+(?:app|window))?|come\s+back)$/.test(action))
     return { kind: 'open' };
 
   if (/^(?:open|show)\s+(?:(?:the|my)\s+)?(?:chat|chat panel|chat window|conversation)$/.test(action)) return { kind: 'chat' };

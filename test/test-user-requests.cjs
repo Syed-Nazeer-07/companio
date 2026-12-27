@@ -11,10 +11,9 @@ const offline = require('../electron/automation/localActionPlanner.cjs');
 
 const study = [{ tool: 'win.layout.place', params: { kind: 'app', target: 'Visual Studio Code', position: 'right', browser: 'default' }, description: 'Open VS Code on the right' }];
 const cache = {};
+const bridgeModule = { desktopBridge: { planOfflineSequence: async o => offline.planOfflineSequence({ query: o.query }), listWorkspaces: async () => [{ name: 'Study', steps: study }] } };
 function load(name) {
-  if (name === './desktopBridge') {
-    return { desktopBridge: { planOfflineSequence: async o => offline.planOfflineSequence({ query: o.query }), listWorkspaces: async () => [{ name: 'Study', steps: study }] } };
-  }
+  if (name === './desktopBridge') return bridgeModule;
   if (name === './dbService') return { dbService: {} };
   if (cache[name]) return cache[name];
   const exportsObject = (cache[name] = {});
@@ -67,7 +66,11 @@ const REQUESTS = [
   ['close the calculator', 'win.calculator.close'],
   ['open file explorer and downloads', 'win.explorer.open; win.explorer.open downloads'],
   ['open the camera and take a photo', 'win.camera.launch'],
-  ['can you open youtube and play some music', 'win.layout.place video some music']
+  ['can you open youtube and play some music', 'win.layout.place video some music'],
+  ['open vs code and cpde with harry yt course split screen', 'win.layout.place app vs code left; win.layout.place video code with harry course right'],
+  ['open new claude chat', 'browser.open_url https://claude.ai/new'],
+  ['open agy in terminal', 'win.terminal.launch agy'],
+  ['make my screen a bit brihgter', 'win.brightness.change 15']
 ];
 
 test('every example request plans the expected actions', async () => {
@@ -85,4 +88,24 @@ test('a spoken workspace keeps each thing and its side', () => {
   assert.equal(draft.name, '');
   assert.equal(JSON.stringify(draft.items.map(item => [item.kind, item.target, item.position])),
     JSON.stringify([['app', 'VS Code', 'right'], ['video', 'CS50 course', 'left'], ['app', 'Claude', 'any'], ['app', 'ChatGPT', 'any']]));
+});
+
+test('loose wording is rewritten by the local model and planned by the same rules', async () => {
+  const bridge = load('./desktopBridge').desktopBridge;
+  let reply = '';
+  bridge.getManagedAiStatus = async () => ({ ready: true });
+  bridge.chatManagedAi = async () => ({ success: true, reply });
+  try {
+    reply = 'play relaxing music on youtube';
+    const plan = await planner.planTask('can u put sum relaxing musik', { provider: 'auto' });
+    assert.equal(plan.steps.map(show).join('; '), 'win.layout.place video relaxing music');
+    reply = 'CHAT';
+    assert.equal((await planner.planTask('that video was nice', { provider: 'auto' })).steps.length, 0);
+    // A reply the rules can't read runs nothing.
+    reply = 'format the whole drive';
+    assert.equal((await planner.planTask('pls tidy my pc somehow', { provider: 'auto' })).steps.length, 0);
+  } finally {
+    delete bridge.getManagedAiStatus;
+    delete bridge.chatManagedAi;
+  }
 });

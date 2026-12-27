@@ -85,6 +85,17 @@ function emptyParamsValidator(params) {
   return { ok: true, normalized: {} };
 }
 
+// Only these fixed program names may be started in a terminal, with no arguments.
+const TERMINAL_PROGRAMS = ['agy', 'claude', 'codex', 'gemini'];
+function terminalParamsValidator(params) {
+  const keys = Object.keys(params || {});
+  if (!keys.length) return { ok: true, normalized: {} };
+  if (keys.length === 1 && keys[0] === 'program' && TERMINAL_PROGRAMS.includes(params.program)) {
+    return { ok: true, normalized: { program: params.program } };
+  }
+  return { ok: false, error: 'Only agy, claude, codex or gemini can be started in a terminal.' };
+}
+
 const ACTION_REGISTRY = Object.freeze({
   'win.battery.get': {
     tool: 'win.battery.get',
@@ -244,7 +255,7 @@ const ACTION_REGISTRY = Object.freeze({
   'win.spotify.launch': { tool: 'win.spotify.launch', category: 'apps', permission: 'safe_action', description: 'Launch Spotify', validateParams: emptyParamsValidator },
   'win.camera.launch': { tool: 'win.camera.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Camera', validateParams: emptyParamsValidator },
   'win.cmd.launch': { tool: 'win.cmd.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Command Prompt', validateParams: emptyParamsValidator },
-  'win.terminal.launch': { tool: 'win.terminal.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Terminal', validateParams: emptyParamsValidator },
+  'win.terminal.launch': { tool: 'win.terminal.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Terminal', validateParams: terminalParamsValidator },
   'win.vscode.launch': {
     tool: 'win.vscode.launch',
     category: 'apps',
