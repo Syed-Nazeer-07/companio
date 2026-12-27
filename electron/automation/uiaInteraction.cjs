@@ -21,7 +21,8 @@ function runUIA(request) {
   });
 }
 function permittedControl(c) {
-  return c && typeof c.runtime === 'string' && Array.isArray(c.ops) && c.ops.length &&
+  // Tab headers name the person's other open documents, so they are never listed or sent to an AI.
+  return c && c.role !== 'TabItem' && typeof c.runtime === 'string' && Array.isArray(c.ops) && c.ops.length &&
     !PROTECTED.test(c.name + ' ' + c.automationId);
 }
 function choose(controls, query, op) {

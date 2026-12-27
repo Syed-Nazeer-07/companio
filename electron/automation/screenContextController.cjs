@@ -88,7 +88,9 @@ function sanitizeScreenText(raw, maxLen = 4000) {
     /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
     /\b(?:sk-[A-Za-z0-9_-]{12,}|sk-or-[A-Za-z0-9_-]{10,}|sk-ant-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|gsk_[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g,
     /\b(?:bearer|token|api[_-]?key|secret|password|passwd|pwd)\s*[:=]\s*["']?([^\s"';]{4,})["']?/gi,
-    /\b(?:\d{4}[ -]?){3}\d{4}\b/g
+    /\b(?:\d{4}[ -]?){3}\d{4}\b/g,
+    /npg_[A-Za-z0-9]{8,}/g,
+    /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s"']+/gi
   ];
 
   for (const re of patterns) {

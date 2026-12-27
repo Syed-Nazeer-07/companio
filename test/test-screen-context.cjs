@@ -268,3 +268,18 @@ test('ManagedModelManager catalog includes optional Apache-2.0 smolvlm-500m VLM 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('database passwords and app tab names are kept out of screen text', async () => {
+  const { sanitizeScreenText } = require('../electron/automation/screenContextController.cjs');
+  for (const secret of ['neondb_ownernpg_AbCd1234EfGh', 'postgresql://owner:hunter2pass@db.example.com/app']) {
+    assert.match(sanitizeScreenText(secret, 120).text, /\[REDACTED\]/, secret);
+    assert.doesNotMatch(sanitizeScreenText(secret, 120).text, /AbCd1234|hunter2/);
+  }
+  const { UIAInteraction } = require('../electron/automation/uiaInteraction.cjs');
+  const target = { id: '1', handle: 1, windowTitle: 'Notes - Notepad', processName: 'Notepad' };
+  const controls = [{ name: 'private.txt', role: 'TabItem', runtime: '1', ops: ['click'] }, { name: 'Editor', role: 'Document', runtime: '2', ops: ['type'] }];
+  const uia = new UIAInteraction({ status: () => ({ enabled: true, excludedApps: [] }), runner: async r => (r.mode === 'target' ? { target } : { controls }) });
+  const seen = await uia.run('win.uia.inspect', { window: 'Notes - Notepad' }, async () => true);
+  assert.match(seen.message, /Editor/);
+  assert.doesNotMatch(seen.message, /private\.txt/);
+});
