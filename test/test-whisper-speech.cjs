@@ -226,3 +226,12 @@ test('multilingual ggml model supports auto, hi, and ta without false fallback w
   fs.rmSync(dir, { recursive: true, force: true });
  }
 });
+
+test('sound labels alone are not treated as speech', () => {
+  const { transcriptAnswer } = require('../electron/automation/whisperSpeech.cjs');
+  for (const noise of ['(upbeat music)', '[BLANK_AUDIO]', '*coughs*', '(music) (music)', '[silence].', '♪ ♪']) {
+    assert.equal(transcriptAnswer(noise).silence, true, noise);
+  }
+  assert.equal(transcriptAnswer('play upbeat music').text, 'play upbeat music');
+  assert.equal(transcriptAnswer('(coughs) open notepad').text, '(coughs) open notepad');
+});

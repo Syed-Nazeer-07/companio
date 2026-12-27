@@ -18,12 +18,21 @@ import {
   HardDrive,
   FolderOpen,
   BatteryCharging,
-  Wrench
+  Wrench,
+  ExternalLink
 } from 'lucide-react';
 import { desktopBridge, isNativeDesktop } from '../../services/desktopBridge';
 import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 import { CLOUD_DEFAULT_MODELS } from '../../services/cloudDefaults';
+
+const CLOUD_KEY_PAGES: Partial<Record<string, string>> = {
+  openai: 'https://platform.openai.com/api-keys',
+  gemini: 'https://aistudio.google.com/apikey',
+  anthropic: 'https://platform.claude.com/keys/api-keys',
+  groq: 'https://console.groq.com/keys',
+  openrouter: 'https://openrouter.ai/settings/keys'
+};
 
 const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434/v1';
 
@@ -916,6 +925,15 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
                 className="w-full px-3 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-[var(--studio-ink)] text-xs font-mono"
               />
             </label>
+          )}
+
+          {CLOUD_KEY_PAGES[activeCloudProvider] && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--studio-border)] text-xs text-[var(--studio-muted)]">
+              <span>1. Create a key on the provider's site. 2. Paste it below and save. 3. Press Test AI.</span>
+              <a href={CLOUD_KEY_PAGES[activeCloudProvider]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--studio-accent)] underline">
+                Get your key <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           )}
 
           <form onSubmit={(e) => void handleSaveCloudKey(e)} className="space-y-2 pt-3 border-t border-[var(--studio-border)]">

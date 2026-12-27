@@ -175,3 +175,22 @@ test('cloud defaults are current, shared with the interface, and retired names m
   assert.equal(resolveModel('openai', 'my-own-model'), 'my-own-model');
   assert.equal(resolveModel('custom_openai', 'gpt-4o-mini'), 'gpt-4o-mini');
 });
+
+test('cloud transcription sends the recording to Gemini with the stored key and never echoes it', async () => {
+  const { transcribeCloudAudio } = require('../electron/automation/cloudAiController.cjs');
+  const secretStore = { getKey: provider => (provider === 'gemini' ? 'test-key-123456' : null) };
+  let sent;
+  const ok = await transcribeCloudAudio(new Uint8Array([1, 2, 3]), { secretStore, fetchImpl: async (url, options) => {
+    sent = { url, options };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'open notepad' }] } }] }) };
+  } });
+  assert.deepEqual(ok, { success: true, text: 'open notepad' });
+  assert.match(sent.url, /generativelanguage\.googleapis\.com.*:generateContent$/);
+  assert.equal(sent.options.headers['x-goog-api-key'], 'test-key-123456');
+  assert.equal(JSON.parse(sent.options.body).contents[0].parts[0].inlineData.data, 'AQID');
+  const failed = await transcribeCloudAudio(new Uint8Array([1]), { secretStore, fetchImpl: async () => ({ ok: false, status: 429 }) });
+  assert.equal(failed.success, false);
+  assert.doesNotMatch(failed.error, /test-key/);
+  const none = await transcribeCloudAudio(new Uint8Array([1]), { secretStore: { getKey: () => null } });
+  assert.equal(none.success, false);
+});

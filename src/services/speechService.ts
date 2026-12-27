@@ -24,6 +24,8 @@ export interface SpeakOptions {
 
 export interface StartListeningOptions {
   pauseToleranceMs?: number;
+  /** Send this push-to-talk recording to Gemini for transcription. Opt-in. */
+  cloudTranscription?: boolean;
   deviceId?: string;
 }
 
@@ -187,11 +189,13 @@ export class SpeechService {
         if (!active()) return;
         if (this.whisperCapture === capture) this.whisperCapture = null;
         this.whisperTranscribing = true;
-        onInterim('Transcribing locally with Whisper…');
+        onInterim(listenOptions.cloudTranscription ? 'Transcribing with Gemini…' : 'Transcribing locally with Whisper…');
         const whisperLang = mapLocaleToWhisperLanguage(recognitionLanguage);
-        const result = whisperLang === 'en'
-          ? await desktopBridge.transcribeWithWhisper(wav)
-          : await desktopBridge.transcribeWithWhisper(wav, whisperLang);
+        const result = listenOptions.cloudTranscription
+          ? await desktopBridge.transcribeWithWhisper(wav, whisperLang, true)
+          : whisperLang === 'en'
+            ? await desktopBridge.transcribeWithWhisper(wav)
+            : await desktopBridge.transcribeWithWhisper(wav, whisperLang);
         if (!active()) return;
         if (result.success && result.text?.trim()) {
           complete('result', result.text, { language: result.language, warning: result.warning });

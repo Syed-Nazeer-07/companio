@@ -49,7 +49,8 @@ function freePort() {
 
 function transcriptAnswer(value) {
   const transcript = String(value).replace(/\s+/g, ' ').trim();
-  if (!transcript || /^\[(?:blank_audio|silence|music|noise)\]$/i.test(transcript)) return { success: true, silence: true, text: '' };
+  // A reply made only of sound labels, such as "(upbeat music)" or "[BLANK_AUDIO]", is not speech.
+  if (!transcript.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[\s.,!?\u2026\u266a\u266b-]+/g, '')) return { success: true, silence: true, text: '' };
   if (transcript.length > MAX_TRANSCRIPT) throw Error('Whisper returned an unexpectedly long transcript.');
   return { success: true, text: transcript };
 }
@@ -361,7 +362,7 @@ class WhisperSpeechController {
           try {
             const value=this.fileSystem.readFileSync(output+'.txt','utf8').trim();
             const transcript=value.replace(/\s+/g,' ').trim();
-            if(!transcript || /^\[(?:blank_audio|silence|music|noise)\]$/i.test(transcript)){
+            if(transcriptAnswer(transcript.slice(0,MAX_TRANSCRIPT)).silence){
               finish({success:true,silence:true,text:''});return;
             }
             if(transcript.length>MAX_TRANSCRIPT) throw Error('Whisper returned an unexpectedly long transcript.');
@@ -397,4 +398,4 @@ class WhisperSpeechController {
     return {success:true,cancelled:true};
   }
 }
-module.exports={WhisperSpeechController,audioContext,validateWave,safeSelection,computeWhisperThreads,isMultilingualModelFile,MAX_WAV_BYTES};
+module.exports={WhisperSpeechController,transcriptAnswer,audioContext,validateWave,safeSelection,computeWhisperThreads,isMultilingualModelFile,MAX_WAV_BYTES};

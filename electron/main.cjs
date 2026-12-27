@@ -22,7 +22,7 @@ const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.ge
 const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');
-const { WhisperSpeechController } = require('./automation/whisperSpeech.cjs');
+const { WhisperSpeechController, validateWave, transcriptAnswer } = require('./automation/whisperSpeech.cjs');
 const { WhisperModelInstaller } = require('./automation/whisperModelInstaller.cjs');
 const { WhisperBinaryInstaller } = require('./automation/whisperBinaryInstaller.cjs');
 const localAiController = require('./automation/localAiController.cjs');
@@ -1507,11 +1507,19 @@ secureHandle('whisper-choose-file', async (event, kind) => {
   if (result.canceled || !result.filePaths?.length) return { success: false, cancelled: true };
   return whisperSpeech.choose(kind, result.filePaths[0]);
 });
-secureHandle('whisper-transcribe', (_event, wav, language = 'en') => {
+let speechRequest = 0;
+secureHandle('whisper-transcribe', async (_event, wav, language = 'en', useCloud = false) => {
   const allowedLang = ['en', 'auto', 'hi', 'ta'].includes(language) ? language : 'en';
-  return whisperSpeech.transcribe(wav, allowedLang);
+  if (useCloud !== true) return whisperSpeech.transcribe(wav, allowedLang);
+  const request = ++speechRequest;
+  validateWave(wav);
+  const cloud = await cloudAiController.transcribeCloudAudio(wav, { secretStore });
+  if (request !== speechRequest) return { success: false, cancelled: true };
+  if (cloud.success) return { ...transcriptAnswer(cloud.text), language: allowedLang };
+  const local = await whisperSpeech.transcribe(wav, allowedLang);
+  return local.success ? { ...local, warning: 'Gemini could not transcribe, so this was heard on your PC. ' + cloud.error } : local;
 });
-secureHandle('whisper-cancel', () => whisperSpeech.cancel());
+secureHandle('whisper-cancel', () => { speechRequest++; return whisperSpeech.cancel(); });
 secureHandle('whisper-warm', () => whisperSpeech.warm());
 
 // Privacy-first on-demand screen context (disabled by default until explicitly enabled in Settings)

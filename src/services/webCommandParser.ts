@@ -427,8 +427,18 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (site) return [site];
   const search = parseBrowserSearch(text);
   if (search) return [search];
+  const live = parseLiveStream(text);
+  if (live) return [live];
   const video = parseYoutubePlay(text);
   return video ? [video] : null;
+}
+
+// "open ishowspeed live stream": YouTube's live-only results for that name.
+function parseLiveStream(text: string): SkillStep | null {
+  const match = text.replace(/[.!?]+$/, '').match(/^(?:open|watch|play|show)\s+(?:the\s+)?(.+?)(?:'s)?\s+live\s*stream(?:ing)?(?:\s+on\s+(?:youtube|yt))?$/i);
+  const name = match?.[1]?.trim();
+  if (!name || name.length > 100 || startsAnotherStep(name) || /\b(?:twitch|kick|facebook|instagram)\b/i.test(name)) return null;
+  return { tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name) + '&sp=EgJAAQ%253D%253D', browser: 'default' }, description: 'Show ' + name + ' live streams on YouTube' };
 }
 
 const PLACE = '(desktop|documents|downloads|pictures|videos|music)';

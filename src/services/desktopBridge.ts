@@ -53,7 +53,7 @@ interface CompanioDesktopAPI {
   cancelNativeSpeech?: () => Promise<any>;
   getWhisperStatus?: () => Promise<{supported:boolean; arch?:string; configured:boolean; multilingual?:boolean; busy:boolean; executable:string|null; model:string|null; message:string; models?:Array<{id:string;label:string;multilingual:boolean;languages:string[];file:string;minBytes:number;maxBytes:number;installed:boolean;bytes:number}>; binaryDownload?:{downloading:boolean;received:number;total:number};download?:{downloading:boolean;received:number;total:number;id?:string}}>;
   chooseWhisperFile?: (kind:'binary'|'model') => Promise<{success:boolean; cancelled?:boolean; configured?:boolean; error?:string}>;
-  transcribeWithWhisper?: (wav:Uint8Array, language?:string) => Promise<{success:boolean; text?:string; silence?:boolean; cancelled?:boolean; language?:string; warning?:string; error?:string}>;
+  transcribeWithWhisper?: (wav:Uint8Array, language?:string, useCloud?:boolean) => Promise<{success:boolean; text?:string; silence?:boolean; cancelled?:boolean; language?:string; warning?:string; error?:string}>;
   cancelWhisper?: () => Promise<{success:boolean;cancelled:boolean}>;
   warmWhisper?: () => Promise<{success:boolean}>;
   warmManagedAi?: (options: { systemPrompt: string }) => Promise<{success:boolean}>;
@@ -497,9 +497,9 @@ export const desktopBridge = {
     return api?.chooseWhisperFile ? await api.chooseWhisperFile(kind) :
       {success:false,error:'Local Whisper setup requires the Windows desktop app.'};
   },
-  async transcribeWithWhisper(wav:Uint8Array, language?:string) {
+  async transcribeWithWhisper(wav:Uint8Array, language?:string, useCloud?:boolean) {
     const api = getDesktopAPI();
-    return api?.transcribeWithWhisper ? await api.transcribeWithWhisper(wav, language) :
+    return api?.transcribeWithWhisper ? await api.transcribeWithWhisper(wav, language, useCloud) :
       {success:false,error:'Local Whisper requires the Windows desktop app.'};
   },
   async warmWhisper() {

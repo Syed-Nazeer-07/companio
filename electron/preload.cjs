@@ -66,7 +66,7 @@ const desktopAPI = {
   cancelNativeSpeech: () => ipcRenderer.invoke('cancel-native-speech'),
   getWhisperStatus: () => ipcRenderer.invoke('whisper-status'),
   chooseWhisperFile: (kind) => ipcRenderer.invoke('whisper-choose-file', kind),
-  transcribeWithWhisper: (wav, language = 'en') => ipcRenderer.invoke('whisper-transcribe', wav, language),
+  transcribeWithWhisper: (wav, language = 'en', useCloud = false) => ipcRenderer.invoke('whisper-transcribe', wav, language, useCloud),
   cancelWhisper: () => ipcRenderer.invoke('whisper-cancel'),
   warmWhisper: () => ipcRenderer.invoke('whisper-warm'),
   warmManagedAi: (options) => ipcRenderer.invoke('managed-ai-warm', options),

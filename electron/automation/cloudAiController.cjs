@@ -240,6 +240,31 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
   }
 }
 
+// Speech to text with the user's own Gemini key. Used only when they turn it on.
+async function transcribeCloudAudio(wav, { secretStore, fetchImpl = globalThis.fetch } = {}) {
+  let apiKey = null;
+  try {
+    apiKey = secretStore?.getKey('gemini');
+    if (!apiKey) return { success: false, error: 'No Gemini key is saved.' };
+    const data = await fetchCloudJson(
+      `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODELS.gemini}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [
+            { inlineData: { mimeType: 'audio/wav', data: Buffer.from(wav).toString('base64') } },
+            { text: 'Transcribe this voice command word for word. The speaker may have an Indian English accent. Names that may occur: Companio, YouTube, Spotify, ChatGPT, Claude, Gemini, Chrome, Notepad. Reply with only the spoken words, or [silence] if nobody speaks.' }
+          ] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 1024 }
+        })
+      }, 15000, fetchImpl, apiKey);
+    const text = data?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('').trim();
+    return text ? { success: true, text } : { success: false, error: 'Gemini returned no transcript.' };
+  } catch (error) {
+    return { success: false, error: redactSecret(error.message || 'Cloud transcription failed.', apiKey) };
+  }
+}
+
 async function proposeCloudActions(options = {}, { secretStore, fetchImpl = globalThis.fetch } = {}) {
   const provider = typeof options?.provider === 'string' ? options.provider.trim().toLowerCase() : '';
   if (!CLOUD_PROVIDERS.includes(provider)) {
@@ -285,5 +310,6 @@ module.exports = {
   validateCustomHttpsEndpoint,
   chatCloud,
   proposeCloudActions,
-  testCloudConnection
+  testCloudConnection,
+  transcribeCloudAudio
 };

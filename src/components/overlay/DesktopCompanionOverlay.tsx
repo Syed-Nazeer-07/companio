@@ -572,7 +572,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       engineChoice,
       {
         pauseToleranceMs: settings.voice.naturalPauseToleranceMs ?? 1400,
-        deviceId: settings.voice.microphoneDeviceId
+        deviceId: settings.voice.microphoneDeviceId,
+        cloudTranscription: settings.voice.cloudTranscription === true
       }
     );
   };

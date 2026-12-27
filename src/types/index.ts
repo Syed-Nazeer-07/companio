@@ -96,6 +96,8 @@ export interface VoiceConfig {
   continuousConversation?: boolean;
   /** Natural pause tolerance in milliseconds before Whisper VAD finalizes speech. */
   naturalPauseToleranceMs?: number;
+  /** Opt-in: push-to-talk audio is transcribed by Gemini with the saved key. Never used for the wake phrase. */
+  cloudTranscription?: boolean;
   /** Optional preferred microphone deviceId. */
   microphoneDeviceId?: string;
   ttsVoice: string;

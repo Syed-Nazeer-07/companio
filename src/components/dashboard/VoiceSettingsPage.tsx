@@ -384,6 +384,19 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
           <div className="divide-y divide-[var(--studio-border)] rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)]">
             <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
               <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Better hearing with Gemini</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Sends each mic recording to Google using your saved Gemini key (add it in Intelligence). Free-tier audio may be used by Google; charges may apply. Falls back to this PC if it fails.</span>
+              </span>
+              <input
+                type="checkbox"
+                aria-label="Better hearing with Gemini"
+                checked={settings.voice.cloudTranscription === true}
+                onChange={(e) => onUpdateSettings({ voice: { ...settings.voice, cloudTranscription: e.target.checked } })}
+                className="h-4 w-4 accent-[var(--studio-accent)]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
+              <span>
                 <span className="block text-sm font-medium text-[var(--studio-ink)]">Listen for "Hey Companio"</span>
                 <span className="block text-xs text-[var(--studio-muted)]">Keeps the microphone on. Speech is checked on this PC with offline Whisper and not saved.</span>
               </span>

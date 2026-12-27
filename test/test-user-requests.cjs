@@ -27,6 +27,7 @@ planner.generateConversationalResponse = async () => '(chat)';
 const show = step => [step.tool, ...Object.values(step.params || {}).filter(v => typeof v !== 'object' && v !== '' && v !== 'default' && v !== 'any')].join(' ');
 
 const REQUESTS = [
+  ['open ishowspeed live stream', 'browser.open_url https://www.youtube.com/results?search_query=ishowspeed&sp=EgJAAQ%253D%253D'],
   ['open camera and calculator and settings', 'win.camera.launch; win.calculator.launch; win.settings.open'],
   ['open notepad', 'win.notepad.launch'],
   ['open vs code', 'win.vscode.launch'],
