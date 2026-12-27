@@ -151,3 +151,29 @@ test('folders are made and files found only inside the user folders', async () =
     assert.equal((await skills.openFolder('projects')).success, true);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('mentioning an app or device in passing runs nothing', async () => {
+  for (const query of ['why is reddit so slow today', 'i love netflix', 'claude is better than chatgpt', 'my notepad file got deleted',
+    'the battery in my remote died', 'find out why my camera is blurry', 'show me how to paint a wall', 'open a bank account',
+    'check if the music festival is cancelled', 'i need to buy a new clock', 'what does mute mean', 'read about the history of steam engines',
+    'get me ideas for a weather app', 'add downloads tracking to my website', 'set the table before dinner',
+    'search for the best volume of a speaker box', 'save money on my wifi bill', 'take a screenshot tool recommendation']) {
+    const plan = await planner.planTask(query).catch(() => ({ steps: [] }));
+    assert.equal(Array.from(plan.steps, step => step.tool).filter(tool => !/search|open_url/.test(tool)).join(' '), '', query);
+  }
+});
+
+test('the built-in commands still match when said in full', () => {
+  const { matchCommandRule } = load('./commandRules');
+  const tools = query => Array.from(matchCommandRule(query)?.steps || [], step => step.tool).join(' ');
+  for (const [query, tool] of [['open reddit', 'browser.reddit.open'], ['netflix', 'browser.netflix.open'], ['open the calculator app', 'win.calculator.launch'],
+    ['launch task manager please', 'win.taskmgr.launch'], ['open downloads', 'win.explorer.open'], ['show my battery level', 'win.battery.get'],
+    ['mute the volume', 'win.volume.mute'], ['unmute', 'win.volume.mute'], ['volume up a bit', 'win.volume.change'], ['set volume to 40%', 'win.volume.set'], ['turn the volume up to 80', 'win.volume.set'], ['minimize the window', 'win.window.minimize'],
+    ['dim the screen', 'win.brightness.change'], ['set brightness to 60', 'win.brightness.set'], ['take a screenshot', 'win.screenshot'],
+    ['lock my pc', 'win.system.lock'], ['turn on bluetooth', 'win.settings.category'], ['check the weather in delhi', 'win.weather.launch'],
+    ['start a 30 minute pomodoro', 'utility.pomodoro.start'], ['play some music', 'win.media.control']]) {
+    assert.equal(tools(query), tool, query);
+  }
+  assert.equal(matchCommandRule('why is reddit so slow'), null);
+  assert.equal(matchCommandRule('wifi'), null);
+});

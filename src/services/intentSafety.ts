@@ -24,12 +24,12 @@ export function isCommandRequest(input: string): boolean {
   // Teaching and explanation requests are not authorization to operate the PC.
   if (/^(?:computer\s+task\b|inspect\s+(?:window|browser)\b|click\s+|type\s+into\s+)/.test(actionable)) return true;
   if (/^(?:show|tell|teach)\s+me\s+(?:how|why|what)\b/.test(actionable)) return false;
-  if (/^(?:open|launch|start|run|browse|search|find|look\s+up|play|watch|listen|pause|resume|mute|unmute|set|change|adjust|configure|optimize|tweak|fix|update|go\s+to|visit|show|take|capture|save|add|remember|note:|read|list|check|get|clear|delete|empty|forget|close|quit|lock|skip|next|stop|turn\s+up|turn\s+down|increase|decrease|raise|lower|dim|calculate)\b/.test(actionable)) {
+  if (/^(?:open|launch|start|run|browse|search|find|look\s+up|play|watch|listen|pause|resume|mute|unmute|set|change|adjust|configure|optimize|tweak|fix|update|go\s+to|visit|show|take|capture|save|add|remember|note:|read|list|check|get|clear|delete|empty|forget|close|quit|minimi[sz]e|lock|skip|next|stop|turn\s+up|turn\s+down|increase|decrease|raise|lower|dim|calculate)\b/.test(actionable)) {
     return true;
   }
 
   // Natural audio / brightness adjustment phrasing ("make volume a little higher", "make screen dimmer")
-  if (/^make\s+(?:the\s+|my\s+)?(?:volume|sound|audio|speakers|screen|display|brightness)\s+/.test(actionable)) {
+  if (/^(?:make|turn)\s+(?:the\s+|my\s+)?(?:volume|sound|audio|speakers|screen|display|brightness)\s+/.test(actionable)) {
     return true;
   }
 
