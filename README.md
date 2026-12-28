@@ -9,6 +9,8 @@
   <a href="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml"><img alt="Main branch CI" src="https://github.com/Syed-Nazeer-07/companio/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
 </div>
 
+[Try the command demo in your browser](https://companio7.vercel.app/#demo) to see the interface before installing. The website illustrates commands. Windows actions run in the desktop app.
+
 ## What you can ask
 
 Press **Ctrl + Shift + Space**, then speak or type.
@@ -36,6 +38,23 @@ Press **Ctrl + Shift + Space**, then speak or type.
 
 > [!IMPORTANT]
 > Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.41), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
+
+<details>
+<summary><strong>Check your download with PowerShell</strong></summary>
+
+Open PowerShell in the folder containing the installer. Run the line for your processor and compare the hash with the SHA-256 digest for that exact file on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.41).
+
+```powershell
+# Snapdragon / Windows on ARM
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.41-arm64.exe'
+
+# Intel / AMD
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.41-x64.exe'
+```
+
+If the values differ, stop and discard the file. A match checks the file against the published release. It does not verify the publisher’s identity. You can also [build from source](#build-from-source).
+
+</details>
 
 ## Workspaces
 
