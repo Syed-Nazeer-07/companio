@@ -149,7 +149,10 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
     }
     apiKey = secretStore.getKey(provider);
     if (!apiKey) {
-      throw new Error(`No encrypted ${provider} API key configured. Save a key in AI Intelligence settings first.`);
+      const other = CLOUD_PROVIDERS.find(p => p !== provider && secretStore.getKey(p));
+      throw new Error(`No encrypted ${provider} API key configured. ` + (other
+        ? `You have a ${other} key saved: choose ${other} in Settings, Intelligence.`
+        : 'Save a key in AI Intelligence settings first.'));
     }
     const model = validateText(resolveModel(provider, options.model), 'model name', 120);
     const prompt = validateText(options.prompt, 'message', 4000);

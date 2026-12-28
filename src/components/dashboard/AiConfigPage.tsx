@@ -598,14 +598,21 @@ export const AiConfigPage: React.FC<Props> = ({ settings, onUpdateSettings }) =>
 
         <button
           type="button"
-          onClick={() => onUpdateSettings({
-            ai: {
-              ...settings.ai,
-              provider: isCloudProvider ? activeCloudProvider : 'openai',
-              model: isCloudProvider ? settings.ai.model : CLOUD_DEFAULT_MODELS.openai,
-              apiKey: ''
-            }
-          })}
+          onClick={() => {
+            // Land on a provider whose key is saved, not on one that cannot work.
+            const hasKey = (p: CloudProviderId) => Boolean(cloudStatus?.providers?.[p]?.configured);
+            const target = hasKey(activeCloudProvider) && isCloudProvider
+              ? activeCloudProvider
+              : CLOUD_PROVIDER_LIST.find(hasKey) ?? activeCloudProvider;
+            onUpdateSettings({
+              ai: {
+                ...settings.ai,
+                provider: target,
+                model: isCloudProvider && target === activeCloudProvider ? settings.ai.model : CLOUD_DEFAULT_MODELS[target],
+                apiKey: ''
+              }
+            });
+          }}
           className={`p-3.5 rounded-xl border cursor-pointer transition-colors text-left ${
             isCloudProvider
               ? 'bg-[var(--studio-accent-soft)] border-[var(--studio-accent)]'

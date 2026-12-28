@@ -809,7 +809,7 @@ async function dispatchTool(event, toolName, params, review) {
     case 'win.edge.launch':
       return await winAppsController.launchEdge();
     case 'win.chrome.launch':
-      return await winAppsController.launchChrome();
+      return params.profile ? await winAppsController.openChromeProfile(params.profile) : await winAppsController.launchChrome();
     case 'win.discord.launch':
       return await winAppsController.launchDiscord();
     case 'win.steam.launch':

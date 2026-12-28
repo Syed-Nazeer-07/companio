@@ -427,10 +427,23 @@ export function parseSkillRequest(command: string): SkillStep[] | null {
   if (site) return [site];
   const search = parseBrowserSearch(text);
   if (search) return [search];
+  const profile = parseChromeProfile(text);
+  if (profile) return [profile];
   const live = parseLiveStream(text);
   if (live) return [live];
   const video = parseYoutubePlay(text);
   return video ? [video] : null;
+}
+
+// "open chrome with nazeer profile", or "sign in to nazeer" at Chrome's profile picker.
+function parseChromeProfile(text: string): SkillStep | null {
+  const request = text.replace(/[.!?]+$/, '').trim();
+  const match = request.match(/^(?:open|launch|start)\s+(?:google\s+)?chrome\s+(?:with|as|using|in)\s+(?:the\s+|my\s+)?(.+?)(?:\s+profile)?$/i)
+    || request.match(/^(?:open|launch|switch\s+to|use)\s+(?:the\s+|my\s+)?(.+?)\s+(?:chrome\s+profile|profile\s+(?:in|on)\s+chrome)$/i)
+    || request.match(/^(?:sign|log)\s*in\s+(?:to|as|with)\s+(?:the\s+|my\s+)?(?!(?:g?mail|google|youtube|github|chrome|edge|facebook|instagram|amazon|netflix|spotify|chatgpt|claude)\b)([\w][\w .'-]{1,30}?)(?:\s+profile)?(?:\s+(?:in|on)\s+chrome)?$/i);
+  const name = match?.[1]?.trim();
+  if (!name || name.length > 40 || startsAnotherStep(name) || /\b(?:tab|window|account|website)\b/i.test(name)) return null;
+  return { tool: 'win.chrome.launch', params: { profile: name }, description: 'Open Chrome with the ' + name + ' profile' };
 }
 
 // "open ishowspeed live stream": YouTube's live-only results for that name.
@@ -438,7 +451,7 @@ function parseLiveStream(text: string): SkillStep | null {
   const match = text.replace(/[.!?]+$/, '').match(/^(?:open|watch|play|show)\s+(?:the\s+)?(.+?)(?:'s)?\s+live\s*stream(?:ing)?(?:\s+on\s+(?:youtube|yt))?$/i);
   const name = match?.[1]?.trim();
   if (!name || name.length > 100 || startsAnotherStep(name) || /\b(?:twitch|kick|facebook|instagram)\b/i.test(name)) return null;
-  return { tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name) + '&sp=EgJAAQ%253D%253D', browser: 'default' }, description: 'Show ' + name + ' live streams on YouTube' };
+  return { tool: 'browser.open_url', params: { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name) + '&sp=EgJAAQ%253D%253D' }, description: 'Show ' + name + ' live streams on YouTube' };
 }
 
 const PLACE = '(desktop|documents|downloads|pictures|videos|music)';

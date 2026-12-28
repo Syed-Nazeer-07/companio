@@ -62,6 +62,8 @@ function validateToolRequest(payload) {
   const allowed = new Set([...(texts[toolName] || []), ...Object.keys(numbers[toolName] || {}), ...Object.keys(choices[toolName] || {})]);
   if (toolName === 'browser.open_url') { allowed.add('url'); allowed.add('browser'); }
   if (toolName === 'browser.open_tabs') allowed.add('urls');
+  if (toolName === 'win.chrome.launch') allowed.add('profile');
+  if (toolName === 'win.terminal.launch') allowed.add('program');
   if (toolName === 'win.volume.mute') allowed.add('mute');
   if (toolName === 'browser.youtube.search_and_play') allowed.add('latest');
   const params = {};
@@ -87,6 +89,12 @@ function validateToolRequest(payload) {
       } else if (key === 'browser') {
         if (value !== 'chrome' && value !== 'edge') return error('Browser must be Chrome or Edge');
         params.browser = value;
+      } else if (key === 'program') {
+        if (!['agy', 'claude', 'codex', 'gemini'].includes(value)) return error('Unsupported terminal program');
+        params.program = value;
+      } else if (key === 'profile') {
+        if (typeof value !== 'string' || !value.trim() || value.length > 40 || /[\u0000-\u001f\u007f]/.test(value)) return error('Invalid profile name');
+        params.profile = value.trim();
       } else if (key === 'url') params[key] = safeHttpUrl(value);
       else if (key === 'urls') {
         if (!Array.isArray(value) || value.length < 1 || value.length > 10) return error('Only 1–10 URLs may be opened');

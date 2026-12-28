@@ -448,6 +448,14 @@ export class TaskPlanner {
     const screenCtx = screenLookup.screenContext;
     const isScreenAsk = detectScreenContextQuery(query);
 
+    // "use calculator to work out 37 times 24": open it and answer. No AI is needed for a sum.
+    const sum = normalizedQuery.replace(/[.!?]+$/, '').match(/^(?:use|open)\s+(?:the\s+)?calculator\s+(?:to|and)\s+(?:work\s+out|calculate|solve|find|do)\s+(.+)$/i);
+    const answer = sum ? trySolveMathExpression(sum[1]) : null;
+    if (sum && answer) {
+      return this.buildApprovedActionPlan(query, planId, 'builtin_sequence',
+        [{ tool: 'win.calculator.launch', params: {}, description: 'Open Calculator. ' + answer }], 'happy');
+    }
+
     // Safety boundary: questions and incidental app names are conversation,
     // unless natural paraphrased/Hinglish/follow-up intent matches cleanly, or
     // Managed Local AI is ready in 'auto'/'managed_local' mode.

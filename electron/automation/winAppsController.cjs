@@ -6,6 +6,19 @@ const { runPowerShell } = require('./psHelper.cjs');
 const { launchVerifiedApp } = require('./appLaunchController.cjs');
 const quotePowerShell = (value) => "'" + String(value).replace(/'/g, "''") + "'";
 
+function matchChromeProfile(profiles, name) {
+  const wanted = String(name).trim().toLowerCase();
+  const entries = Object.entries(profiles || {}).filter(([directory]) => /^(?:Default|Profile \d{1,3})$/.test(directory))
+    .map(([directory, p]) => ({ directory, labels: [p.name, p.gaia_given_name, p.gaia_name].filter(Boolean).map(String) }));
+  const names = entries.map(e => e.labels.join(' / '));
+  for (const test of [label => label === wanted, label => label.split(/\s+/).includes(wanted)]) {
+    const hits = entries.filter(e => e.labels.some(label => test(label.toLowerCase())));
+    if (hits.length === 1) return { directory: hits[0].directory, names };
+    if (hits.length > 1) return { several: true, names };
+  }
+  return { names };
+}
+
 class WinAppsController {
   constructor(run = runPowerShell) {
     this.runPowerShell = run;
@@ -452,6 +465,20 @@ Test-Path -LiteralPath ${quotePowerShell(fullPath)}
   // Launch Google Chrome
   async launchChrome() {
     return launchVerifiedApp('chrome');
+  }
+
+  // Picks one of the person's own Chrome profiles. Only profile names are read; nothing signs in.
+  async openChromeProfile(name, stateFile = path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data', 'Local State')) {
+    let profiles;
+    try { profiles = JSON.parse(fs.readFileSync(stateFile, 'utf8')).profile.info_cache; }
+    catch { return { success: false, verified: false, error: 'I could not read your Chrome profiles.' }; }
+    const found = matchChromeProfile(profiles, name);
+    if (!found.directory) return { success: false, verified: false, error: (found.several ? 'More than one Chrome profile matches ' : 'No Chrome profile is called ') + name + '. Yours are: ' + found.names.join(', ') + '.' };
+    try {
+      return await this.sendLaunchRequest(`Start-Process -FilePath 'chrome.exe' -ArgumentList '--profile-directory="${found.directory}"' -ErrorAction Stop`, 'Google Chrome');
+    } catch {
+      return { success: false, verified: false, error: 'I could not start Google Chrome.' };
+    }
   }
 
   // Launch Discord

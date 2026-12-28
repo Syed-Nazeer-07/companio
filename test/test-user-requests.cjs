@@ -28,6 +28,9 @@ const show = step => [step.tool, ...Object.values(step.params || {}).filter(v =>
 
 const REQUESTS = [
   ['open ishowspeed live stream', 'browser.open_url https://www.youtube.com/results?search_query=ishowspeed&sp=EgJAAQ%253D%253D'],
+  ['open chrome with nazeer profile', 'win.chrome.launch nazeer'],
+  ['sign in to nazeer', 'win.chrome.launch nazeer'],
+  ['use calculator to work out 37 times 24', 'win.calculator.launch'],
   ['open camera and calculator and settings', 'win.camera.launch; win.calculator.launch; win.settings.open'],
   ['open notepad', 'win.notepad.launch'],
   ['open vs code', 'win.vscode.launch'],
@@ -177,4 +180,33 @@ test('the built-in commands still match when said in full', () => {
   }
   assert.equal(matchCommandRule('why is reddit so slow'), null);
   assert.equal(matchCommandRule('wifi'), null);
+});
+
+test('every planned desktop step is one the desktop process accepts', async () => {
+  const { validateToolRequest } = require('../electron/automation/requestValidation.cjs');
+  for (const [request] of REQUESTS) {
+    const plan = await planner.planTask(request, { provider: 'mock' });
+    for (const step of plan.steps.filter(s => /^(?:win|browser)\./.test(s.tool))) {
+      const checked = validateToolRequest({ toolName: step.tool, params: JSON.parse(JSON.stringify(step.params || {})) });
+      assert.equal(checked.success, true, request + ': ' + step.tool + ' ' + checked.error);
+    }
+  }
+});
+
+test('a Chrome profile is picked by either of its names, and never guessed', async () => {
+  const chrome = require('../electron/automation/winAppsController.cjs');
+  const state = path.join(require('node:os').tmpdir(), 'companio-chrome-state-' + process.pid + '.json');
+  fs.writeFileSync(state, JSON.stringify({ profile: { info_cache: { Default: { name: 'Your Chrome', gaia_name: 'Asha' }, 'Profile 1': { name: 'Work', gaia_name: 'ASHA RAO' } } } }));
+  const launched = [];
+  const original = chrome.sendLaunchRequest;
+  chrome.sendLaunchRequest = async script => { launched.push(script); return { success: true }; };
+  try {
+    assert.equal((await chrome.openChromeProfile('asha', state)).success, true);
+    assert.match(launched[0], /--profile-directory="Default"/);
+    await chrome.openChromeProfile('work', state);
+    assert.match(launched[1], /--profile-directory="Profile 1"/);
+    const missing = await chrome.openChromeProfile('nobody', state);
+    assert.match(missing.error, /Your Chrome/);
+    assert.equal(launched.length, 2);
+  } finally { chrome.sendLaunchRequest = original; fs.rmSync(state, { force: true }); }
 });

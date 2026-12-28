@@ -249,7 +249,8 @@ const ACTION_REGISTRY = Object.freeze({
   'win.clock.launch': { tool: 'win.clock.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Clock', validateParams: emptyParamsValidator },
   'win.weather.launch': { tool: 'win.weather.launch', category: 'apps', permission: 'safe_action', description: 'Launch Windows Weather', validateParams: emptyParamsValidator },
   'win.edge.launch': { tool: 'win.edge.launch', category: 'apps', permission: 'safe_action', description: 'Launch Microsoft Edge', validateParams: emptyParamsValidator },
-  'win.chrome.launch': { tool: 'win.chrome.launch', category: 'apps', permission: 'safe_action', description: 'Launch Google Chrome', validateParams: emptyParamsValidator },
+  'win.chrome.launch': { tool: 'win.chrome.launch', category: 'apps', permission: 'safe_action', description: 'Launch Google Chrome', validateParams: params => (params && Object.keys(params).length === 1 && typeof params.profile === 'string' && params.profile.length <= 40
+    ? { ok: true, normalized: { profile: params.profile } } : emptyParamsValidator(params)) },
   'win.discord.launch': { tool: 'win.discord.launch', category: 'apps', permission: 'safe_action', description: 'Launch Discord', validateParams: emptyParamsValidator },
   'win.steam.launch': { tool: 'win.steam.launch', category: 'apps', permission: 'safe_action', description: 'Launch Steam', validateParams: emptyParamsValidator },
   'win.spotify.launch': { tool: 'win.spotify.launch', category: 'apps', permission: 'safe_action', description: 'Launch Spotify', validateParams: emptyParamsValidator },
