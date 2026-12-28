@@ -25,4 +25,8 @@ Visit `http://localhost:4173`. No build step is required.
 
 ## Design
 
-The visual language comes from the waveform in the logo: a black-and-white theme and rounded bars. The hero waveform is HTML and CSS, not an image. It moves during the simulated volume command and settles at 40% when the command completes. Command outcomes are small HTML/CSS illustrations. Character artwork and app screenshots are intentionally left off the landing page; the original captures remain available as repository assets. `assets/social.png` (1200 x 630) is the link preview image. Type is locally bundled Manrope (SIL OFL; notices under `assets/fonts`).
+The landing page uses locally bundled Manrope (SIL OFL, notices under `assets/fonts`) and a blue waveform on white or graphite. The canvas draws layered Bézier curves when its size changes. CSS animates the wave and command bar during the simulated volume command, then the bars settle at 40%. Reduced motion skips playback. No microphone or Windows APIs are used.
+
+The command examples use HTML and CSS illustrations. Character artwork and app screenshots stay in the repository as reference assets. The 1200 × 630 link preview in `assets/social.png` is a compact capture of the hero.
+
+Run `node --test test/test-website.cjs` from the repository root to check the examples, navigation, assets and download links.
