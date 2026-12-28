@@ -31,64 +31,8 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     theme.setAttribute('aria-pressed', String(dark));
     theme.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#0c0e13' : '#ffffff';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#1a1a1e' : '#0b0b0c';
   });
-
-  // Interpolate between two Bézier curves per ribbon. Draw once at the
-  // displayed size and let CSS move the finished layer during the demo.
-  const canvas = document.querySelector('.wave');
-  const ctx = canvas?.getContext('2d');
-  if (ctx) {
-    function paintWave() {
-      if (!canvas.clientWidth || !canvas.clientHeight) return;
-      const scale = Math.min(window.devicePixelRatio || 1, 2, 3200 / canvas.clientWidth);
-      canvas.width = Math.round(canvas.clientWidth * scale);
-      canvas.height = Math.round(canvas.clientHeight * scale);
-      ctx.scale(canvas.width / 1440, canvas.height / 400);
-      const color = ctx.createLinearGradient(0, 0, 1440, 0);
-      for (const [offset, hex] of [[0, '#5d98ff'], [.15, '#1545fa'], [.36, '#5fc3ff'],
-        [.53, '#7395ff'], [.76, '#2649fa'], [.9, '#1660ff'], [1, '#68c7ff']]) {
-        color.addColorStop(offset, hex);
-      }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = canvas.clientWidth < 700 ? 1.5 : .85;
-
-      function ribbon(start, end, opacity, count) {
-        for (let i = 0; i <= count; i++) {
-          const t = i / count;
-          const points = start.map((v, j) => v + (end[j] - v) * t);
-          ctx.globalAlpha = opacity * (0.18 + 0.82 * Math.sin(t * Math.PI));
-          ctx.beginPath();
-          ctx.moveTo(-5, points[0]);
-          for (let j = 1; j < points.length; j += 6) {
-            ctx.bezierCurveTo(...points.slice(j, j + 6));
-          }
-          ctx.stroke();
-        }
-      }
-      ribbon(
-        [150, 175,-105, 324,343, 590,224, 910,65, 1245,427, 1445,127],
-        [289, 210,461, 253,69, 654,200, 938,342, 1249,-110, 1445,123],
-        .27, 76
-      );
-      ribbon(
-        [86, 200,374, 313,25, 560,185, 970,434, 1094,45, 1445,284],
-        [300, 170,-100, 316,368, 595,199, 940,60, 1200,427, 1445,130],
-        .54, 106
-      );
-      ribbon(
-        [236, 239,485, 278,53, 642,177, 944,313, 1210,-95, 1445,220],
-        [147, 195,-95, 240,375, 632,221, 1017,140, 1226,476, 1445,174],
-        .78, 95
-      );
-    }
-    if ('ResizeObserver' in window) {
-      new ResizeObserver(paintWave).observe(canvas);
-    } else {
-      paintWave();
-      window.addEventListener('resize', paintWave);
-    }
-  }
 
   // A local illustration only. No speech recording or Windows APIs.
   const sample = document.querySelector('.sample');
@@ -137,6 +81,9 @@
       document.getElementById('example-command').textContent = option.dataset.command;
       document.getElementById('example-result').textContent = option.dataset.result;
       document.getElementById('example-detail').textContent = option.dataset.detail;
+      const stage = document.querySelector('.workflow-stage');
+      stage.classList.remove('changed');
+      requestAnimationFrame(() => stage.classList.add('changed'));
     });
   }
 
