@@ -70,6 +70,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const resetTimerRef = useRef<any>(null);
   const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const continuousActiveRef = useRef<boolean>(false);
+  const talkHeldRef = useRef(false);
   const manualFinishRef = useRef(false);
   const chatOpenRef = useRef(false);
   chatOpenRef.current = isInputOpen;
@@ -93,7 +94,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     toggle: () => {},
     dismiss: () => {},
     wake: (_draft?: string) => {},
-    routine: (_name: string) => {}
+    routine: (_name: string) => {}, talkHold: (_down: boolean) => {}
   });
 
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -269,6 +270,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     const unbindToggle = desktopBridge.onShortcutToggle(() => shortcutActionsRef.current.toggle());
     const unbindDismiss = desktopBridge.onShortcutDismiss?.(() => shortcutActionsRef.current.dismiss());
     const unbindRoutine = desktopBridge.onRoutineDue(name => shortcutActionsRef.current.routine(name));
+    const unbindTalk = desktopBridge.onTalkHold(down => shortcutActionsRef.current.talkHold(down));
     const unbindWake = isNativeDesktop()
       ? desktopBridge.onShortcut(draft => shortcutActionsRef.current.wake(draft))
       : () => {};
@@ -285,6 +287,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       unbindWake();
       if (unbindDismiss) unbindDismiss();
       unbindRoutine();
+      unbindTalk();
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearTimeout(resetTimerRef.current);
@@ -486,7 +489,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     setBubbleText('Heard' + source + ': "' + final + '". Review or choose another match below, then Send.' + warningNote + uncertain);
   };
 
-  const startVoiceSession = (allowFromSleeping = false) => {
+  const startVoiceSession = (allowFromSleeping = false, held = false) => {
     if (isSleeping && !allowFromSleeping) {
       setBubbleText('Wake me first to use the microphone.');
       return;
@@ -518,14 +521,16 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       speechService.stopSpeaking();
       setActivePlan(null);
     }
-    if (settings.voice.continuousConversation === true) {
+    if (settings.voice.continuousConversation === true && !held) {
       continuousActiveRef.current = true;
     }
     setIsListeningVoice(true);
     setCharacterState('listening');
     setIsInputOpen(true);
     setBubbleText(
-      settings.voice.continuousConversation
+      held
+        ? 'Listening… let go to send.'
+        : settings.voice.continuousConversation
         ? 'Listening (hands-free live mode)… Speak naturally.'
         : 'Listening to your voice… Speak now!'
     );
@@ -576,7 +581,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       {
         pauseToleranceMs: settings.voice.naturalPauseToleranceMs ?? 1400,
         deviceId: settings.voice.microphoneDeviceId,
-        cloudTranscription: settings.voice.cloudTranscription === true
+        cloudTranscription: settings.voice.cloudTranscription === true,
+        manualStop: held
       }
     );
   };
@@ -662,6 +668,38 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
 
   const handleVoiceToggle = (allowFromSleeping = false) => {
     startVoiceSession(allowFromSleeping);
+  };
+
+  /** The activation shortcut is being held: listen until it is let go. */
+  const handleTalkHold = (down: boolean) => {
+    if (down) {
+      if (approvalResolverRef.current) return;
+      talkHeldRef.current = true;
+      // A recording already under way simply ends when the key is let go.
+      if (isListeningVoice) return;
+      if (!isInputOpen || isClosing) handleWakeAndActivate('');
+      startVoiceSession(true, true);
+      return;
+    }
+    if (!talkHeldRef.current) return;
+    talkHeldRef.current = false;
+    continuousActiveRef.current = false;
+    // The microphone can still be opening after a very short hold.
+    const finish = (tries: number) => {
+      if (talkHeldRef.current) return;
+      void speechService.finishListening().then(accepted => {
+        if (accepted !== false) {
+          if (accepted) setBubbleText('Finishing speech recognition…');
+          return;
+        }
+        if (tries < 12) { setTimeout(() => finish(tries + 1), 150); return; }
+        speechService.stopListening();
+        setIsListeningVoice(false);
+        setCharacterState('idle');
+        setBubbleText('Hold the keys a little longer while you speak.');
+      });
+    };
+    finish(0);
   };
 
   const handleExecuteQuery = async (query: string, execOptions: { fromVoice?: boolean; retry?: TaskPlan } = {}) => {
@@ -1074,7 +1112,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     },
     dismiss: () => handleDismiss(),
     wake: handleWakeAndActivate,
-    routine: (name: string) => { void handleExecuteQuery('run ' + name + ' routine'); }
+    routine: (name: string) => { void handleExecuteQuery('run ' + name + ' routine'); },
+    talkHold: handleTalkHold
   };
 
   const overlayScale = isInputOpen ? Math.min(settings.overlay.scale, 0.42) : Math.min(settings.overlay.scale, 1.25);

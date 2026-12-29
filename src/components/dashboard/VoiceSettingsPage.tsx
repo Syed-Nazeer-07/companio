@@ -697,7 +697,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold text-[var(--studio-ink)]">Test Speech Recognition</p>
-                  <p className="text-[11px] text-[var(--studio-muted)]">Shortcut: <span className="font-mono">{settings.activationShortcut}</span></p>
+                  <p className="text-[11px] text-[var(--studio-muted)]">Hold <span className="font-mono">{settings.activationShortcut}</span> to talk, tap it to open or close</p>
                 </div>
                 <ActionButton variant="secondary" size="sm" onClick={handleRecognitionTest}>
                   {testingRecognition ? 'Stop' : 'Try Dictation'}

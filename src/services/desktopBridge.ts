@@ -172,6 +172,7 @@ interface CompanioDesktopAPI {
   saveRoutine?: (routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat'>) => Promise<ScheduleResult>;
   deleteRoutine?: (name: string) => Promise<ScheduleResult>;
   onRoutineDue?: (callback: (name: string) => void) => () => void;
+  onTalkHold?: (callback: (down: boolean) => void) => () => void;
   captureWorkspace?: (name: string, replace: boolean) => Promise<WorkspaceResult & { message?: string }>;
   listWorkspaces?: () => Promise<Workspace[]>;
   saveWorkspace?: (workspace: { name: string; items: Workspace['items'] }, previousName?: string) => Promise<WorkspaceResult>;
@@ -1005,6 +1006,10 @@ export const desktopBridge = {
 
   async deleteRoutine(name: string): Promise<ScheduleResult> {
     return (await getDesktopAPI()?.deleteRoutine?.(name)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  onTalkHold(callback: (down: boolean) => void): () => void {
+    return getDesktopAPI()?.onTalkHold?.(callback) || (() => {});
   },
 
   onRoutineDue(callback: (name: string) => void): () => void {

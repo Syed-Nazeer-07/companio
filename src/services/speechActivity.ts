@@ -18,6 +18,8 @@ export interface SpeechActivityOptions {
   maxDurationMs?: number;
   /** Adapt threshold slightly upward in steady room noise (default true). */
   adaptiveNoiseFloor?: boolean;
+  /** A held key decides when the recording ends, so pauses do not (the two-minute cap still does). */
+  manualStop?: boolean;
 }
 
 export function createSpeechActivityTracker(options: SpeechActivityOptions = {}) {
@@ -80,11 +82,11 @@ export function createSpeechActivityTracker(options: SpeechActivityOptions = {})
     } else {
       sustainedFrames = 0;
     }
-    const stop = elapsed >= maxDurationMs
-      || (!detected && elapsed >= initialTimeoutMs)
+    const stop = elapsed >= maxDurationMs || (!options.manualStop && (
+      (!detected && elapsed >= initialTimeoutMs)
       // A short command ends quickly; someone dictating a long request gets
       // longer to think between sentences.
-      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= (elapsed < 8000 ? pauseToleranceMs : Math.max(pauseToleranceMs, 2600)));
+      || (detected && elapsed >= 1000 && elapsed - lastVoiceMs >= (elapsed < 8000 ? pauseToleranceMs : Math.max(pauseToleranceMs, 2600)))));
     return { detected, stop, threshold };
   };
 }

@@ -60,6 +60,12 @@ const desktopAPI = {
     return () => ipcRenderer.removeListener('shortcut-dismiss', handler);
   },
 
+  onTalkHold: (callback) => {
+    const handler = (_event, down) => callback(down === true);
+    ipcRenderer.on('talk-hold', handler);
+    return () => ipcRenderer.removeListener('talk-hold', handler);
+  },
+
   // Native Speech
   startNativeSpeech: (timeoutSec = 5, language = 'en-IN') => ipcRenderer.invoke('start-native-speech', { timeoutSec, language }),
   finishNativeSpeech: () => ipcRenderer.invoke('finish-native-speech'),

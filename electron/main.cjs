@@ -24,6 +24,8 @@ const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');
 const { WhisperSpeechController, validateWave, transcriptAnswer } = require('./automation/whisperSpeech.cjs');
 const { NeuralVoice } = require('./automation/neuralVoice.cjs');
+const { HoldKey } = require('./automation/holdKey.cjs');
+const holdKey = new HoldKey();
 const { WhisperModelInstaller } = require('./automation/whisperModelInstaller.cjs');
 const { WhisperBinaryInstaller } = require('./automation/whisperBinaryInstaller.cjs');
 const localAiController = require('./automation/localAiController.cjs');
@@ -602,6 +604,15 @@ function setupTray() {
   tray.on('double-click', () => createDashboardWindow());
 }
 
+function sendToCompanion(channel, ...args) {
+  if (!overlayWindow) return;
+  if (!overlayWindow.isVisible()) overlayWindow.show();
+  overlayWindow.focus();
+  overlayWindow.setAlwaysOnTop(overlayPreferences.alwaysOnTop,
+    overlayPreferences.alwaysOnTop ? 'screen-saver' : 'normal');
+  overlayWindow.webContents.send(channel, ...args);
+}
+
 function registerHotkeys(requested = currentShortcut) {
   try {
     const validated = validateShortcut(requested);
@@ -617,12 +628,12 @@ function registerHotkeys(requested = currentShortcut) {
         wakeCompanionWindow();
         return;
       }
-      if (!overlayWindow.isVisible()) overlayWindow.show();
-      overlayWindow.focus();
-      overlayWindow.setAlwaysOnTop(overlayPreferences.alwaysOnTop,
-        overlayPreferences.alwaysOnTop ? 'screen-saver' : 'normal');
-      // React decides whether to open the text box or dismiss the companion.
-      overlayWindow.webContents.send('shortcut-toggle');
+      holdKey.press(shortcut, {
+        // React decides whether to open the text box or dismiss the companion.
+        onTap: () => sendToCompanion('shortcut-toggle'),
+        onHoldStart: () => sendToCompanion('talk-hold', true),
+        onHoldEnd: () => overlayWindow?.webContents.send('talk-hold', false)
+      });
     });
 
     if (!registered) return { success: false, error: 'Shortcut unavailable: ' + shortcut };
@@ -2024,6 +2035,7 @@ app.whenReady().then(async () => {
     createOverlayWindow();
     setupTray();
     registerHotkeys();
+    if (!SMOKE_TEST) holdKey.start();
   }
 
   app.on('activate', () => {
@@ -2048,6 +2060,7 @@ app.on('will-quit', () => {
   whisperSpeech.stopServer();
   void browserBridge.stop();
   globalShortcut.unregisterAll();
+  holdKey.dispose();
   stopOverlayHitPolling();
   screenContextController.cancelCapture();
   screenContextController.clearContext();

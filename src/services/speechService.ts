@@ -26,6 +26,8 @@ export interface StartListeningOptions {
   pauseToleranceMs?: number;
   /** Send this push-to-talk recording to Gemini for transcription. Opt-in. */
   cloudTranscription?: boolean;
+  /** Keep recording through pauses until finishListening() is called. */
+  manualStop?: boolean;
   deviceId?: string;
 }
 
@@ -183,6 +185,7 @@ export class SpeechService {
         if (typeof desktopBridge.warmWhisper === 'function') void desktopBridge.warmWhisper();
         const wav = await capture.capture(onAudioLevel, {
           pauseToleranceMs: listenOptions.pauseToleranceMs,
+          manualStop: listenOptions.manualStop,
           deviceId: listenOptions.deviceId,
           onStarted: () => { if (active()) onInterim('Listening…'); }
         });
