@@ -149,6 +149,7 @@ const desktopAPI = {
   mutateHistoryStore: (operation) => ipcRenderer.invoke('history-store-mutate', operation),
 
   // Long-term memory (structured, secret-filtered, locally stored)
+  synthesizeSpeech: (text, rate) => ipcRenderer.invoke('speech-synthesize', { text, rate }),
   listSchedule: () => ipcRenderer.invoke('schedule-list'),
   addReminder: (reminder) => ipcRenderer.invoke('reminder-add', reminder),
   cancelReminder: (query) => ipcRenderer.invoke('reminder-cancel', query),

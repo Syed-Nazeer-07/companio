@@ -791,7 +791,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
 
           <div>
             <label className="block text-xs font-semibold text-[var(--studio-ink)] mb-1">
-              Windows System Voice Override (Optional)
+              Voice (pitch changes apply to Windows voices only)
             </label>
             <select
               value={settings.voice.ttsVoice}
@@ -800,7 +800,7 @@ export const VoiceSettingsPage: React.FC<Props> = ({ settings, onUpdateSettings,
               })}
               className="w-full px-3 py-1.5 rounded-lg bg-[var(--studio-surface-2)] border border-[var(--studio-border)] text-[var(--studio-ink)] text-xs"
             >
-              <option value="">Auto-Match Character Profile (Recommended)</option>
+              <option value="">Joe, built-in natural voice (Recommended)</option>
               {availableVoices
                 .filter((v) => v.lang.startsWith('en'))
                 .map((v) => (

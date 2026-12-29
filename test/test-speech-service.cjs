@@ -359,3 +359,21 @@ test('misheard assistant names are corrected without touching ordinary words', (
   assert.equal(fix('open cloud storage'), 'open cloud storage');
   assert.equal(fix('search rain and cloud'), 'search rain and cloud');
 });
+
+test('the Windows voice speaks when the natural voice cannot, and only once', async () => {
+  const h = setup({native:true});
+  const asked=[];
+  h.api.synthesizeSpeech = async (text) => { asked.push(text); return {success:false}; };
+  h.service.speak('Hello there');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked, ['Hello there']);
+  assert.deepEqual(h.spoken.map(u => u.text), ['Hello there']);
+  // A chosen Windows voice skips the natural one.
+  h.service.speak('Again', {voiceName:'Microsoft David'});
+  assert.equal(asked.length, 1);
+  // Stopping before the audio is ready leaves nothing to play.
+  h.service.speak('Never heard');
+  h.service.stopSpeaking();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.spoken.length, 2);
+});

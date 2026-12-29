@@ -8,6 +8,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { WhisperBinaryInstaller } = require('../electron/automation/whisperBinaryInstaller.cjs');
 const { WhisperModelInstaller, MANIFEST } = require('../electron/automation/whisperModelInstaller.cjs');
+const { prepareSpokenVoice } = require('./prepare-spoken-voice.cjs');
 
 async function sha256(file) {
   const hash=crypto.createHash('sha256');
@@ -55,6 +56,7 @@ async function main() {
       'License notices included in bundled-voice/LICENSE-whisper.cpp.txt',
       'and bundled-voice/LICENSE-whisper-model.txt.'
     ].join('\n')+'\n');
+    await prepareSpokenVoice(arch);
     console.log('Prepared verified '+arch+' offline speech assets for Windows packaging.');
   } finally {
     fs.rmSync(temporary,{recursive:true,force:true});

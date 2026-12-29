@@ -391,25 +391,23 @@ export class SpeechService {
       return;
     }
 
+    // The built-in natural voice reads English; a chosen Windows voice wins.
+    const english = !options.replyLanguage || options.replyLanguage.toLowerCase().startsWith('en') || options.replyLanguage === 'auto';
+    if (!options.voiceName && english && isNativeDesktop() && typeof desktopBridge.synthesizeSpeech === 'function') {
+      this.playNatural(text, options, appendEchoMemory, onDrain);
+      return;
+    }
+    this.playWithWindowsVoice(text, options, appendEchoMemory, onDrain);
+  }
+
+  /** Marks speech as under way and returns the one-time cleanup for it. */
+  private beginUtterance(text: string, options: SpeakOptions, appendEchoMemory: boolean, onDrain?: () => void, release?: () => void) {
     const gen = this.speechGeneration;
-    const profile = options.characterId ? getCharacterVoiceProfile(options.characterId) : null;
-    // User sliders are relative modifiers. The voice profiles remain effective
-    // even when preferences have their ordinary default values.
-    const finalRate = Math.min(10, Math.max(0.1, (profile?.rate ?? 1) * (options.rate ?? 1)));
-    const finalPitch = Math.min(2, Math.max(0, (profile?.pitch ?? 1) * (options.pitch ?? 1)));
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = finalRate;
-    utterance.pitch = finalPitch;
-    utterance.volume = options.volume ?? 1.0;
-
-    const preferredVoice = this.resolveVoice(window.speechSynthesis.getVoices(), options);
-    if (preferredVoice) utterance.voice = preferredVoice;
-
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
+      release?.();
       this.isSpeakingNow = false;
       this.lastSpokenEndedAt = Date.now();
       if (this.activeSpeechFinish === finish) this.activeSpeechFinish = null;
@@ -427,20 +425,62 @@ export class SpeechService {
       ? (this.lastSpokenText + ' ' + text).slice(-600)
       : text;
     this.activeSpeechFinish = finish;
-
-    utterance.onstart = () => {
-      if (gen !== this.speechGeneration) return;
+    const started = () => {
+      if (finished || gen !== this.speechGeneration) return;
       this.isSpeakingNow = true;
       options.onStart?.();
       // Simulate audio waveform levels for mouth animation
       if (options.onAudioLevel) {
         clearInterval(this.mouthAnimInterval);
-        this.mouthAnimInterval = setInterval(() => {
-          const simulatedLevel = 0.2 + Math.random() * 0.7;
-          options.onAudioLevel!(simulatedLevel);
-        }, 80);
+        this.mouthAnimInterval = setInterval(() => options.onAudioLevel!(0.2 + Math.random() * 0.7), 80);
       }
     };
+    return { finish, started, isOver: () => finished || gen !== this.speechGeneration };
+  }
+
+  private playNatural(text: string, options: SpeakOptions, appendEchoMemory: boolean, onDrain?: () => void) {
+    let audio: HTMLAudioElement | null = null;
+    let url = '';
+    const speech = this.beginUtterance(text, options, appendEchoMemory, onDrain, () => {
+      audio?.pause();
+      if (url) URL.revokeObjectURL(url);
+    });
+    const useWindows = () => {
+      if (speech.isOver()) return;
+      this.activeSpeechFinish = null;
+      this.playWithWindowsVoice(text, options, appendEchoMemory, onDrain);
+    };
+    desktopBridge.synthesizeSpeech(text, options.rate ?? 1).then(result => {
+      if (speech.isOver()) return;
+      if (!result.success || !result.audio) return useWindows();
+      url = URL.createObjectURL(new Blob([result.audio as BlobPart], { type: 'audio/wav' }));
+      audio = new Audio(url);
+      audio.volume = Math.min(1, Math.max(0, options.volume ?? 1));
+      audio.onplaying = speech.started;
+      audio.onended = speech.finish;
+      audio.onerror = speech.finish;
+      audio.play().catch(speech.finish);
+    }).catch(useWindows);
+  }
+
+  private playWithWindowsVoice(text: string, options: SpeakOptions, appendEchoMemory: boolean, onDrain?: () => void) {
+    const profile = options.characterId ? getCharacterVoiceProfile(options.characterId) : null;
+    // User sliders are relative modifiers. The voice profiles remain effective
+    // even when preferences have their ordinary default values.
+    const finalRate = Math.min(10, Math.max(0.1, (profile?.rate ?? 1) * (options.rate ?? 1)));
+    const finalPitch = Math.min(2, Math.max(0, (profile?.pitch ?? 1) * (options.pitch ?? 1)));
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = finalRate;
+    utterance.pitch = finalPitch;
+    utterance.volume = options.volume ?? 1.0;
+
+    const preferredVoice = this.resolveVoice(window.speechSynthesis.getVoices(), options);
+    if (preferredVoice) utterance.voice = preferredVoice;
+
+    const speech = this.beginUtterance(text, options, appendEchoMemory, onDrain);
+    const finish = speech.finish;
+    utterance.onstart = speech.started;
 
     utterance.onend = finish;
     utterance.onerror = finish;

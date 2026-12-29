@@ -23,6 +23,7 @@ const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
 const nativeSpeech = require('./automation/nativeSpeech.cjs');
 const { WhisperSpeechController, validateWave, transcriptAnswer } = require('./automation/whisperSpeech.cjs');
+const { NeuralVoice } = require('./automation/neuralVoice.cjs');
 const { WhisperModelInstaller } = require('./automation/whisperModelInstaller.cjs');
 const { WhisperBinaryInstaller } = require('./automation/whisperBinaryInstaller.cjs');
 const localAiController = require('./automation/localAiController.cjs');
@@ -1206,6 +1207,10 @@ secureHandle('memory-list', async () => memoryStore.load());
 secureHandle('workspaces-list', async () => workspaceStore.list());
 secureHandle('workspaces-save', async (_, payload) => workspaceStore.save(payload?.workspace, payload?.previousName));
 secureHandle('workspaces-delete', async (_, name) => workspaceStore.remove(name));
+const neuralVoice = new NeuralVoice({
+  root: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'build'), 'bundled-voice', process.arch, 'tts')
+});
+secureHandle('speech-synthesize', async (_, payload) => neuralVoice.synthesize(payload?.text, payload?.rate));
 secureHandle('schedule-list', async () => scheduleStore.list());
 secureHandle('reminder-add', async (_, reminder) => scheduleStore.addReminder(reminder));
 secureHandle('reminder-cancel', async (_, query) => scheduleStore.cancelReminder(query));

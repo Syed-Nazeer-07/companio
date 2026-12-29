@@ -165,6 +165,7 @@ interface CompanioDesktopAPI {
     record?: unknown;
     backup?: unknown;
   }) => Promise<{success: boolean; error?: string}>;
+  synthesizeSpeech?: (text: string, rate: number) => Promise<{success: boolean; audio?: Uint8Array; error?: string}>;
   listSchedule?: () => Promise<Schedule>;
   addReminder?: (reminder: Pick<Reminder, 'text' | 'at' | 'repeat'>) => Promise<ScheduleResult>;
   cancelReminder?: (query: string) => Promise<ScheduleResult>;
@@ -980,6 +981,10 @@ export const desktopBridge = {
     if (api?.clearMemories) return api.clearMemories();
     try { localStorage.setItem('companio_memory_v1', '[]'); } catch {}
     return { success: true, items: [] };
+  },
+
+  async synthesizeSpeech(text: string, rate: number): Promise<{success: boolean; audio?: Uint8Array; error?: string}> {
+    return (await getDesktopAPI()?.synthesizeSpeech?.(text, rate)) || { success: false };
   },
 
   async listSchedule(): Promise<Schedule> {
