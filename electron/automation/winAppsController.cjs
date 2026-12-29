@@ -19,6 +19,26 @@ function matchChromeProfile(profiles, name) {
   return { names };
 }
 
+// Both values are checked against fixed lists before they reach the script.
+function radioScript(radio, state) {
+  const kind = radio === 'wifi' ? 'WiFi' : 'Bluetooth';
+  return `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*' })[0]
+function Await($operation, $type) { $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation)); if (-not $task.Wait(10000)) { throw 'Windows did not answer in time.' }; $task.Result }
+$null = [Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime]
+$null = [Windows.Devices.Radios.RadioAccessStatus,Windows.System.Devices,ContentType=WindowsRuntime]
+if ((Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])) -ne 'Allowed') { 'COMPANIO_DENIED'; return }
+$all = Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+$radio = @($all | Where-Object { $_.Kind -eq '${kind}' })[0]
+if (-not $radio) { 'COMPANIO_NO_RADIO'; return }
+if ((Await ($radio.SetStateAsync('${state === 'on' ? 'On' : 'Off'}')) ([Windows.Devices.Radios.RadioAccessStatus])) -ne 'Allowed') { 'COMPANIO_DENIED'; return }
+Start-Sleep -Milliseconds 700
+"COMPANIO_RADIO=$($radio.State)"
+`;
+}
+
 class WinAppsController {
   constructor(run = runPowerShell) {
     this.runPowerShell = run;
@@ -301,6 +321,22 @@ Write-Output "COMPANIO_THEME=$($now.AppsUseLightTheme),$($now.SystemUsesLightThe
         return { success: true, verified: true, message: `Windows is now in ${mode} mode.` };
       }
       return { success: false, verified: false, error: 'Windows did not confirm the theme change.' };
+    } catch (error) {
+      return { success: false, verified: false, error: error.message };
+    }
+  }
+
+  // Wi-Fi and Bluetooth through the same Windows API the quick settings use.
+  async setRadio(radio, state) {
+    const name = { wifi: 'Wi-Fi', bluetooth: 'Bluetooth' }[radio];
+    if (!name || !['on', 'off'].includes(state)) return { success: false, verified: false, error: 'Choose Wi-Fi or Bluetooth, on or off.' };
+    try {
+      const out = String((await this.runPowerShell(radioScript(radio, state), 25000))?.stdout || '');
+      const now = /COMPANIO_RADIO=(On|Off)/.exec(out)?.[1];
+      if (now?.toLowerCase() === state) return { success: true, verified: true, message: name + ' is ' + state + '.' };
+      return { success: false, verified: false, error: out.includes('COMPANIO_NO_RADIO') ? 'This PC has no ' + name + ' switch.'
+        : out.includes('COMPANIO_DENIED') ? 'Windows would not let me change ' + name + '. Check Settings, Privacy, Radios.'
+        : 'Windows did not confirm that ' + name + ' changed.' };
     } catch (error) {
       return { success: false, verified: false, error: error.message };
     }
@@ -794,4 +830,5 @@ if (-not $conn) { $conn = (Get-NetConnectionProfile -ErrorAction SilentlyContinu
 }
 
 module.exports = new WinAppsController();
+module.exports.radioScript = radioScript;
 module.exports.WinAppsController = WinAppsController;

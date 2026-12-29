@@ -36,7 +36,7 @@ function createPlanner(managedPlanFn = null, managedChatFn = null) {
   vm.runInNewContext(transpile('src/services/agentEngine.ts'), {
     exports: engineExports,
     require: function load(name) {
-      if (['./taskPlanner','./commandRules', './taskExecutor', './taskVerification', './conversationContext', './memoryRetrieval', './failureRecovery', './hybridRouter'].includes(name)) {
+      if (['./taskPlanner','./commandRules', './dailyParser','./taskExecutor', './taskVerification', './conversationContext', './memoryRetrieval', './failureRecovery', './hybridRouter'].includes(name)) {
         const moduleExports = {};
         const moduleSource = fs.readFileSync(path.join(__dirname, '../src/services', name.slice(2) + '.ts'), 'utf8');
         const compiled = ts.transpileModule(moduleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -118,16 +118,16 @@ const EVAL_CASES = [
   ['act_desk', 'Show desktop', 'win.desktop.show'],
 
   // 4. Timers, reminders & Pomodoro (12)
-  ['tim_1', 'Remind me to study after half an hour', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 30],
+  ['tim_1', 'Remind me to study after half an hour', 'utility.reminder.add', (p) => Math.round((p.steps[0]?.params?.at - Date.now()) / 60000) === 30],
   ['tim_2', 'Set a timer for 15 minutes', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 15],
   ['tim_3', 'Start a 25 minute study timer', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 25],
-  ['tim_4', 'Remind me to stretch in 10 minutes', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 10],
+  ['tim_4', 'Remind me to stretch in 10 minutes', 'utility.reminder.add', (p) => Math.round((p.steps[0]?.params?.at - Date.now()) / 60000) === 10],
   ['tim_5', 'Set an alarm timer for 1 hour', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 60],
   ['tim_6', 'Create a quarter hour break timer', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 15],
-  ['tim_7', 'Remind me to drink water in 45 mins', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 45],
+  ['tim_7', 'Remind me to drink water in 45 mins', 'utility.reminder.add', (p) => Math.round((p.steps[0]?.params?.at - Date.now()) / 60000) === 45],
   ['tim_8', 'Start focus mode for 25 minutes', 'utility.pomodoro.start', (p) => p.steps[0]?.params?.minutes === 25],
   ['tim_9', 'Set a 5 min tea timer', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 5],
-  ['tim_10', 'Remind me to join the meeting in 20 minutes', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 20],
+  ['tim_10', 'Remind me to join the meeting in 20 minutes', 'utility.reminder.add', (p) => Math.round((p.steps[0]?.params?.at - Date.now()) / 60000) === 20],
   ['tim_11', 'Set a timer for 2 hours', 'utility.timer.create', (p) => p.steps[0]?.params?.minutes === 120],
   ['tim_12', 'Start Pomodoro timer', 'utility.pomodoro.start', (p) => p.steps[0]?.params?.minutes === 25],
 

@@ -166,6 +166,7 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
     './intentSafety': null,
     './webCommandParser': null,
     './commandRules': null,
+    './dailyParser': null,
     './arithmetic': null,
     './memoryRetrieval': null,
     './hybridRouter': null,
@@ -177,7 +178,7 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
       }
     }
   };
-  for (const key of ['./arithmetic', './commandNormalizer', './intentSafety', './webCommandParser', './commandRules', './hybridRouter', './memoryRetrieval', './conversationContext']) {
+  for (const key of ['./arithmetic', './commandNormalizer', './intentSafety', './webCommandParser', './commandRules','./dailyParser',  './hybridRouter', './memoryRetrieval', './conversationContext']) {
     const file = 'src/services/' + key.slice(2) + '.ts';
     const exp = {};
     vm.runInNewContext(transpile(file), {

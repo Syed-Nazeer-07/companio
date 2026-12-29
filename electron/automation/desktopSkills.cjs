@@ -133,6 +133,16 @@ public static class CompanioWindow {
     return found;
   }
   static void Key(byte vk, uint flags) { keybd_event(vk, 0, flags, UIntPtr.Zero); }
+  // "x,y,width,height,screenWidth,screenHeight" inside the taskbar-free area, or "" when minimised.
+  public static string Bounds(IntPtr h) {
+    if (IsIconic(h)) return "";
+    var info = new MONITORINFO(); info.size = Marshal.SizeOf(typeof(MONITORINFO));
+    if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref info)) return "";
+    RECT outer, inner; GetWindowRect(h, out outer);
+    if (Frame(h, 9, out inner, 16) != 0) inner = outer;
+    RECT a = info.work;
+    return (inner.L - a.L) + "," + (inner.T - a.T) + "," + (inner.R - inner.L) + "," + (inner.B - inner.T) + "," + (a.R - a.L) + "," + (a.B - a.T);
+  }
   public static bool Focus(IntPtr h) {
     if (IsIconic(h)) ShowWindow(h, 9);
     if (GetForegroundWindow() != h) {
@@ -231,6 +241,58 @@ function windowScript({ appId, url, browser, processes, title, selfPid, position
   ].join('\n');
 }
 
+// Lists the open windows with where they sit, for "save my screen". Window titles
+// are read only for Store apps, whose process does not carry their name.
+function captureScript({ selfPid }) {
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
+    "Add-Type -TypeDefinition @'" + NATIVE + "\n'@",
+    '[void][CompanioWindow]::SetProcessDpiAwarenessContext([IntPtr](-4))',
+    'foreach ($row in [CompanioWindow]::List()) { $p = $row -split "`t", 3',
+    '  if ([int]$p[1] -eq ' + (Number(selfPid) || 0) + ') { continue }',
+    '  $proc = Get-Process -Id ([int]$p[1]) -ErrorAction SilentlyContinue',
+    "  if (-not $proc -or $proc.ProcessName -eq 'companio') { continue }",
+    '  $bounds = [CompanioWindow]::Bounds([IntPtr][int64]$p[0])',
+    '  if (-not $bounds) { continue }',
+    "  $name = if ($proc.ProcessName -eq 'ApplicationFrameHost') { $p[2] } else { $proc.Description }",
+    '  "$($proc.ProcessName)`t$name`t$bounds" }'
+  ].join('\n');
+}
+
+// Which half of the screen a window covers, allowing for imperfect snapping.
+function positionOf([x, y, width, height, screenWidth, screenHeight]) {
+  const wide = width >= screenWidth * 0.9, tall = height >= screenHeight * 0.9;
+  if (wide && tall) return 'full';
+  const half = (size, whole) => size >= whole * 0.4 && size <= whole * 0.6;
+  if (tall && half(width, screenWidth)) return x + width / 2 < screenWidth / 2 ? 'left' : 'right';
+  if (wide && half(height, screenHeight)) return y + height / 2 < screenHeight / 2 ? 'top' : 'bottom';
+  return 'any';
+}
+
+// Process names whose app is listed in the Start menu under another name.
+const APP_NAMES = Object.freeze({
+  chrome: 'Google Chrome', msedge: 'Microsoft Edge', code: 'Visual Studio Code', explorer: 'File Explorer',
+  windowsterminal: 'Terminal', winword: 'Word', excel: 'Excel', powerpnt: 'PowerPoint', mspaint: 'Paint'
+});
+
+// Turns the capture into workspace rows, keeping only apps that can be opened again.
+function itemsFromWindows(output, installed) {
+  const squash = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const known = new Map(installed.map(name => [squash(name), name]));
+  const items = [], skipped = [];
+  for (const line of String(output).split(/\r?\n/)) {
+    const [proc, name, bounds] = line.split('\t');
+    const numbers = String(bounds || '').trim().split(',').map(Number);
+    if (!proc || numbers.length !== 6 || numbers.some(value => !Number.isFinite(value))) continue;
+    const app = [APP_NAMES[proc.toLowerCase()], name, proc].filter(Boolean).map(candidate => known.get(squash(candidate))).find(Boolean);
+    if (!app) { skipped.push(name || proc); continue; }
+    // The front window of an app is the one that counts.
+    if (!items.some(item => item.target === app) && items.length < 8) items.push({ kind: 'app', target: app, position: positionOf(numbers) });
+  }
+  return { items, skipped: [...new Set(skipped)] };
+}
+
 // Acts on the windows an app already has open. Closing only asks, the same as
 // the window's X button, so unsaved work still gets its own prompt.
 function controlScript({ action, processes, name, selfPid }) {
@@ -270,6 +332,11 @@ class DesktopSkills {
   async window(options) {
     const { stdout } = await this.execute(windowScript({ selfPid: this.selfPid, ...options }), 28000);
     return String(stdout).trim().split(/\r?\n/).pop();
+  }
+
+  async capture(installed) {
+    const { stdout } = await this.execute(captureScript({ selfPid: this.selfPid }), 28000);
+    return itemsFromWindows(stdout, installed);
   }
 
   async control({ app, action }) {
@@ -344,4 +411,4 @@ class DesktopSkills {
   }
 }
 
-module.exports = { SKILL_TOOLS, DesktopSkills, validateSkill, describeSkill, windowScript, controlScript, windowHints };
+module.exports = { SKILL_TOOLS, DesktopSkills, captureScript, itemsFromWindows, positionOf, validateSkill, describeSkill, windowScript, controlScript, windowHints };

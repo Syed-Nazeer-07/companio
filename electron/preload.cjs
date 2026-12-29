@@ -149,6 +149,17 @@ const desktopAPI = {
   mutateHistoryStore: (operation) => ipcRenderer.invoke('history-store-mutate', operation),
 
   // Long-term memory (structured, secret-filtered, locally stored)
+  listSchedule: () => ipcRenderer.invoke('schedule-list'),
+  addReminder: (reminder) => ipcRenderer.invoke('reminder-add', reminder),
+  cancelReminder: (query) => ipcRenderer.invoke('reminder-cancel', query),
+  saveRoutine: (routine) => ipcRenderer.invoke('routine-save', routine),
+  deleteRoutine: (name) => ipcRenderer.invoke('routine-delete', name),
+  onRoutineDue: (callback) => {
+    const handler = (_event, name) => callback(name);
+    ipcRenderer.on('routine-due', handler);
+    return () => ipcRenderer.removeListener('routine-due', handler);
+  },
+  captureWorkspace: (name, replace) => ipcRenderer.invoke('workspaces-capture', { name, replace }),
   listWorkspaces: () => ipcRenderer.invoke('workspaces-list'),
   saveWorkspace: (workspace, previousName) => ipcRenderer.invoke('workspaces-save', { workspace, previousName }),
   deleteWorkspace: (name) => ipcRenderer.invoke('workspaces-delete', name),

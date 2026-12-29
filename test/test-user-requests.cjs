@@ -66,7 +66,7 @@ const REQUESTS = [
   ['take a screenshot', 'win.screenshot'],
   ['mute the volume', 'win.volume.mute true'],
   ['set a timer for 5 minutes', 'utility.timer.create 5 Reminder'],
-  ['remind me in ten minutes to stretch', 'utility.timer.create 10 Stretch'],
+  ['remind me in ten minutes to stretch', /^utility\.reminder\.add stretch \d+$/],
   ['close the calculator', 'win.calculator.close'],
   ['open file explorer and downloads', 'win.explorer.open; win.explorer.open downloads'],
   ['open the camera and take a photo', 'win.camera.launch'],
@@ -174,7 +174,7 @@ test('the built-in commands still match when said in full', () => {
     ['launch task manager please', 'win.taskmgr.launch'], ['open downloads', 'win.explorer.open'], ['show my battery level', 'win.battery.get'],
     ['mute the volume', 'win.volume.mute'], ['unmute', 'win.volume.mute'], ['volume up a bit', 'win.volume.change'], ['set volume to 40%', 'win.volume.set'], ['turn the volume up to 80', 'win.volume.set'], ['minimize the window', 'win.window.minimize'],
     ['dim the screen', 'win.brightness.change'], ['set brightness to 60', 'win.brightness.set'], ['take a screenshot', 'win.screenshot'],
-    ['lock my pc', 'win.system.lock'], ['turn on bluetooth', 'win.settings.category'], ['check the weather in delhi', 'win.weather.launch'],
+    ['lock my pc', 'win.system.lock'], ['turn on bluetooth', 'win.radio.set'], ['check the weather in delhi', 'win.weather.launch'],
     ['start a 30 minute pomodoro', 'utility.pomodoro.start'], ['play some music', 'win.media.control']]) {
     assert.equal(tools(query), tool, query);
   }

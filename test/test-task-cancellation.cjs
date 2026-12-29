@@ -14,7 +14,7 @@ function createEngine(executeTool) {
   vm.runInNewContext(output,{
     exports,Date,Math,Array,Number,Error,AbortController,console,setTimeout,clearTimeout,
     require: function load(name) {
-    if (['./taskPlanner','./commandRules','./taskExecutor','./taskVerification','./conversationContext','./memoryRetrieval','./failureRecovery','./hybridRouter','./commandNormalizer'].includes(name)) {
+    if (['./taskPlanner','./commandRules','./dailyParser','./taskExecutor','./taskVerification','./conversationContext','./memoryRetrieval','./failureRecovery','./hybridRouter','./commandNormalizer'].includes(name)) {
       const moduleExports={};
       const moduleSource=fs.readFileSync(path.join(__dirname,'../src/services',name.slice(2)+'.ts'),'utf8');
       const compiled=ts.transpileModule(moduleSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -192,6 +192,7 @@ test('pomodoro requests notification permission when default and tracks timer ha
       if (name === './dbService') return { dbService: { addLog: () => {} } };
       if (name === './taskVerification') return verificationExports;
       if (name === './failureRecovery') return recoveryExports;
+      if (name === './dailyParser') return { describeWhen: () => '' };
       throw Error('Unexpected import ' + name);
     }
   });

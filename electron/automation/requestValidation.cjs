@@ -24,13 +24,14 @@ const numbers = {
 const choices = {
   'browser.youtube.control': { action: ['pause','play','toggle','fullscreen','mute'] },
   'win.media.control': { action: ['play','pause','toggle','next','previous'] },
-  'win.theme.set': { mode: ['dark','light'] }
+  'win.theme.set': { mode: ['dark','light'] },
+  'win.radio.set': { radio: ['wifi','bluetooth'], state: ['on','off'] }
 };
 const required = {
   'browser.youtube.search_and_play':['creator'], 'browser.search_google':['query'],
   'browser.wikipedia.search':['query'], 'browser.amazon.search':['query'],
   'win.spotify.play_track':['query'], 'browser.youtube.control':['action'],
-  'win.media.control':['action'], 'win.theme.set':['mode'], 'browser.open_url':['url'], 'browser.open_tabs':['urls'],
+  'win.media.control':['action'], 'win.theme.set':['mode'], 'win.radio.set':['radio','state'], 'browser.open_url':['url'], 'browser.open_tabs':['urls'],
   'win.volume.set':['level'], 'win.volume.change':['delta'], 'win.volume.mute':['mute'],
   'win.brightness.set':['level'], 'win.brightness.change':['delta']
 };

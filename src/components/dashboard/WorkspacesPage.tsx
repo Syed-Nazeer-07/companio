@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { LayoutGrid, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { desktopBridge } from '../../services/desktopBridge';
 import { ActionButton, PageHeader, SectionCard } from '../ui/DesktopPrimitives';
-import type { Workspace, WorkspaceItem } from '../../types';
+import { describeWhen } from '../../services/dailyParser';
+import type { Schedule, Workspace, WorkspaceItem } from '../../types';
 
 const KINDS: Array<{ value: WorkspaceItem['kind']; label: string; hint: string }> = [
   { value: 'app', label: 'App', hint: 'Visual Studio Code' },
@@ -30,11 +31,13 @@ export const WorkspacesPage: React.FC<{ isActive?: boolean }> = ({ isActive = tr
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState('');
   const [running, setRunning] = useState('');
+  const [schedule, setSchedule] = useState<Schedule>({ reminders: [], routines: [] });
 
   useEffect(() => {
     if (!isActive) return;
     void desktopBridge.listWorkspaces().then(setWorkspaces);
     void desktopBridge.listInstalledAppNames().then(setApps);
+    void desktopBridge.listSchedule().then(setSchedule);
   }, [isActive]);
 
   const change = (index: number, patch: Partial<WorkspaceItem>) => setDraft(current => current &&
@@ -55,6 +58,12 @@ export const WorkspacesPage: React.FC<{ isActive?: boolean }> = ({ isActive = tr
     const result = await desktopBridge.deleteWorkspace(name);
     if (result.success) setWorkspaces(result.workspaces || []);
     setStatus(result.success ? 'Deleted.' : result.error || 'Could not delete it.');
+  };
+
+  const forget = async (kind: 'reminder' | 'routine', id: string) => {
+    const result = kind === 'reminder' ? await desktopBridge.cancelReminder(id) : await desktopBridge.deleteRoutine(id);
+    if (result.success) setSchedule(await desktopBridge.listSchedule());
+    else setStatus(result.error || 'Could not delete it.');
   };
 
   const launch = async (workspace: Workspace) => {
@@ -153,6 +162,26 @@ export const WorkspacesPage: React.FC<{ isActive?: boolean }> = ({ isActive = tr
           </ActionButton>
         </SectionCard>
       ))}
+
+      {!draft && (
+        <SectionCard title="Reminders and routines" bodyClassName="space-y-2 pt-3"
+          description="Say “remind me at 6 pm to call mom” or “create a start my day routine: open study workspace, set volume to 30”.">
+          {schedule.reminders.length + schedule.routines.length === 0 && <p className="text-sm text-[var(--studio-muted)]">Nothing saved yet.</p>}
+          {[
+            ...schedule.reminders.map(item => ({ kind: 'reminder' as const, id: item.id, title: item.text, detail: describeWhen(item.at, item.repeat) })),
+            ...schedule.routines.map(item => ({ kind: 'routine' as const, id: item.name, title: item.name,
+              detail: (item.time ? (item.repeat === 'weekdays' ? 'weekdays' : 'daily') + ' at ' + item.time + ': ' : '') + item.commands.join(', ') }))
+          ].map(row => (
+            <div key={row.kind + row.id} className="flex items-center gap-3 text-sm">
+              <p className="flex-1 min-w-0 text-[var(--studio-ink)]">{row.title} <span className="text-[var(--studio-muted)]">· {row.detail}</span></p>
+              <button type="button" aria-label={'Delete ' + row.title} title="Delete"
+                className="p-2 rounded-lg text-[var(--studio-muted)] hover:text-[var(--studio-ink)]" onClick={() => void forget(row.kind, row.id)}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </SectionCard>
+      )}
     </div>
   );
 };

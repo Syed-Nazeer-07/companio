@@ -28,6 +28,10 @@ export function isCommandRequest(input: string): boolean {
     return true;
   }
 
+  // Flipping a radio is as direct a command as opening its settings.
+  if (/^(?:(?:turn|switch)\s+(?:on|off)|enable|disable)\s+(?:(?:the|my)\s+)?(?:wi-?fi|bluetooth)$/.test(actionable)
+      || /^(?:(?:turn|switch)\s+)?(?:(?:the|my)\s+)?(?:wi-?fi|bluetooth)\s+(?:on|off)$/.test(actionable)) return true;
+
   // Natural audio / brightness adjustment phrasing ("make volume a little higher", "make screen dimmer")
   if (/^(?:make|turn)\s+(?:the\s+|my\s+)?(?:volume|sound|audio|speakers|screen|display|brightness)\s+/.test(actionable)) {
     return true;

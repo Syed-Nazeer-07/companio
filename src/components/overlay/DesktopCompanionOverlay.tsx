@@ -92,7 +92,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const shortcutActionsRef = useRef({
     toggle: () => {},
     dismiss: () => {},
-    wake: (_draft?: string) => {}
+    wake: (_draft?: string) => {},
+    routine: (_name: string) => {}
   });
 
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -267,6 +268,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     if (isChat) return;
     const unbindToggle = desktopBridge.onShortcutToggle(() => shortcutActionsRef.current.toggle());
     const unbindDismiss = desktopBridge.onShortcutDismiss?.(() => shortcutActionsRef.current.dismiss());
+    const unbindRoutine = desktopBridge.onRoutineDue(name => shortcutActionsRef.current.routine(name));
     const unbindWake = isNativeDesktop()
       ? desktopBridge.onShortcut(draft => shortcutActionsRef.current.wake(draft))
       : () => {};
@@ -282,6 +284,7 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       unbindToggle();
       unbindWake();
       if (unbindDismiss) unbindDismiss();
+      unbindRoutine();
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearTimeout(resetTimerRef.current);
@@ -1070,7 +1073,8 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
       else handleWakeAndActivate();
     },
     dismiss: () => handleDismiss(),
-    wake: handleWakeAndActivate
+    wake: handleWakeAndActivate,
+    routine: (name: string) => { void handleExecuteQuery('run ' + name + ' routine'); }
   };
 
   const overlayScale = isInputOpen ? Math.min(settings.overlay.scale, 0.42) : Math.min(settings.overlay.scale, 1.25);

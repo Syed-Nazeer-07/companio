@@ -236,6 +236,18 @@ export function matchCommandRule(command: string): RuleHit | null {
     return hit('win.weather.launch', step('win.weather.launch', 'Launch Windows Weather'));
   }
 
+  // "turn off wifi", "bluetooth on": flips the radio itself.
+  const radio = text.match(whole('(?:turn |switch )?(on|off|enable|disable) ' + THE + '(wi-?fi|bluetooth)'))
+    || text.match(whole('(?:(?:turn|switch) )?' + THE + '(wi-?fi|bluetooth) (on|off)'))
+    || text.match(whole('(enable|disable) ' + THE + '(wi-?fi|bluetooth)'));
+  if (radio) {
+    const [a, b] = [radio[1].toLowerCase(), radio[2].toLowerCase()];
+    const word = /^(?:on|off|enable|disable)$/.test(a) ? a : b;
+    const which = /^wi|^blue/.test(a) ? a : b;
+    const params = { radio: which.startsWith('wi') ? 'wifi' : 'bluetooth', state: word === 'on' || word === 'enable' ? 'on' : 'off' };
+    return hit('win.radio.set', step('win.radio.set', `Turn ${params.radio === 'wifi' ? 'Wi-Fi' : 'Bluetooth'} ${params.state}`, params));
+  }
+
   m = text.match(whole('(?:' + OPEN + '|(?:turn|switch) (?:on|off) |enable |disable |check (?:for )?)?' + THE + '(wi-?fi|bluetooth|display|windows updates?)( settings)?'));
   if (m && (m[2] || text.toLowerCase() !== m[1].toLowerCase())) {
     const found = m[1].toLowerCase();

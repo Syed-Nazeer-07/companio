@@ -2,7 +2,7 @@
 
 export type BrowserBridgeStatus = { enabled: boolean; connected: boolean; code: string; error?: string };// Safe bridge to native desktop capabilities via Electron IPC or web fallback
 
-import type { Workspace, WorkspaceResult } from '../types';
+import type { Schedule, ScheduleResult, Reminder, Routine, Workspace, WorkspaceResult } from '../types';
 
 export type ReleaseCheckResult =
   | { status: 'current'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number }
@@ -165,6 +165,13 @@ interface CompanioDesktopAPI {
     record?: unknown;
     backup?: unknown;
   }) => Promise<{success: boolean; error?: string}>;
+  listSchedule?: () => Promise<Schedule>;
+  addReminder?: (reminder: Pick<Reminder, 'text' | 'at' | 'repeat'>) => Promise<ScheduleResult>;
+  cancelReminder?: (query: string) => Promise<ScheduleResult>;
+  saveRoutine?: (routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat'>) => Promise<ScheduleResult>;
+  deleteRoutine?: (name: string) => Promise<ScheduleResult>;
+  onRoutineDue?: (callback: (name: string) => void) => () => void;
+  captureWorkspace?: (name: string, replace: boolean) => Promise<WorkspaceResult & { message?: string }>;
   listWorkspaces?: () => Promise<Workspace[]>;
   saveWorkspace?: (workspace: { name: string; items: Workspace['items'] }, previousName?: string) => Promise<WorkspaceResult>;
   deleteWorkspace?: (name: string) => Promise<WorkspaceResult>;
@@ -973,6 +980,34 @@ export const desktopBridge = {
     if (api?.clearMemories) return api.clearMemories();
     try { localStorage.setItem('companio_memory_v1', '[]'); } catch {}
     return { success: true, items: [] };
+  },
+
+  async listSchedule(): Promise<Schedule> {
+    return (await getDesktopAPI()?.listSchedule?.()) || { reminders: [], routines: [] };
+  },
+
+  async addReminder(reminder: Pick<Reminder, 'text' | 'at' | 'repeat'>): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.addReminder?.(reminder)) || { success: false, error: 'Reminders need the installed desktop app.' };
+  },
+
+  async cancelReminder(query: string): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.cancelReminder?.(query)) || { success: false, error: 'Reminders need the installed desktop app.' };
+  },
+
+  async saveRoutine(routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat'>): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.saveRoutine?.(routine)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  async deleteRoutine(name: string): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.deleteRoutine?.(name)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  onRoutineDue(callback: (name: string) => void): () => void {
+    return getDesktopAPI()?.onRoutineDue?.(callback) || (() => {});
+  },
+
+  async captureWorkspace(name: string, replace: boolean): Promise<WorkspaceResult & { message?: string }> {
+    return (await getDesktopAPI()?.captureWorkspace?.(name, replace)) || { success: false, error: 'Workspaces need the installed desktop app.' };
   },
 
   async listWorkspaces(): Promise<Workspace[]> {

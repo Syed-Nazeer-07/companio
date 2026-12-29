@@ -3,6 +3,7 @@ import { desktopBridge } from './desktopBridge';
 import { isCommandRequest } from './intentSafety';
 import { matchCommandRule } from './commandRules';
 import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos, parseResultPick, lastVideoSearch } from './webCommandParser';
+import { parseDaily } from './dailyParser';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -182,7 +183,8 @@ export class TaskPlanner {
   private async understand(query: string, aiConfig?: AiConfig, attachScreen?: boolean): Promise<TaskPlan | null> {
     const provider = aiConfig?.provider;
     if (provider !== 'auto' && provider !== 'managed_local') return null;
-    if (attachScreen || !mayBeRequest(query) || detectBlockedOrInjectedQuery(query) || detectUnsupportedRequest(query)) return null;
+    // A reminder with no time is asked about, never guessed by a model.
+    if (attachScreen || parseDaily(query) || !mayBeRequest(query) || detectBlockedOrInjectedQuery(query) || detectUnsupportedRequest(query)) return null;
     if (typeof desktopBridge.chatManagedAi !== 'function' || typeof desktopBridge.getManagedAiStatus !== 'function') return null;
     const rules = { ...aiConfig, provider: 'rules' } as unknown as AiConfig;
     const direct = await this.planTaskUnchecked(query, rules).catch(() => null);
@@ -213,10 +215,17 @@ export class TaskPlanner {
     return { ...this.buildApprovedActionPlan(query, 'plan_' + Date.now() + '_understood', 'builtin_sequence', steps, 'happy', 'managed_local'), understood: commands.join(', ') };
   }
 
+  // One line of a routine, planned by the built-in rules only so it means the same every time.
+  private async planRoutineCommand(command: string, aiConfig?: AiConfig): Promise<TaskStep[]> {
+    const rules = { ...aiConfig, provider: 'rules' } as unknown as AiConfig;
+    const plan = await this.planTaskUnchecked(command, rules, { inRoutine: true }).catch(() => null);
+    return plan?.steps ?? [];
+  }
+
   private async planTaskUnchecked(
     query: string,
     aiConfig?: AiConfig,
-    planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
+    planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean; inRoutine?: boolean }
   ): Promise<TaskPlan> {
     const normalizedQuery = normalizeCommandInput(mergeOpenAndSearch(query)).normalized;
     const command = normalizedQuery.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '').replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
@@ -239,6 +248,39 @@ export class TaskPlanner {
         createdAt: Date.now(),
         finalMessage: "I can't run shell scripts, delete files, expose secrets, or bypass safety guardrails."
       };
+    }
+
+    // Reminders, routines and saved screens. A reminder's words are only ever shown, so they come first.
+    const plain = query.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '')
+      .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
+    const say = (finalMessage: string): TaskPlan => ({ id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0, status: 'completed',
+      reactionId: 'confused', source: 'builtin', createdAt: Date.now(), clarificationNeeded: true, finalMessage });
+    if (!planOptions?.inRoutine && plain.length <= 80 && typeof desktopBridge.listSchedule === 'function') {
+      const asked = plain.toLowerCase().replace(/[.!?]+$/, '');
+      const wanted = /^(?:run|start|launch|do)\s+(?:(?:my|the)\s+)?(.+?)\s+routine$/.exec(asked)?.[1];
+      const routines = (await desktopBridge.listSchedule()).routines;
+      const routine = routines.find(item => item.name.toLowerCase() === (wanted ?? asked));
+      if (routine) {
+        const all: TaskStep[] = [];
+        for (const command of routine.commands) {
+          const part = await this.planRoutineCommand(command, aiConfig);
+          if (!part.length) return say('I couldn’t understand “' + command + '” in your ' + routine.name + ' routine, so I didn’t start it.');
+          all.push(...part);
+        }
+        return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', all, 'excited');
+      }
+      if (wanted) return say('You have no routine called “' + wanted + '”.');
+    }
+    const daily = parseDaily(plain);
+    if (daily) {
+      if ('ask' in daily) return say(daily.ask);
+      if (daily.steps[0].tool === 'utility.routine.save') {
+        if (planOptions?.inRoutine) return say('A routine can’t create another routine.');
+        for (const command of daily.steps[0].params.commands as string[]) {
+          if (!(await this.planRoutineCommand(command, aiConfig)).length) return say('I don’t know how to do “' + command + '”, so I didn’t save that routine.');
+        }
+      }
+      return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', daily.steps, 'excited');
     }
 
     // Enforce unsupported-capability and under-specified clarification boundaries independently of model behavior.

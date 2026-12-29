@@ -227,3 +227,8 @@ export interface Workspace {
 }
 
 export interface WorkspaceResult { success: boolean; error?: string; workspaces?: Workspace[] }
+
+export interface Reminder { id: string; text: string; at: number; repeat: '' | 'daily' | 'weekdays' | 'weekly' }
+export interface Routine { name: string; commands: string[]; time: string; repeat: '' | 'daily' | 'weekdays'; nextAt?: number }
+export interface Schedule { reminders: Reminder[]; routines: Routine[] }
+export interface ScheduleResult extends Partial<Schedule> { success: boolean; error?: string; reminder?: Reminder; removed?: Reminder[] }

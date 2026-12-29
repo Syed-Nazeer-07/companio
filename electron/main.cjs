@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, session, dialog, shell, desktopCapturer, safeStorage, powerMonitor, clipboard } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, session, dialog, shell, desktopCapturer, safeStorage, powerMonitor, clipboard, Notification } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -40,6 +40,7 @@ const historyBackupController = require('./automation/historyBackupController.cj
 const { NativeHistoryStore } = require('./automation/nativeHistoryStore.cjs');
 const { MemoryStore } = require('./automation/memoryStore.cjs');
 const { WorkspaceStore } = require('./automation/workspaceStore.cjs');
+const { ScheduleStore } = require('./automation/scheduleStore.cjs');
 const { updateShortcutWithRollback, updateOverlayWithRollback } = require('./automation/settingsTransaction.cjs');
 const { writeConfigAtomically } = require('./automation/atomicConfigStore.cjs');
 const { createStartupController } = require('./automation/startupController.cjs');
@@ -80,6 +81,7 @@ const CONFIG_PATH = path.join(app.getPath('userData'), 'companio_window_config.j
 const nativeHistoryStore = new NativeHistoryStore(path.join(app.getPath('userData'), 'companio_history_v1.json'));
 const memoryStore = new MemoryStore(path.join(app.getPath('userData'), 'companio_memory_v1.json'));
 const workspaceStore = new WorkspaceStore({ userData: app.getPath('userData') });
+const scheduleStore = new ScheduleStore({ userData: app.getPath('userData') });
 const secretStore = new SecretStore({ filePath: path.join(app.getPath('userData'), 'companio_secrets_v1.json'), safeStorageImpl: safeStorage });
 browserController.configureProfileDirectory(path.join(app.getPath('userData'), 'controlled_edge_profile'));
 const defaultBrowser = new DefaultBrowserController(shell);
@@ -293,6 +295,28 @@ function wakeCompanionWindow(draft) {
   // has registered shortcut listeners and hydrated its saved state.
   if (typeof draft === 'string') overlayActivation.activate(draft);
   else overlayActivation.activate();
+}
+
+function notify(title, body) {
+  if (!Notification.isSupported()) return;
+  const notice = new Notification({ title, body });
+  notice.on('click', () => wakeCompanionWindow());
+  notice.show();
+}
+
+// Rings reminders and starts timed routines. Also catches up after sleep or a restart.
+function runSchedule() {
+  const { reminders, routines } = scheduleStore.takeDue();
+  for (const reminder of reminders) notify(reminder.late ? 'You missed a reminder' : 'Reminder', reminder.text);
+  for (const routine of routines) {
+    if (routine.late) { notify('Routine skipped', routine.name + ' was due while I was away. Say “run ' + routine.name + ' routine”.'); continue; }
+    notify('Starting your routine', routine.name);
+    wakeCompanionWindow();
+    // The window may only just have been created.
+    setTimeout(() => {
+      if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('routine-due', routine.name);
+    }, 4000);
+  }
 }
 
 function createOverlayWindow() {
@@ -816,6 +840,8 @@ async function dispatchTool(event, toolName, params, review) {
       return await winAppsController.launchSteam();
     case 'win.recyclebin.empty':
       return await winAppsController.emptyRecycleBin();
+    case 'win.radio.set':
+      return await winAppsController.setRadio(params.radio, params.state);
     case 'win.theme.set':
       return await winAppsController.setTheme(params.mode);
     case 'win.desktop.show':
@@ -1180,6 +1206,29 @@ secureHandle('memory-list', async () => memoryStore.load());
 secureHandle('workspaces-list', async () => workspaceStore.list());
 secureHandle('workspaces-save', async (_, payload) => workspaceStore.save(payload?.workspace, payload?.previousName));
 secureHandle('workspaces-delete', async (_, name) => workspaceStore.remove(name));
+secureHandle('schedule-list', async () => scheduleStore.list());
+secureHandle('reminder-add', async (_, reminder) => scheduleStore.addReminder(reminder));
+secureHandle('reminder-cancel', async (_, query) => scheduleStore.cancelReminder(query));
+secureHandle('routine-save', async (_, routine) => scheduleStore.saveRoutine(routine));
+secureHandle('routine-delete', async (_, name) => scheduleStore.removeRoutine(name));
+secureHandle('workspaces-capture', async (_, payload) => {
+  const name = String(payload?.name || '').trim();
+  const existing = workspaceStore.list().find(item => item.name.toLowerCase() === name.toLowerCase());
+  if (existing && !payload?.replace) {
+    return { success: false, error: 'You already have a ' + existing.name + ' workspace. Say “update my ' + existing.name + ' workspace with this screen”.' };
+  }
+  try {
+    const apps = (await desktopWorkflow.apps()).map(item => item.Name);
+    const { items, skipped } = await desktopWorkflow.skills.capture(apps);
+    if (!items.length) return { success: false, error: 'I found no open apps to save. Minimized windows are left out.' };
+    const saved = workspaceStore.save({ name, items }, existing?.name);
+    if (!saved.success) return saved;
+    const where = item => item.target + (item.position === 'any' ? '' : ' (' + item.position + ')');
+    return { ...saved, message: 'Saved ' + name + ': ' + items.map(where).join(', ') + '.'
+      + (skipped.length ? ' I left out ' + skipped.slice(0, 3).join(', ') + '.' : '')
+      + (items.some(item => /chrome|edge|firefox/i.test(item.target)) ? ' Browser tabs are not saved; add page addresses on the Workspaces page.' : '') };
+  } catch (error) { return { success: false, error: 'I could not read your screen: ' + error.message }; }
+});
 secureHandle('installed-app-names', async () => {
   try { return [...new Set((await desktopWorkflow.apps()).map(item => item.Name))]; } catch { return []; }
 });
@@ -1666,6 +1715,7 @@ app.whenReady().then(async () => {
   if (readBridgeConfig().enabled) void applyBridge(readBridgeConfig());
   if (!primaryInstance) return;
   if (process.platform === 'win32') app.setAppUserModelId('com.companio.desktop');
+  setTimeout(() => { runSchedule(); setInterval(runSchedule, 15000); }, 10000);
   try {
     onBatteryPower = Boolean(powerMonitor?.isOnBatteryPower?.());
     applyEffectivePerformanceMode();

@@ -1,6 +1,7 @@
 import { TaskPlan } from '../types';
 import { desktopBridge } from './desktopBridge';
 import { dbService } from './dbService';
+import { describeWhen } from './dailyParser';
 import { getDelightfulSuccessMessage, verifiedOutcome } from './taskVerification';
 import { classifyFailureRecovery } from './failureRecovery';
 
@@ -205,6 +206,37 @@ export class TaskExecutor {
             message: 'Saved. Say “launch my ' + step.params.name + ' workspace”.',
             error: saved.error
           };
+        } else if (step.tool === 'utility.reminder.add') {
+          const saved = await desktopBridge.addReminder({ text: step.params.text, at: step.params.at, repeat: step.params.repeat });
+          result = {
+            success: saved.success, verified: saved.success, error: saved.error,
+            message: saved.reminder ? 'I’ll remind you ' + describeWhen(saved.reminder.at, saved.reminder.repeat) + ': ' + saved.reminder.text + ' ⏰' : ''
+          };
+        } else if (step.tool === 'utility.reminder.cancel') {
+          const cancelled = await desktopBridge.cancelReminder(String(step.params.query));
+          result = {
+            success: cancelled.success, verified: cancelled.success, error: cancelled.error,
+            message: 'Cancelled: ' + (cancelled.removed || []).map(item => item.text).join(', ') + '.'
+          };
+        } else if (step.tool === 'utility.reminder.list') {
+          const { reminders, routines } = await desktopBridge.listSchedule();
+          const lines = [
+            ...reminders.map(item => '⏰ ' + item.text + ', ' + describeWhen(item.at, item.repeat)),
+            ...routines.map(item => '🔁 ' + item.name + (item.time ? ', ' + (item.repeat === 'weekdays' ? 'weekdays' : 'daily') + ' at ' + item.time : ''))
+          ];
+          result = { success: true, verified: true, message: lines.length ? lines.join('\n') : 'You have no reminders or routines yet.' };
+        } else if (step.tool === 'utility.routine.save') {
+          const saved = await desktopBridge.saveRoutine({ name: step.params.name, commands: step.params.commands, time: step.params.time, repeat: step.params.repeat });
+          result = {
+            success: saved.success, verified: saved.success, error: saved.error,
+            message: 'Saved. Say “' + step.params.name + '”' + (step.params.time ? ', or I’ll run it at ' + step.params.time : '') + '.'
+          };
+        } else if (step.tool === 'utility.routine.delete') {
+          const removed = await desktopBridge.deleteRoutine(step.params.name);
+          result = { success: removed.success, verified: removed.success, error: removed.error, message: 'Deleted the ' + step.params.name + ' routine.' };
+        } else if (step.tool === 'utility.workspace.capture') {
+          const captured = await desktopBridge.captureWorkspace(step.params.name, step.params.replace === true);
+          result = { success: captured.success, verified: captured.success, error: captured.error, message: captured.message };
         } else if (step.tool === 'utility.memory.forget') {
           const topic = String(step.params?.topic || '').trim().toLowerCase();
           if (topic.length < 2) throw Error('Specify the exact memory topic to forget.');
