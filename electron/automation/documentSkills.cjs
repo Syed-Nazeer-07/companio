@@ -4,6 +4,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { PLACES } = require('./fileSkills.cjs');
+const { extractPdf } = require('./pdfText.cjs');
+
+/** "today 14:05", "yesterday 09:12" or "3 Dec". */
+function whenLabel(ms, now = new Date()) {
+  const date = new Date(ms);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(date.getFullYear(), date.getMonth(), date.getDate())) / 86400000);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return days === 0 ? 'today ' + time : days === 1 ? 'yesterday ' + time : date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+function preview(name, text) {
+  return name + ':\n' + (text.length > 1500 ? text.slice(0, 1500) + '…' : text);
+}
 
 const SUPPORTED_EXTS = Object.freeze(new Set(['.txt', '.md', '.csv', '.json', '.log', '.docx', '.pdf']));
 const TEXT_EXTS = Object.freeze(new Set(['.txt', '.md', '.csv', '.json', '.log']));
@@ -13,7 +26,6 @@ const SKIP_DIRS = /^(?:node_modules|\$recycle\.bin|appdata|__pycache__|venv|dist
 const MAX_TEXT_CHARS = 12000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_DOCX_XML_BYTES = 10 * 1024 * 1024;
-const MAX_PDF_STREAM_BYTES = 8 * 1024 * 1024;
 const MAX_WALK_ENTRIES = 40000;
 const MAX_WALK_MS = 6000;
 const MAX_WALK_DEPTH = 5;
@@ -27,6 +39,15 @@ const CATEGORY_MAP = Object.freeze({
   Archives: new Set(['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz', '.tgz', '.iso']),
   'Audio & Video': new Set(['.mp3', '.wav', '.flac', '.aac', '.m4a', '.ogg', '.opus', '.wma', '.mp4', '.mkv', '.avi', '.mov', '.wmv', '.webm', '.m4v', '.flv']),
   Code: new Set(['.js', '.cjs', '.mjs', '.ts', '.tsx', '.jsx', '.py', '.java', '.c', '.cpp', '.h', '.hpp', '.cs', '.go', '.rs', '.rb', '.php', '.html', '.css', '.scss', '.json', '.yaml', '.yml', '.xml', '.sql', '.sh', '.ps1', '.bat', '.cmd', '.toml', '.ini', '.cfg', '.log'])
+});
+
+// Opening one of these only shows it. Anything else in Downloads could run code, so it is highlighted instead.
+const OPENABLE = new Set(['.pdf', '.txt', '.md', '.csv', '.json', '.log', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.rtf',
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.mp3', '.wav', '.m4a', '.flac', '.ogg', '.mp4', '.mkv', '.mov', '.avi', '.webm', '.zip']);
+const DOWNLOAD_KINDS = Object.freeze({
+  pdf: ['.pdf'], image: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic'], video: ['.mp4', '.mkv', '.mov', '.avi', '.webm'],
+  music: ['.mp3', '.wav', '.m4a', '.flac', '.ogg'], zip: ['.zip', '.rar', '.7z'], installer: ['.exe', '.msi', '.msix'],
+  document: ['.pdf', '.doc', '.docx', '.txt', '.rtf', '.odt', '.ppt', '.pptx', '.xls', '.xlsx'], readable: [...SUPPORTED_EXTS]
 });
 
 function categorizeDownload(filename) {
@@ -169,264 +190,6 @@ function extractDocxText(buffer) {
     .trim();
 }
 
-function decodePdfLiteralString(src, startIndex) {
-  // startIndex points at '('
-  let i = startIndex + 1;
-  let depth = 1;
-  const bytes = [];
-  while (i < src.length && depth > 0) {
-    const ch = src.charCodeAt(i);
-    if (ch === 0x5c) { // backslash escape
-      i++;
-      if (i >= src.length) break;
-      const esc = src[i];
-      if (esc === 'n') bytes.push(0x0a);
-      else if (esc === 'r') bytes.push(0x0d);
-      else if (esc === 't') bytes.push(0x09);
-      else if (esc === 'b') bytes.push(0x08);
-      else if (esc === 'f') bytes.push(0x0c);
-      else if (esc === '\r') {
-        if (src[i + 1] === '\n') i++;
-      } else if (esc === '\n') {
-        // line continuation
-      } else if (esc >= '0' && esc <= '7') {
-        let octal = esc;
-        if (i + 1 < src.length && src[i + 1] >= '0' && src[i + 1] <= '7') {
-          octal += src[++i];
-          if (i + 1 < src.length && src[i + 1] >= '0' && src[i + 1] <= '7') {
-            octal += src[++i];
-          }
-        }
-        bytes.push(parseInt(octal, 8) & 0xff);
-      } else {
-        bytes.push(src.charCodeAt(i) & 0xff);
-      }
-      i++;
-      continue;
-    }
-    if (ch === 0x28) { // '('
-      depth++;
-      bytes.push(ch);
-      i++;
-      continue;
-    }
-    if (ch === 0x29) { // ')'
-      depth--;
-      if (depth > 0) bytes.push(ch);
-      i++;
-      continue;
-    }
-    bytes.push(ch & 0xff);
-    i++;
-  }
-  return { text: decodePdfBytes(Buffer.from(bytes)), nextIndex: i };
-}
-
-function decodePdfHexString(src, startIndex) {
-  // startIndex points at '<'
-  const end = src.indexOf('>', startIndex + 1);
-  if (end === -1) return { text: '', nextIndex: src.length };
-  let hex = src.slice(startIndex + 1, end).replace(/\s+/g, '');
-  if (hex.length % 2 === 1) hex += '0';
-  if (!/^[0-9a-fA-F]*$/.test(hex)) return { text: '', nextIndex: end + 1 };
-  const buf = Buffer.from(hex, 'hex');
-  return { text: decodePdfBytes(buf), nextIndex: end + 1 };
-}
-
-function decodePdfBytes(buf) {
-  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
-    // UTF-16BE BOM
-    const swapped = Buffer.allocUnsafe(buf.length - 2 - ((buf.length - 2) % 2));
-    for (let i = 0; i < swapped.length; i += 2) {
-      swapped[i] = buf[i + 3];
-      swapped[i + 1] = buf[i + 2];
-    }
-    return swapped.toString('utf16le');
-  }
-  return buf.toString('latin1');
-}
-
-function extractTextFromPdfContentStream(content) {
-  const pieces = [];
-  const btRegex = /\bBT\b([\s\S]*?)\bET\b/g;
-  let blockMatch;
-  const blocks = [];
-  while ((blockMatch = btRegex.exec(content)) !== null) {
-    blocks.push(blockMatch[1]);
-  }
-  const sources = blocks.length > 0 ? blocks : [content];
-
-  for (const block of sources) {
-    let i = 0;
-    const len = block.length;
-    let pending = '';
-    while (i < len) {
-      const ch = block[i];
-      if (ch === '%') {
-        const nl = block.indexOf('\n', i);
-        i = nl === -1 ? len : nl + 1;
-        continue;
-      }
-      if (ch === '(') {
-        const res = decodePdfLiteralString(block, i);
-        pending += res.text;
-        i = res.nextIndex;
-        continue;
-      }
-      if (ch === '<' && block[i + 1] !== '<') {
-        const res = decodePdfHexString(block, i);
-        pending += res.text;
-        i = res.nextIndex;
-        continue;
-      }
-      if (ch === '[') {
-        i++;
-        let arrText = '';
-        let numBuf = '';
-        while (i < len && block[i] !== ']') {
-          const ac = block[i];
-          if (ac === '(') {
-            const res = decodePdfLiteralString(block, i);
-            arrText += res.text;
-            i = res.nextIndex;
-            numBuf = '';
-          } else if (ac === '<' && block[i + 1] !== '<') {
-            const res = decodePdfHexString(block, i);
-            arrText += res.text;
-            i = res.nextIndex;
-            numBuf = '';
-          } else if (ac === '-' || ac === '.' || (ac >= '0' && ac <= '9')) {
-            numBuf += ac;
-            i++;
-          } else {
-            if (numBuf) {
-              const kern = Number(numBuf);
-              if (Number.isFinite(kern) && kern < -120) arrText += ' ';
-              numBuf = '';
-            }
-            i++;
-          }
-        }
-        if (i < len && block[i] === ']') i++;
-        pending = arrText;
-        continue;
-      }
-      if (ch === 'T' && (block[i + 1] === 'j' || block[i + 1] === 'J')) {
-        if (pending) {
-          pieces.push(pending);
-          pending = '';
-        }
-        i += 2;
-        continue;
-      }
-      if (ch === "'" || ch === '"') {
-        if (pending) {
-          pieces.push('\n' + pending);
-          pending = '';
-        } else {
-          pieces.push('\n');
-        }
-        i++;
-        continue;
-      }
-      if (ch === 'T' && (block[i + 1] === 'd' || block[i + 1] === 'D' || block[i + 1] === '*')) {
-        if (pieces.length > 0 && pieces[pieces.length - 1] !== '\n') {
-          pieces.push('\n');
-        }
-        i += 2;
-        continue;
-      }
-      i++;
-    }
-    if (pieces.length > 0 && pieces[pieces.length - 1] !== '\n') {
-      pieces.push('\n');
-    }
-  }
-
-  return pieces.join('');
-}
-
-function extractPdfText(buffer) {
-  const streamToken = Buffer.from('stream');
-  const endStreamToken = Buffer.from('endstream');
-  const chunks = [];
-  let pos = 0;
-
-  while (pos < buffer.length) {
-    const streamIdx = buffer.indexOf(streamToken, pos);
-    if (streamIdx === -1) break;
-
-    // Ensure 'stream' is not a suffix of 'endstream' or another keyword.
-    const prevByte = streamIdx > 0 ? buffer[streamIdx - 1] : 0x0a;
-    const isBoundary = prevByte === 0x0a || prevByte === 0x0d || prevByte === 0x20 || prevByte === 0x09 || prevByte === 0x3e;
-    let dataStart = -1;
-    if (isBoundary) {
-      const after = streamIdx + streamToken.length;
-      if (buffer[after] === 0x0d && buffer[after + 1] === 0x0a) dataStart = after + 2;
-      else if (buffer[after] === 0x0a || buffer[after] === 0x0d) dataStart = after + 1;
-    }
-
-    if (dataStart === -1) {
-      pos = streamIdx + streamToken.length;
-      continue;
-    }
-
-    const endIdx = buffer.indexOf(endStreamToken, dataStart);
-    if (endIdx === -1) break;
-
-    let dataEnd = endIdx;
-    if (dataEnd >= 2 && buffer[dataEnd - 2] === 0x0d && buffer[dataEnd - 1] === 0x0a) dataEnd -= 2;
-    else if (dataEnd >= 1 && (buffer[dataEnd - 1] === 0x0a || buffer[dataEnd - 1] === 0x0d)) dataEnd -= 1;
-
-    pos = endIdx + endStreamToken.length;
-
-    const dictStart = Math.max(0, streamIdx - 1024);
-    const dict = buffer.subarray(dictStart, streamIdx).toString('latin1');
-    const lastDictOpen = dict.lastIndexOf('<<');
-    const header = lastDictOpen === -1 ? dict : dict.slice(lastDictOpen);
-
-    if (/\/Subtype\s*\/Image\b/i.test(header)) continue;
-
-    let decodedBuf = buffer.subarray(dataStart, dataEnd);
-    const isFlate = /\/Filter\s*(?:\[[^\]]*)?\/(?:FlateDecode|Fl)\b/i.test(header);
-    const hasOtherFilter = /\/Filter\b/i.test(header) && !isFlate;
-    if (hasOtherFilter) continue;
-
-    if (isFlate) {
-      try {
-        decodedBuf = zlib.inflateSync(decodedBuf, { maxOutputLength: MAX_PDF_STREAM_BYTES });
-      } catch {
-        continue;
-      }
-    }
-
-    const content = decodedBuf.toString('latin1');
-    if (/\bBT\b/.test(content) || /\bT[jJ]\b/.test(content)) {
-      const extracted = extractTextFromPdfContentStream(content);
-      if (extracted) chunks.push(extracted);
-    }
-  }
-
-  const rawText = chunks
-    .join('\n')
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ' ')
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
-  const nonWs = rawText.replace(/\s+/g, '');
-  if (!nonWs || nonWs.length < 3 || !/[A-Za-z0-9]/.test(nonWs)) {
-    return { text: '', scannedLikely: true };
-  }
-  const printableCount = (nonWs.match(/[A-Za-z0-9.,;:!?'"()\-_/\\@#$%&*+=[\]{}<>~`^|]/g) || []).length;
-  if (printableCount / nonWs.length < 0.5) {
-    return { text: '', scannedLikely: true };
-  }
-  return { text: rawText, scannedLikely: false };
-}
-
 function clampText(text) {
   if (text.length <= MAX_TEXT_CHARS) {
     return { text, truncated: false };
@@ -435,9 +198,46 @@ function clampText(text) {
 }
 
 class DocumentSkills {
-  constructor({ getPath, fileSystem = fs } = {}) {
-    this.getPath = getPath;
-    this.fs = fileSystem;
+  constructor({ getPath, fileSystem = fs, openPath, reveal, readPdf = extractPdf } = {}) {
+    Object.assign(this, { getPath, fs: fileSystem, openPath, reveal, readPdf });
+  }
+
+  /** Finished files in Downloads, newest first; null when the folder cannot be read. */
+  downloads(when = 'latest', kind = 'any', now = new Date()) {
+    const root = this._getDownloadsRoot();
+    if (!root) return null;
+    let entries;
+    try { entries = this.fs.readdirSync(root.realDir, { withFileTypes: true }); } catch { return null; }
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+    const found = [];
+    for (const entry of entries) {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (!entry.isFile() || entry.isSymbolicLink() || TEMP_DOWNLOAD_EXTS.has(ext) || /^desktop\.ini$/i.test(entry.name)) continue;
+      if (DOWNLOAD_KINDS[kind] && !DOWNLOAD_KINDS[kind].includes(ext)) continue;
+      const full = path.join(root.realDir, entry.name);
+      let time;
+      try { time = this.fs.statSync(full).mtimeMs; } catch { continue; }
+      if ((when === 'today' && time < today) || (when === 'yesterday' && (time < yesterday || time >= today))) continue;
+      found.push({ name: entry.name, full, ext, mtimeMs: time });
+    }
+    return found.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  }
+
+  async openDownload(when = 'latest', kind = 'any') {
+    const found = this.downloads(when, kind);
+    if (!found) return { success: false, verified: false, error: 'Downloads folder could not be read.' };
+    const day = when === 'latest' ? '' : ' from ' + when;
+    if (!found.length) return { success: false, verified: false, error: 'I found no ' + (kind === 'any' ? 'download' : kind + ' download') + day + '.' };
+    const [newest, ...rest] = found;
+    const others = day && rest.length ? '\nAlso' + day + ': ' + rest.slice(0, 4).map(file => file.name).join(', ') : '';
+    if (!OPENABLE.has(newest.ext)) {
+      this.reveal(newest.full);
+      return { success: true, verified: true, message: 'I did not run ' + newest.name + ' because it may be an app or script. I highlighted it in Downloads.' + others };
+    }
+    const problem = await this.openPath(newest.full);
+    if (problem) return { success: false, verified: false, error: 'Windows could not open ' + newest.name + '.' };
+    return { success: true, verified: true, message: 'Opened ' + newest.name + others };
   }
 
   _roots() {
@@ -492,7 +292,7 @@ class DocumentSkills {
     return { dir: path.resolve(dir), realDir };
   }
 
-  async _findDocument(queryOrName, roots) {
+  async _findDocument(queryOrName, roots, options = {}) {
     const trimmed = String(queryOrName || '').trim();
     if (!trimmed) {
       return { error: 'Tell me the document name or file to read.' };
@@ -562,13 +362,13 @@ class DocumentSkills {
 
         const nameLower = entry.name.toLowerCase();
         const ext = path.extname(nameLower);
-        if (!SUPPORTED_EXTS.has(ext)) continue;
+        if (!SUPPORTED_EXTS.has(ext) || (options.ext && ext !== options.ext)) continue;
 
         const stemLower = path.basename(nameLower, ext);
         let bucket = null;
         if (nameLower === wanted) bucket = exact;
         else if (stemLower === wanted) bucket = exactStem;
-        else if (nameLower.includes(wanted)) bucket = partial;
+        else if (!options.exact && nameLower.includes(wanted)) bucket = partial;
         if (!bucket) continue;
 
         const checked = this._resolveInsideRoots(full, roots);
@@ -614,12 +414,22 @@ class DocumentSkills {
     return { error: `I could not find a supported document matching "${trimmed}" in your folders.` };
   }
 
-  async readDocument(queryOrName) {
+  async readDocument(queryOrName, options = {}) {
+    const result = await this._readDocument(queryOrName, options);
+    // "Read file X" shows the beginning of the text.
+    if (result.success && result.text) result.message = preview(result.name, result.text);
+    return result;
+  }
+
+  async _readDocument(queryOrName, options) {
     const roots = this._roots();
     if (roots.length === 0) {
       return { success: false, verified: false, error: 'No user folders are accessible.' };
     }
-    const found = await this._findDocument(queryOrName, roots);
+    const found = await this._findDocument(queryOrName, roots, options);
+    if (!found.error && options.ext && found.ext !== options.ext) {
+      return { success: false, verified: false, error: 'That file is not a ' + options.ext.slice(1).toUpperCase() + '.' };
+    }
     if (found.error) {
       return { success: false, verified: false, error: found.error };
     }
@@ -665,8 +475,14 @@ class DocumentSkills {
       }
 
       if (found.ext === '.pdf') {
-        const result = extractPdfText(buf);
-        if (result.scannedLikely) {
+        let result;
+        try {
+          result = await this.readPdf(buf, MAX_TEXT_CHARS);
+        } catch (error) {
+          return { success: false, verified: false, error: error?.name === 'PasswordException'
+            ? 'That PDF is protected by a password.' : 'I could not read that PDF.' };
+        }
+        if (!result.text) {
           return {
             success: true,
             verified: true,
@@ -680,7 +496,9 @@ class DocumentSkills {
             message: SCANNED_PDF_MESSAGE
           };
         }
-        const { text, truncated } = clampText(result.text);
+        const clamped = clampText(result.text);
+        const text = clamped.text;
+        const truncated = clamped.truncated || result.morePages === true;
         return {
           success: true,
           verified: true,
@@ -704,7 +522,17 @@ class DocumentSkills {
     }
   }
 
-  listRecentDownloads(limit = 10) {
+  listRecentDownloads(limit = 10, when = 'latest') {
+    const result = this._listRecentDownloads(limit, when);
+    if (!result.success) return result;
+    const day = when === 'latest' ? '' : ' from ' + when;
+    result.message = result.files.length
+      ? 'Downloads' + day + ':\n' + result.files.map(file => '• ' + file.name + ' (' + whenLabel(Date.parse(file.modifiedAt)) + ')').join('\n')
+      : 'Nothing' + day + ' in Downloads.';
+    return result;
+  }
+
+  _listRecentDownloads(limit, when) {
     const downloads = this._getDownloadsRoot();
     if (!downloads) {
       return { success: false, verified: false, error: 'Downloads folder could not be accessed.' };
@@ -746,7 +574,8 @@ class DocumentSkills {
     }
 
     files.sort((a, b) => b._mtimeMs - a._mtimeMs);
-    const trimmed = files.slice(0, max).map(({ _mtimeMs, ...rest }) => rest);
+    const wanted = when === 'latest' ? null : new Set((this.downloads(when) || []).map(file => file.name));
+    const trimmed = files.filter(file => !wanted || wanted.has(file.name)).slice(0, max).map(({ _mtimeMs, ...rest }) => rest);
     return {
       success: true,
       verified: true,
@@ -922,6 +751,5 @@ module.exports = {
   categorizeDownload,
   extractZipEntry,
   extractDocxText,
-  extractPdfText,
   SCANNED_PDF_MESSAGE
 };

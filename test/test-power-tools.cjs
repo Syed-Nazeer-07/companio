@@ -93,16 +93,28 @@ function buildMinimalZip(entries) {
 function buildMinimalPdf(contentStream, { compress = true, subtype = null } = {}) {
   const raw = Buffer.isBuffer(contentStream) ? contentStream : Buffer.from(contentStream, 'latin1');
   const body = compress ? zlib.deflateSync(raw) : raw;
-  const dictParts = [];
-  if (subtype) dictParts.push(`/Subtype /${subtype}`);
-  if (compress) dictParts.push('/Filter /FlateDecode');
-  dictParts.push(`/Length ${body.length}`);
-
-  return Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj\n<< ${dictParts.join(' ')} >>\nstream\n`, 'latin1'),
-    body,
-    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1')
-  ]);
+  // An image stream is drawn by no text operator, like a scanned page.
+  const content = subtype ? Buffer.from('q Q', 'latin1') : body;
+  const filter = compress && !subtype ? '/Filter /FlateDecode ' : '';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    Buffer.concat([Buffer.from(`<< ${filter}/Length ${content.length} >>\nstream\n`, 'latin1'), content, Buffer.from('\nendstream', 'latin1')])
+  ];
+  const parts = [Buffer.from('%PDF-1.4\n', 'latin1')];
+  const offsets = [];
+  let length = parts[0].length;
+  objects.forEach((object, index) => {
+    const part = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`), Buffer.from(object), Buffer.from('\nendobj\n')]);
+    offsets.push(length);
+    length += part.length;
+    parts.push(part);
+  });
+  const table = offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
+  parts.push(Buffer.from(`xref\n0 6\n0000000000 65535 f \n${table}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
+  return Buffer.concat(parts);
 }
 
 function createFakeClipboard(initial = '') {
@@ -375,7 +387,7 @@ test('DocumentSkills reads .txt/.md and .pdf streams, detecting scanned PDFs', a
     fs.writeFileSync(path.join(env.places.desktop, 'todo.md'), '# Tasks\n- Ship Phase 4', 'utf8');
     fs.writeFileSync(path.join(env.places.documents, 'notes.txt'), 'Plain UTF-8 note.', 'utf8');
 
-    const pdfWithText = buildMinimalPdf('BT /F1 12 Tf (Hello PDF World) Tj 0 -14 Td [(Line) -200 (Two)] TJ ET', { compress: true });
+    const pdfWithText = buildMinimalPdf('BT /F1 12 Tf 50 250 Td (Hello PDF World) Tj 0 -14 Td [(Line) -200 (Two)] TJ ET', { compress: true });
     fs.writeFileSync(path.join(env.places.downloads, 'guide.pdf'), pdfWithText);
 
     const scannedPdf = buildMinimalPdf(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]), { compress: false, subtype: 'Image' });

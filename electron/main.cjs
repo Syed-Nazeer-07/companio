@@ -31,7 +31,8 @@ const nativeSpeech = require('./automation/nativeSpeech.cjs');
 const { WhisperSpeechController, validateWave, transcriptAnswer } = require('./automation/whisperSpeech.cjs');
 const { NeuralVoice } = require('./automation/neuralVoice.cjs');
 const { HoldKey } = require('./automation/holdKey.cjs');
-const { readSelection } = require('./automation/selectionReader.cjs');
+const { readSelection, readTopWindow } = require('./automation/selectionReader.cjs');
+const { readForSummary } = require('./automation/summaryReader.cjs');
 const holdKey = new HoldKey();
 const { WhisperModelInstaller } = require('./automation/whisperModelInstaller.cjs');
 const { WhisperBinaryInstaller } = require('./automation/whisperBinaryInstaller.cjs');
@@ -103,7 +104,7 @@ const clipboardHistory = new ClipboardHistoryStore({
     return ctx ? { processName: ctx.processName, windowTitle: ctx.windowTitle } : null;
   }
 });
-const documentSkills = new DocumentSkills({ getPath: name => app.getPath(name) });
+const documentSkills = new DocumentSkills({ getPath: name => app.getPath(name), openPath: target => shell.openPath(target), reveal: target => shell.showItemInFolder(target) });
 const systemToggles = new SystemToggles();
 const mcpClient = new McpClientManager({ userData: app.getPath('userData'), secretStore });
 let fullscreenPollTimer = null;
@@ -1043,7 +1044,9 @@ async function dispatchTool(event, toolName, params, review) {
     case 'win.doc.read':
       return await documentSkills.readDocument(params.query);
     case 'win.downloads.recent':
-      return documentSkills.listRecentDownloads(params.limit ?? 10);
+      return documentSkills.listRecentDownloads(params.limit ?? 10, params.when);
+    case 'win.downloads.open':
+      return await documentSkills.openDownload(params.when, params.kind);
     case 'win.downloads.organize':
       return params.apply
         ? await documentSkills.applyDownloadsOrganization((message, detail) => reviewComputerInteraction(event, message, detail))
@@ -1178,6 +1181,11 @@ secureHandle('selection-read', async () => {
   }
   return readSelection({ skipProcessId: process.pid, excludedApps: screenAwareness.excludedApps });
 });
+secureHandle('document-summary-read', async (_, ask) => readForSummary(ask, {
+  documentSkills,
+  screenAwareness: screenContextController.getStatus(),
+  topWindow: () => readTopWindow({ skipProcessId: process.pid })
+}));
 secureHandle('cloud-ai-status', async () => secretStore.status());
 secureHandle('cloud-ai-set-key', async (_, payload) => secretStore.setKey(payload?.provider, payload?.apiKey));
 secureHandle('cloud-ai-clear-key', async (_, provider) => secretStore.clearKey(provider));

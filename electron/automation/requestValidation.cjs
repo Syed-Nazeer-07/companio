@@ -29,6 +29,8 @@ const choices = {
   'browser.youtube.control': { action: ['pause','play','toggle','fullscreen','mute'] },
   'win.media.control': { action: ['play','pause','toggle','next','previous'] },
   'win.theme.set': { mode: ['dark','light'] },
+  'win.downloads.recent': { when: ['latest','today','yesterday'] },
+  'win.downloads.open': { when: ['latest','today','yesterday'], kind: ['any','pdf','image','video','music','zip','document','installer'] },
   'win.radio.set': { radio: ['wifi','bluetooth'], state: ['on','off'] },
   'win.focusassist.set': { mode: ['off','priority','alarms'] },
   'win.power.action': { action: ['sleep','hibernate','restart','shutdown'] }

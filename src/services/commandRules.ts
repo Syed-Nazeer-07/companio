@@ -123,6 +123,32 @@ function brightness(text: string): RuleHit | null {
 
 const media = (action: string, intent: string, description: string) => hit(intent, step('win.media.control', description, { action }));
 
+const KINDS: Record<string, string> = { pdf: 'pdf', image: 'image', photo: 'image', picture: 'image', video: 'video', song: 'music',
+  zip: 'zip', document: 'document', doc: 'document', installer: 'installer', file: 'any', thing: 'any', one: 'any', download: 'any' };
+const KIND = '(pdf|image|photo|picture|video|song|zip|document|doc|installer|file|thing|one)';
+const NEWEST = '(?:latest|last|newest|most recent)';
+const DAY = '(?: (today|yesterday))?';
+
+/** "Open what I downloaded yesterday" and friends. */
+function matchDownloadRule(text: string): { tool: string; description: string; params: Record<string, string> } | null {
+  const plain = text.toLowerCase().replace(/[.!?]+$/, '').replace(/[’']s\b/g, 's');
+  const open = (kind = 'download', when = 'latest') => ({ tool: 'win.downloads.open', params: { when, kind: KINDS[kind] },
+    description: 'Open the newest download' + (when === 'latest' ? '' : ' from ' + when) });
+  let m = new RegExp(`^open (?:the |my )?${NEWEST} (?:downloaded )?download$`).exec(plain);
+  if (m) return open();
+  m = new RegExp(`^open (?:the |my )?(?:${NEWEST} )?downloaded ${KIND}${DAY}$`).exec(plain)
+    || new RegExp(`^open (?:the |my )?(?:${NEWEST} )?${KIND} (?:that )?i (?:just )?downloaded${DAY}$`).exec(plain);
+  if (m) return open(m[1], m[2]);
+  m = new RegExp(`^open (?:what|whatever) i (?:just )?downloaded${DAY}$`).exec(plain);
+  if (m) return open('download', m[1]);
+  m = /^open (today|yesterday)s download$/.exec(plain);
+  if (m) return open('download', m[1]);
+  m = /^(?:what did i download|(?:show|list)(?: me)? what i downloaded|(?:show|list)(?: me| my)? downloads from) (today|yesterday)$/.exec(plain)
+    || /^(?:show|list)(?: me| my)? (today|yesterday)s downloads$/.exec(plain);
+  if (m) return { tool: 'win.downloads.recent', params: { when: m[1] }, description: 'List downloads from ' + m[1] };
+  return null;
+}
+
 export function matchCommandRule(command: string): RuleHit | null {
   const text = command.trim().replace(/\s+/g, ' ')
     .replace(/[.!?]+$/, '')
@@ -290,6 +316,10 @@ export function matchCommandRule(command: string): RuleHit | null {
   }
   if (is('(?:copy|grab|read|extract) (?:the )?text (?:from|on) (?:(?:the|my) )?screen')) {
     return hit('win.ocr.copy', step('win.ocr.copy', 'Copy visible text from active window'));
+  }
+  const download = matchDownloadRule(text);
+  if (download) {
+    return hit(download.tool, step(download.tool, download.description, download.params));
   }
   if (is('(?:list|show)(?: my)? (?:recent|latest|newest) downloads')) {
     return hit('win.downloads.recent', step('win.downloads.recent', 'List recent downloads', { limit: 10 }));

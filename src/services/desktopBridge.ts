@@ -179,6 +179,7 @@ interface CompanioDesktopAPI {
   onRoutineDue?: (callback: (name: string) => void) => () => void;
   onTalkHold?: (callback: (down: boolean) => void) => () => void;
   readSelection?: () => Promise<{ success: boolean; text?: string; truncated?: boolean; app?: string; error?: string }>;
+  readForSummary?: (ask: { target: string; kind?: string; name?: string; when?: string }) => Promise<{ success: boolean; name?: string; text?: string; truncated?: boolean; message?: string; error?: string }>;
   captureWorkspace?: (name: string, replace: boolean) => Promise<WorkspaceResult & { message?: string }>;
   listWorkspaces?: () => Promise<Workspace[]>;
   saveWorkspace?: (workspace: { name: string; items: Workspace['items'] }, previousName?: string) => Promise<WorkspaceResult>;
@@ -1041,6 +1042,10 @@ export const desktopBridge = {
 
   async deleteRoutine(name: string): Promise<ScheduleResult> {
     return (await getDesktopAPI()?.deleteRoutine?.(name)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  async readForSummary(ask: { target: string; kind?: string; name?: string; when?: string }): Promise<{ success: boolean; name?: string; text?: string; truncated?: boolean; message?: string; error?: string }> {
+    return await getDesktopAPI()?.readForSummary?.(ask) || { success: false, error: 'Reading files needs the Windows app.' };
   },
 
   async readSelection(): Promise<{ success: boolean; text?: string; truncated?: boolean; app?: string; error?: string }> {

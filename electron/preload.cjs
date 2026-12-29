@@ -67,6 +67,7 @@ const desktopAPI = {
   },
 
   readSelection: () => ipcRenderer.invoke('selection-read'),
+  readForSummary: (ask) => ipcRenderer.invoke('document-summary-read', ask),
 
   // Native Speech
   startNativeSpeech: (timeoutSec = 5, language = 'en-IN') => ipcRenderer.invoke('start-native-speech', { timeoutSec, language }),

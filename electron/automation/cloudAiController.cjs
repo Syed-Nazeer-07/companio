@@ -155,7 +155,8 @@ async function chatCloud(options = {}, { secretStore, fetchImpl = globalThis.fet
         : 'Save a key in AI Intelligence settings first.'));
     }
     const model = validateText(resolveModel(provider, options.model), 'model name', 120);
-    const prompt = validateText(options.prompt, 'message', 4000);
+    // Long enough for a document summary.
+    const prompt = validateText(options.prompt, 'message', 14000);
     const systemPrompt = options.systemPrompt == null
       ? 'You are Companio, a helpful Windows desktop companion. Be concise and accurate. Do not claim to have performed a computer action.'
       : validateText(options.systemPrompt, 'system prompt', 2400);

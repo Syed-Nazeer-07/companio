@@ -7,7 +7,7 @@ const { isSensitiveWindow, sanitizeScreenText } = require('./screenContextContro
 
 const MAX_CHARS = 3500;
 
-const script = skipProcessId => `
+const FINDER = `
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @"
@@ -61,7 +61,9 @@ public static class CompanioTop {
   }
 }
 "@
-$window = [CompanioTop]::Find(${Number(skipProcessId) || 0})
+`;
+
+const script = skipProcessId => `${FINDER}$window = [CompanioTop]::Find(${Number(skipProcessId) || 0})
 $text = ''
 $process = ''
 if ($window -ne [IntPtr]::Zero) {
@@ -89,6 +91,24 @@ if ($window -ne [IntPtr]::Zero) {
 @{ found = ($window -ne [IntPtr]::Zero); processName = $process; windowTitle = [CompanioTop]::Title; text = $text } | ConvertTo-Json -Compress
 `;
 
+const topScript = skipProcessId => `${FINDER}$window = [CompanioTop]::Find(${Number(skipProcessId) || 0})
+$process = ''
+if ($window -ne [IntPtr]::Zero) { $process = try { (Get-Process -Id ([CompanioTop]::Owner) -ErrorAction Stop).ProcessName } catch { '' } }
+@{ found = ($window -ne [IntPtr]::Zero); processName = $process; windowTitle = [CompanioTop]::Title } | ConvertTo-Json -Compress
+`;
+
+/** Title and program of the window the user was in before Companio. */
+async function readTopWindow({ skipProcessId, run = runPowerShell } = {}) {
+  try {
+    const result = await run(topScript(skipProcessId), 12000);
+    const output = String(result?.stdout ?? result);
+    const data = JSON.parse(output.slice(output.indexOf('{')));
+    return data.found ? { processName: data.processName, windowTitle: data.windowTitle } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readSelection({ skipProcessId, excludedApps = [], run = runPowerShell } = {}) {
   let data;
   try {
@@ -111,4 +131,4 @@ async function readSelection({ skipProcessId, excludedApps = [], run = runPowerS
   };
 }
 
-module.exports = { readSelection };
+module.exports = { readSelection, readTopWindow };

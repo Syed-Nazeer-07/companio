@@ -12,11 +12,13 @@ const ASKS: Array<[RegExp, (language: string) => string]> = [
     language => `Translate the selected text into ${language}. Reply with the translation only.`]
 ];
 
-export function parseSelectionAsk(query: string): string | null {
-  const plain = query.trim().toLowerCase().replace(/\s+/g, ' ')
+const plainAsk = (query: string) => query.trim().toLowerCase().replace(/\s+/g, ' ')
     .replace(/^(?:(?:hey|hi|ok|okay) )?(?:companio|companion)(?: ?[,:-] ?| )/, '')
     .replace(/^(?:please )?(?:(?:can|could|would|will) you )?(?:please )?/, '')
     .replace(/[.!?]+$/, '').replace(/(?: for me| please)+$/, '');
+
+export function parseSelectionAsk(query: string): string | null {
+  const plain = plainAsk(query);
   for (const [pattern, instruction] of ASKS) {
     const match = pattern.exec(plain);
     if (match) {
@@ -24,5 +26,31 @@ export function parseSelectionAsk(query: string): string | null {
       return instruction(language);
     }
   }
+  return null;
+}
+
+export type FileAsk = { target: 'active' | 'latest' | 'name'; kind: 'pdf' | 'any'; name?: string; when?: string };
+
+const SUMMARY = [/^(?:summari[sz]e|(?:give me )?(?:a )?summary of|tl;?dr) (.+)$/, /^what(?: is|'s|s) (?:in|inside) (.+)$/,
+  /^what does (.+) say$/, /^what is (.+) about$/];
+const NOUN = '(pdf|document|doc|file)';
+const kindOf = (noun?: string): FileAsk['kind'] => noun === 'pdf' ? 'pdf' : 'any';
+
+/** A request to summarise a document: the open one, a recent download or a named file. */
+export function parseFileAsk(query: string): FileAsk | null {
+  const plain = plainAsk(query);
+  const what = SUMMARY.map(pattern => pattern.exec(plain)?.[1]).find(Boolean);
+  if (!what) return null;
+  let m = new RegExp(`^(?:this|the open|the current) ${NOUN}$`).exec(what);
+  if (m) return { target: 'active', kind: kindOf(m[1]) };
+  m = new RegExp(`^(?:the |my )?(?:latest|last|newest|most recent) (?:downloaded )?(pdf|document|doc|file|download)(?: (?:that )?i downloaded)?(?: (today|yesterday))?$`).exec(what)
+    || new RegExp(`^(?:the |my )?(?:${NOUN} (?:that )?|what )i (?:just )?downloaded(?: (today|yesterday))?$`).exec(what);
+  if (m) return { target: 'latest', kind: kindOf(m[1]), when: m[2] || 'latest' };
+  m = /^(?:the |my )?(?:(?:file|pdf|document) (?:called |named )?)?(.+\.(pdf|docx|txt|md|csv|json|log))$/.exec(what);
+  if (m) return { target: 'name', kind: kindOf(m[2]), name: m[1] };
+  m = new RegExp(`^(?:the |my )?${NOUN} (?:called |named )(.+)$`).exec(what);
+  if (m) return { target: 'name', kind: kindOf(m[1]), name: m[2] };
+  m = new RegExp(`^(?:the |my )?(.+?) ${NOUN}$`).exec(what);
+  if (m && !/^(?:this|that|a|an|the|open|current)\b/.test(m[1])) return { target: 'name', kind: kindOf(m[2]), name: m[1] };
   return null;
 }

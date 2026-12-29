@@ -18,6 +18,8 @@ export function isCommandRequest(input: string): boolean {
   if (/^(?:please\s+)?(?:don't|do not|never|avoid|without)\b/.test(request)) return false;
   if (/^(?:please\s+)?(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:not|never|avoid)\b/.test(request)) return false;
   if (/^note:\s*\S/.test(request)) return true;
+  // Asks for a list, so it runs the listing action although it reads like a question.
+  if (/^what did i download (?:today|yesterday)$/.test(request)) return true;
 
   // Explicit, intentional action verbs. Polite and informal forms are still commands.
   const actionable = request.replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/, '');
