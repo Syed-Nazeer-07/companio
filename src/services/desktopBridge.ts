@@ -2,7 +2,7 @@
 
 export type BrowserBridgeStatus = { enabled: boolean; connected: boolean; code: string; error?: string };// Safe bridge to native desktop capabilities via Electron IPC or web fallback
 
-import type { Schedule, ScheduleResult, Reminder, Routine, Workspace, WorkspaceResult } from '../types';
+import type { Schedule, ScheduleResult, Reminder, Routine, Workspace, WorkspaceResult, MonitorInfo } from '../types';
 
 export type ReleaseCheckResult =
   | { status: 'current'; installedVersion: string; latestVersion: string; architecture: string; checkedAt: number }
@@ -166,11 +166,16 @@ interface CompanioDesktopAPI {
     backup?: unknown;
   }) => Promise<{success: boolean; error?: string}>;
   synthesizeSpeech?: (text: string, rate: number) => Promise<{success: boolean; audio?: Uint8Array; error?: string}>;
+  listMonitors?: () => Promise<MonitorInfo[]>;
   listSchedule?: () => Promise<Schedule>;
   addReminder?: (reminder: Pick<Reminder, 'text' | 'at' | 'repeat'>) => Promise<ScheduleResult>;
   cancelReminder?: (query: string) => Promise<ScheduleResult>;
-  saveRoutine?: (routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat'>) => Promise<ScheduleResult>;
+  snoozeReminder?: (payload: { id?: string; query?: string; text?: string; minutes: number }) => Promise<ScheduleResult>;
+  saveRoutine?: (routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat' | 'enabled' | 'trigger'>, previousName?: string) => Promise<ScheduleResult>;
+  toggleRoutine?: (name: string, enabled?: boolean) => Promise<ScheduleResult>;
   deleteRoutine?: (name: string) => Promise<ScheduleResult>;
+  onScheduleUpdated?: (callback: (schedule: Schedule) => void) => () => void;
+  onReminderDue?: (callback: (reminder: { id: string; text: string; repeat: string; late?: boolean }) => void) => () => void;
   onRoutineDue?: (callback: (name: string) => void) => () => void;
   onTalkHold?: (callback: (down: boolean) => void) => () => void;
   captureWorkspace?: (name: string, replace: boolean) => Promise<WorkspaceResult & { message?: string }>;
@@ -187,6 +192,23 @@ interface CompanioDesktopAPI {
   onMemoryUpdated?: (callback: (items: any[]) => void) => () => void;
   checkReleaseUpdate?: () => Promise<ReleaseCheckResult>;
   openCheckedRelease?: () => Promise<{ success: boolean; message?: string; error?: string }>;
+  downloadReleaseUpdate?: () => Promise<{ success: boolean; verified?: boolean; path?: string; version?: string; sha256?: string; sizeBytes?: number; error?: string }>;
+  launchReleaseInstaller?: () => Promise<{ success: boolean; error?: string }>;
+  onReleaseDownloadProgress?: (callback: (progress: { receivedBytes: number; totalBytes: number; percent: number }) => void) => () => void;
+  getClipboardHistoryStatus?: () => Promise<{ enabled: boolean; count: number; maxItems: number }>;
+  setClipboardHistoryEnabled?: (enabled: boolean) => Promise<{ enabled: boolean; count: number; maxItems: number }>;
+  listClipboardHistory?: () => Promise<Array<{ id: string; text: string; redacted?: boolean; pinned: boolean; updatedAt: number; sourceApp?: string }>>;
+  pinClipboardEntry?: (id: string, pinned: boolean) => Promise<{ success: boolean }>;
+  removeClipboardEntry?: (id: string) => Promise<{ success: boolean }>;
+  clearClipboardHistory?: (options?: { keepPinned?: boolean }) => Promise<{ success: boolean }>;
+  pasteClipboardEntry?: (id: string) => Promise<{ success: boolean; error?: string }>;
+  listMcpServers?: () => Promise<{ success: boolean; servers?: any[]; error?: string }>;
+  addMcpServer?: (config: any) => Promise<{ success: boolean; server?: any; error?: string }>;
+  removeMcpServer?: (id: string) => Promise<{ success: boolean; id?: string; error?: string }>;
+  toggleMcpServer?: (id: string, enabled: boolean) => Promise<{ success: boolean; server?: any; error?: string }>;
+  discoverMcpTools?: (id: string) => Promise<{ success: boolean; tools?: any[]; error?: string }>;
+  listAllMcpTools?: () => Promise<{ success: boolean; tools?: any[]; error?: string }>;
+  onTriggerSnipRegion?: (callback: () => void) => () => void;
   getDesktopDiagnostics?: () => Promise<{
     success: boolean;
     platform?: string;
@@ -988,6 +1010,10 @@ export const desktopBridge = {
     return (await getDesktopAPI()?.synthesizeSpeech?.(text, rate)) || { success: false };
   },
 
+  async listMonitors(): Promise<MonitorInfo[]> {
+    return (await getDesktopAPI()?.listMonitors?.()) || [];
+  },
+
   async listSchedule(): Promise<Schedule> {
     return (await getDesktopAPI()?.listSchedule?.()) || { reminders: [], routines: [] };
   },
@@ -1000,8 +1026,16 @@ export const desktopBridge = {
     return (await getDesktopAPI()?.cancelReminder?.(query)) || { success: false, error: 'Reminders need the installed desktop app.' };
   },
 
-  async saveRoutine(routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat'>): Promise<ScheduleResult> {
-    return (await getDesktopAPI()?.saveRoutine?.(routine)) || { success: false, error: 'Routines need the installed desktop app.' };
+  async snoozeReminder(payload: { id?: string; query?: string; text?: string; minutes: number }): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.snoozeReminder?.(payload)) || { success: false, error: 'Reminders need the installed desktop app.' };
+  },
+
+  async saveRoutine(routine: Pick<Routine, 'name' | 'commands' | 'time' | 'repeat' | 'enabled' | 'trigger'>, previousName?: string): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.saveRoutine?.(routine, previousName)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  async toggleRoutine(name: string, enabled?: boolean): Promise<ScheduleResult> {
+    return (await getDesktopAPI()?.toggleRoutine?.(name, enabled)) || { success: false, error: 'Routines need the installed desktop app.' };
   },
 
   async deleteRoutine(name: string): Promise<ScheduleResult> {
@@ -1010,6 +1044,14 @@ export const desktopBridge = {
 
   onTalkHold(callback: (down: boolean) => void): () => void {
     return getDesktopAPI()?.onTalkHold?.(callback) || (() => {});
+  },
+
+  onScheduleUpdated(callback: (schedule: Schedule) => void): () => void {
+    return getDesktopAPI()?.onScheduleUpdated?.(callback) || (() => {});
+  },
+
+  onReminderDue(callback: (reminder: { id: string; text: string; repeat: string; late?: boolean }) => void): () => void {
+    return getDesktopAPI()?.onReminderDue?.(callback) || (() => {});
   },
 
   onRoutineDue(callback: (name: string) => void): () => void {
@@ -1056,6 +1098,57 @@ export const desktopBridge = {
     const api = getDesktopAPI();
     if (!api?.openCheckedRelease) return { success: false, error: 'Release links require the installed Windows app.' };
     return api.openCheckedRelease();
+  },
+  async downloadReleaseUpdate() {
+    return (await getDesktopAPI()?.downloadReleaseUpdate?.()) || { success: false, error: 'In-app update downloads require the installed Windows app.' };
+  },
+  async launchReleaseInstaller() {
+    return (await getDesktopAPI()?.launchReleaseInstaller?.()) || { success: false, error: 'Installer launch requires the installed Windows app.' };
+  },
+  onReleaseDownloadProgress(callback: (progress: { receivedBytes: number; totalBytes: number; percent: number }) => void): () => void {
+    return getDesktopAPI()?.onReleaseDownloadProgress?.(callback) || (() => {});
+  },
+  async getClipboardHistoryStatus() {
+    return (await getDesktopAPI()?.getClipboardHistoryStatus?.()) || { enabled: false, count: 0, maxItems: 30 };
+  },
+  async setClipboardHistoryEnabled(enabled: boolean) {
+    return (await getDesktopAPI()?.setClipboardHistoryEnabled?.(enabled)) || { enabled: false, count: 0, maxItems: 30 };
+  },
+  async listClipboardHistory() {
+    return (await getDesktopAPI()?.listClipboardHistory?.()) || [];
+  },
+  async pinClipboardEntry(id: string, pinned: boolean) {
+    return (await getDesktopAPI()?.pinClipboardEntry?.(id, pinned)) || { success: false };
+  },
+  async removeClipboardEntry(id: string) {
+    return (await getDesktopAPI()?.removeClipboardEntry?.(id)) || { success: false };
+  },
+  async clearClipboardHistory(options?: { keepPinned?: boolean }) {
+    return (await getDesktopAPI()?.clearClipboardHistory?.(options)) || { success: false };
+  },
+  async pasteClipboardEntry(id: string) {
+    return (await getDesktopAPI()?.pasteClipboardEntry?.(id)) || { success: false, error: 'Clipboard history requires the desktop app.' };
+  },
+  async listMcpServers() {
+    return (await getDesktopAPI()?.listMcpServers?.()) || { success: true, servers: [] };
+  },
+  async addMcpServer(config: any) {
+    return (await getDesktopAPI()?.addMcpServer?.(config)) || { success: false, error: 'MCP servers require the installed desktop app.' };
+  },
+  async removeMcpServer(id: string) {
+    return (await getDesktopAPI()?.removeMcpServer?.(id)) || { success: false, error: 'MCP servers require the installed desktop app.' };
+  },
+  async toggleMcpServer(id: string, enabled: boolean) {
+    return (await getDesktopAPI()?.toggleMcpServer?.(id, enabled)) || { success: false, error: 'MCP servers require the installed desktop app.' };
+  },
+  async discoverMcpTools(id: string) {
+    return (await getDesktopAPI()?.discoverMcpTools?.(id)) || { success: false, error: 'MCP servers require the installed desktop app.' };
+  },
+  async listAllMcpTools() {
+    return (await getDesktopAPI()?.listAllMcpTools?.()) || { success: true, tools: [] };
+  },
+  onTriggerSnipRegion(callback: () => void): () => void {
+    return getDesktopAPI()?.onTriggerSnipRegion?.(callback) || (() => {});
   },
   async getDesktopDiagnostics(): Promise<{
     success: boolean;

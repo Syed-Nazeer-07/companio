@@ -233,3 +233,71 @@ test('a window that will not open does not stop the rest of a layout',async()=>{
   assert.match(result.error,/Missing is not installed.*rest is open/);
   assert.equal(result.steps[1].status,'success');
 });
+
+test('active timers and pomodoros can be listed and cancelled, and leading minimize runs before layout batch', async () => {
+  const executorSource = fs.readFileSync(path.join(__dirname, '../src/services/taskExecutor.ts'), 'utf8');
+  const compiledExecutor = ts.transpileModule(executorSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  const verificationExports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/services/taskVerification.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText, { exports: verificationExports, Date, Math, Array, Number, Error, Promise });
+  const recoveryExports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/services/failureRecovery.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText, { exports: recoveryExports, String });
+
+  const calls = [];
+  const fakeNotification = function () {};
+  fakeNotification.permission = 'granted';
+  const cleared = [];
+  let seq = 0;
+  const executorExports = {};
+  vm.runInNewContext(compiledExecutor, {
+    exports: executorExports,
+    Date, Math, Array, Number, Error, AbortController, Promise, Set, Map, console,
+    setTimeout: () => ({ id: ++seq }),
+    clearTimeout: h => cleared.push(h.id),
+    Notification: fakeNotification,
+    require: name => {
+      if (name === './desktopBridge') return { desktopBridge: { executeTool: async (tool, params) => { calls.push(tool + ':' + (params.target || '')); return { success: true, verified: true }; } } };
+      if (name === './dbService') return { dbService: { addLog: () => {} } };
+      if (name === './taskVerification') return verificationExports;
+      if (name === './failureRecovery') return recoveryExports;
+      if (name === './dailyParser') return { describeWhen: () => '' };
+      throw Error('Unexpected import ' + name);
+    }
+  });
+  const executor = new executorExports.TaskExecutor();
+  let notifications = 0;
+  const unsub = executor.subscribeTimers(() => { notifications++; });
+  await executor.executePlan({
+    id: 't1', query: 'set timer', intent: 'utility.timer.create', status: 'planning', currentStepIndex: 0, createdAt: Date.now(),
+    steps: [{ id: '1', tool: 'utility.timer.create', description: 'Timer', params: { minutes: 5, label: 'Tea' }, status: 'pending' }]
+  }, () => {});
+  await executor.executePlan({
+    id: 'p1', query: 'pomodoro', intent: 'utility.pomodoro.start', status: 'planning', currentStepIndex: 0, createdAt: Date.now(),
+    steps: [{ id: '1', tool: 'utility.pomodoro.start', description: 'Focus', params: { minutes: 25 }, status: 'pending' }]
+  }, () => {});
+  const active = executor.getActiveTimers();
+  assert.equal(active.length, 2);
+  assert.equal(executor.cancelTimer(active[0].key), true);
+  assert.equal(executor.cancelTimer(active[1].key), true);
+  assert.equal(executor.getActiveTimers().length, 0);
+  assert.equal(cleared.length, 2);
+  assert.ok(notifications >= 4);
+  unsub();
+
+  const layoutRes = await executor.executePlan({
+    id: 'ws1', query: 'focus', intent: 'builtin_sequence', status: 'planning', currentStepIndex: 0, createdAt: Date.now(),
+    steps: [
+      { id: '0', tool: 'win.desktop.show', description: 'Minimize all', params: {}, status: 'pending' },
+      { id: '1', tool: 'win.layout.place', description: 'Code', params: { kind: 'app', target: 'Code', position: 'left', browser: 'default' }, status: 'pending' },
+      { id: '2', tool: 'win.layout.place', description: 'Notes', params: { kind: 'app', target: 'Notepad', position: 'right', browser: 'default' }, status: 'pending' }
+    ]
+  }, () => {});
+  assert.equal(layoutRes.status, 'completed');
+  assert.equal(calls[0], 'win.desktop.show:');
+  assert.ok(calls.includes('win.layout.place:Code') && calls.includes('win.layout.place:Notepad'));
+});

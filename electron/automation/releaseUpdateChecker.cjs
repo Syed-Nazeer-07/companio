@@ -1,12 +1,41 @@
 'use strict';
 
-// Manual, read-only release discovery. Never download or execute an installer.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+// Manual release discovery with optional verified download and explicit launch.
 const RELEASE_API = 'https://api.github.com/repos/Syed-Nazeer-07/companio/releases?per_page=20';
 const RELEASE_ROOT = 'https://github.com/Syed-Nazeer-07/companio/releases';
 const MAX_METADATA_BYTES = 512 * 1024;
+const MAX_REDIRECTS = 5;
 const CACHE_MS = 60_000;
 const OPEN_TTL_MS = 5 * 60_000;
+const DEFAULT_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+const ASSET_NAME_RE = /^Companio-Setup-[0-9A-Za-z._-]+-(?:arm64|x64)\.exe$/;
 class ReleaseCheckError extends Error {}
+
+function isAllowedDownloadUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048 || /[\u0000-\u001f\u007f\s]/.test(trimmed)) return false;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (!host) return false;
+  if (host === 'github.com' || host === 'objects.githubusercontent.com') return true;
+  if (host.endsWith('.githubusercontent.com') && host.length > '.githubusercontent.com'.length) {
+    const prefix = host.slice(0, -'.githubusercontent.com'.length);
+    return !prefix.startsWith('.') && !prefix.endsWith('.') && !prefix.includes('..');
+  }
+  return false;
+}
 
 function parseVersion(value) {
   if (typeof value !== 'string' || value.length > 64) return null;
@@ -83,10 +112,36 @@ async function readMetadata(response) {
 }
 
 class ReleaseUpdateChecker {
-  constructor({ installedVersion, architecture, platform, browser, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = 8000 }) {
-    Object.assign(this, { installedVersion, architecture, platform, browser, fetchImpl, now, timeoutMs });
+  constructor({
+    installedVersion,
+    architecture,
+    platform,
+    browser,
+    fetchImpl = globalThis.fetch,
+    now = Date.now,
+    timeoutMs = 8000,
+    downloadTimeoutMs = DEFAULT_DOWNLOAD_TIMEOUT_MS,
+    fsImpl = fs,
+    tmpDir = os.tmpdir(),
+    openPath = null
+  }) {
+    Object.assign(this, {
+      installedVersion,
+      architecture,
+      platform,
+      browser,
+      fetchImpl,
+      now,
+      timeoutMs,
+      downloadTimeoutMs,
+      fsImpl,
+      tmpDir,
+      openPath
+    });
     this.last = null;
     this.inFlight = null;
+    this.downloadInFlight = null;
+    this.downloaded = null;
   }
 
   check() {
@@ -140,6 +195,203 @@ class ReleaseUpdateChecker {
     // No URL, filename, command, or version received from the renderer.
     return this.browser.open(this.last.releaseUrl, 'the official Companio release page');
   }
+
+  async _fetchWithValidatedRedirects(startUrl, signal) {
+    let currentUrl = startUrl;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (!isAllowedDownloadUrl(currentUrl)) {
+        throw new ReleaseCheckError('Download URL is not an allowed GitHub release host.');
+      }
+      const response = await this.fetchImpl(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        headers: { 'User-Agent': 'Companio-Release-Update' }
+      });
+      if (!response) {
+        throw new ReleaseCheckError('Could not reach the official release download host.');
+      }
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers?.get?.('location');
+        if (!location) {
+          throw new ReleaseCheckError('Release download returned an invalid redirect.');
+        }
+        let nextUrl;
+        try {
+          nextUrl = new URL(location, currentUrl).href;
+        } catch {
+          throw new ReleaseCheckError('Release download returned a malformed redirect URL.');
+        }
+        if (!isAllowedDownloadUrl(nextUrl)) {
+          throw new ReleaseCheckError('Release download redirect target is not allowed.');
+        }
+        if (hop === MAX_REDIRECTS) {
+          throw new ReleaseCheckError('Release download exceeded the redirect limit.');
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      return response;
+    }
+    throw new ReleaseCheckError('Release download exceeded the redirect limit.');
+  }
+
+  async downloadRelease(onProgress = () => {}) {
+    if (this.downloadInFlight) {
+      return this.downloadInFlight;
+    }
+    if (this.inFlight || this.last?.status !== 'available' || this.now() - this.last.checkedAt > OPEN_TTL_MS) {
+      return { success: false, error: 'Check for updates again before downloading a release.' };
+    }
+    const target = { ...this.last };
+    if (
+      typeof target.assetName !== 'string' ||
+      !ASSET_NAME_RE.test(target.assetName) ||
+      path.basename(target.assetName) !== target.assetName ||
+      !Number.isSafeInteger(target.sizeBytes) ||
+      target.sizeBytes <= 0 ||
+      typeof target.sha256 !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(target.sha256) ||
+      !parseVersion(target.latestVersion)
+    ) {
+      return { success: false, error: 'Release metadata could not be verified for download.' };
+    }
+
+    this.downloadInFlight = this._downloadOnce(target, onProgress).finally(() => {
+      this.downloadInFlight = null;
+    });
+    return this.downloadInFlight;
+  }
+
+  async _downloadOnce(target, onProgress) {
+    const startUrl = RELEASE_ROOT + '/download/v' + target.latestVersion + '/' + target.assetName;
+    if (!isAllowedDownloadUrl(startUrl)) {
+      return { success: false, error: 'Download URL is not an allowed GitHub release host.' };
+    }
+    const tempPath = path.join(this.tmpDir, `companio-update-${crypto.randomBytes(6).toString('hex')}-${target.assetName}`);
+    const controller = new AbortController();
+    let timeout;
+    let fd = null;
+
+    const cleanup = () => {
+      if (fd !== null) {
+        try { this.fsImpl.closeSync(fd); } catch {}
+        fd = null;
+      }
+      try {
+        if (this.fsImpl.existsSync(tempPath)) {
+          this.fsImpl.unlinkSync(tempPath);
+        }
+      } catch {}
+    };
+
+    try {
+      const timeoutMs = Number.isFinite(this.downloadTimeoutMs) && this.downloadTimeoutMs > 0
+        ? this.downloadTimeoutMs
+        : DEFAULT_DOWNLOAD_TIMEOUT_MS;
+      timeout = setTimeout(() => {
+        controller.abort();
+      }, timeoutMs);
+
+      const response = await this._fetchWithValidatedRedirects(startUrl, controller.signal);
+      if (!response.ok || !response.body) {
+        throw new ReleaseCheckError(`Release download failed (HTTP ${response.status || 'unknown'}).`);
+      }
+
+      const declared = Number(response.headers?.get?.('content-length') || 0);
+      if (Number.isFinite(declared) && declared > target.sizeBytes) {
+        throw new ReleaseCheckError('Downloaded installer exceeded the expected file size.');
+      }
+
+      this.fsImpl.mkdirSync(this.tmpDir, { recursive: true });
+      fd = this.fsImpl.openSync(tempPath, 'wx');
+      const hash = crypto.createHash('sha256');
+      let receivedBytes = 0;
+
+      for await (const chunk of response.body) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        receivedBytes += buf.byteLength;
+        if (receivedBytes > target.sizeBytes) {
+          throw new ReleaseCheckError('Downloaded installer exceeded the expected file size.');
+        }
+        hash.update(buf);
+        this.fsImpl.writeSync(fd, buf, 0, buf.byteLength);
+        const percent = Math.min(100, Math.round((receivedBytes / target.sizeBytes) * 100));
+        try {
+          onProgress({ receivedBytes, totalBytes: target.sizeBytes, percent });
+        } catch {}
+      }
+
+      this.fsImpl.closeSync(fd);
+      fd = null;
+
+      if (receivedBytes !== target.sizeBytes) {
+        throw new ReleaseCheckError('Downloaded installer size did not match the published release metadata.');
+      }
+
+      const actualDigest = hash.digest('hex');
+      const expectedBuf = Buffer.from(target.sha256, 'hex');
+      const actualBuf = Buffer.from(actualDigest, 'hex');
+      if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+        throw new ReleaseCheckError('Downloaded installer SHA-256 verification failed. The file was deleted.');
+      }
+
+      this.downloaded = {
+        path: tempPath,
+        version: target.latestVersion,
+        sha256: target.sha256,
+        assetName: target.assetName,
+        sizeBytes: target.sizeBytes
+      };
+
+      return {
+        success: true,
+        verified: true,
+        path: tempPath,
+        version: target.latestVersion,
+        sha256: target.sha256,
+        sizeBytes: target.sizeBytes
+      };
+    } catch (error) {
+      cleanup();
+      this.downloaded = null;
+      const message = error instanceof ReleaseCheckError
+        ? error.message
+        : 'Could not download or verify the update installer.';
+      return { success: false, error: message };
+    } finally {
+      clearTimeout(timeout);
+      if (fd !== null) {
+        try { this.fsImpl.closeSync(fd); } catch {}
+      }
+      controller.abort();
+    }
+  }
+
+  async launchDownloadedInstaller() {
+    if (!this.downloaded || typeof this.downloaded.path !== 'string' || !this.downloaded.path) {
+      return { success: false, error: 'Download and verify an update before installing.' };
+    }
+    if (!this.fsImpl.existsSync(this.downloaded.path)) {
+      this.downloaded = null;
+      return { success: false, error: 'Verified installer file is no longer available. Download it again.' };
+    }
+    if (typeof this.openPath !== 'function') {
+      return { success: false, error: 'Installer launch is unavailable in this environment.' };
+    }
+    try {
+      const outcome = await this.openPath(this.downloaded.path);
+      if (typeof outcome === 'string' && outcome.length > 0) {
+        return { success: false, error: outcome };
+      }
+      if (outcome && typeof outcome === 'object' && outcome.success === false) {
+        return { success: false, error: outcome.error || 'Could not launch the verified installer.' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Could not launch the verified installer.' };
+    }
+  }
 }
 
-module.exports = { RELEASE_API, parseVersion, compareVersions, chooseRelease, readMetadata, ReleaseUpdateChecker };
+module.exports = { RELEASE_API, parseVersion, compareVersions, chooseRelease, readMetadata, isAllowedDownloadUrl, ReleaseUpdateChecker };

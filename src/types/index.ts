@@ -214,21 +214,47 @@ export interface ChatMessage {
   status?: 'success' | 'error' | 'info';
 }
 
+export type WindowPosition =
+  | 'left' | 'right' | 'top' | 'bottom'
+  | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  | 'left-third' | 'center-third' | 'right-third'
+  | 'left-two-thirds' | 'right-two-thirds'
+  | 'full' | 'any';
+
+export interface MonitorInfo {
+  index: number;
+  label: string;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
 export interface WorkspaceItem {
   kind: 'app' | 'url' | 'video' | 'playlist';
   target: string;
-  position: 'left' | 'right' | 'top' | 'bottom' | 'full' | 'any';
+  position: WindowPosition;
+  monitor?: string;
 }
 
 export interface Workspace {
   name: string;
   items: WorkspaceItem[];
+  minimizeOthers?: boolean;
   steps: Array<{ tool: string; params: Record<string, string>; description: string }>;
 }
 
 export interface WorkspaceResult { success: boolean; error?: string; workspaces?: Workspace[] }
 
+export type RoutineTrigger = '' | 'startup' | 'ac' | 'battery';
 export interface Reminder { id: string; text: string; at: number; repeat: '' | 'daily' | 'weekdays' | 'weekly' }
-export interface Routine { name: string; commands: string[]; time: string; repeat: '' | 'daily' | 'weekdays'; nextAt?: number }
+export interface Routine {
+  name: string;
+  commands: string[];
+  time: string;
+  repeat: '' | 'daily' | 'weekdays';
+  enabled?: boolean;
+  trigger?: RoutineTrigger;
+  nextAt?: number;
+}
 export interface Schedule { reminders: Reminder[]; routines: Routine[] }
 export interface ScheduleResult extends Partial<Schedule> { success: boolean; error?: string; reminder?: Reminder; removed?: Reminder[] }

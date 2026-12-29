@@ -1,6 +1,12 @@
 import { AppSettings, ChatMessage, MemoryCategory, MemoryItem } from '../types';
 import { desktopBridge, isNativeDesktop } from './desktopBridge';
 
+export interface ThreadMeta {
+  title?: string;
+  pinned?: boolean;
+  updatedAt?: number;
+}
+
 export interface AutomationLogRecord {
   id: string;
   timestamp: number;
@@ -194,6 +200,97 @@ class DbService {
 
   selectThread(id: string) {
     try { localStorage.setItem('companio_thread', id); } catch {}
+    this.announceHistory();
+  }
+
+  getThreadMeta(): Record<string, ThreadMeta> {
+    try {
+      const raw = localStorage.getItem('companio_thread_meta');
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const result: Record<string, ThreadMeta> = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+        const entry = value as Record<string, unknown>;
+        const meta: ThreadMeta = {};
+        if (typeof entry.title === 'string' && entry.title.trim()) meta.title = entry.title.trim();
+        if (typeof entry.pinned === 'boolean') meta.pinned = entry.pinned;
+        if (typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt)) meta.updatedAt = entry.updatedAt;
+        result[key] = meta;
+      }
+      return result;
+    } catch {
+      return {};
+    }
+  }
+
+  private saveThreadMeta(meta: Record<string, ThreadMeta>): void {
+    try {
+      localStorage.setItem('companio_thread_meta', JSON.stringify(meta));
+    } catch {}
+  }
+
+  renameThread(threadId: string, title: string): void {
+    const trimmed = typeof title === 'string' ? title.trim().slice(0, 80) : '';
+    const meta = this.getThreadMeta();
+    const existing = meta[threadId] || {};
+    if (trimmed) {
+      meta[threadId] = { ...existing, title: trimmed, updatedAt: Date.now() };
+    } else if (existing.pinned) {
+      meta[threadId] = { pinned: true, updatedAt: Date.now() };
+    } else {
+      delete meta[threadId];
+    }
+    this.saveThreadMeta(meta);
+    this.announceHistory();
+  }
+
+  togglePinThread(threadId: string): boolean {
+    const meta = this.getThreadMeta();
+    const existing = meta[threadId] || {};
+    const nextPinned = !existing.pinned;
+    if (nextPinned) {
+      meta[threadId] = { ...existing, pinned: true, updatedAt: Date.now() };
+    } else if (existing.title) {
+      meta[threadId] = { title: existing.title, pinned: false, updatedAt: Date.now() };
+    } else {
+      delete meta[threadId];
+    }
+    this.saveThreadMeta(meta);
+    this.announceHistory();
+    return nextPinned;
+  }
+
+  deleteThread(threadId: string): void {
+    const remaining = this.getMessages().filter(m => (m.threadId || '') !== threadId);
+    try {
+      localStorage.setItem('companio_chat_history', JSON.stringify(remaining));
+    } catch {}
+    const meta = this.getThreadMeta();
+    if (threadId in meta) {
+      delete meta[threadId];
+      this.saveThreadMeta(meta);
+    }
+    if (isNativeDesktop()) {
+      const snapshot = {
+        conversations: remaining.slice(-100),
+        automationLogs: this.getLogs().slice(0, 150),
+        notes: this.getNotes().slice(-200)
+      };
+      this.pendingNativeWrite = this.pendingNativeWrite.then(async () => {
+        const result = await desktopBridge.mutateHistoryStore({ kind: 'replace', backup: snapshot });
+        if (!result.success) {
+          this.reportNativeWriteError(result.error || 'Could not update history after deleting chat.');
+        }
+      }).catch((error) => {
+        this.reportNativeWriteError(error instanceof Error ? error.message : 'Native history delete failed.');
+      });
+    }
+    if (this.currentThreadId() === threadId) {
+      const nextThread = remaining.length > 0 ? (remaining[remaining.length - 1].threadId || '') : '';
+      try { localStorage.setItem('companio_thread', nextThread); } catch {}
+    }
     this.announceHistory();
   }
 

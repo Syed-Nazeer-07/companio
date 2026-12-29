@@ -1,6 +1,7 @@
 const { runPowerShell } = require('./psHelper.cjs');
 
 const CORE_AUDIO_SCRIPT = `
+if (-not ('AudioController' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -72,6 +73,7 @@ public class AudioController {
     }
 }
 '@
+}
 `;
 
 class VolumeController {

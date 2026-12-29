@@ -47,12 +47,119 @@ export function actionTimeoutMs(tool:string):number {
   return 30000;
 }
 
+export interface LayoutBatchItem {
+  tool?: string;
+  params?: {
+    kind?: string;
+    target?: string;
+    position?: string;
+    browser?: string;
+  };
+}
+
+function layoutLaneKey(item: LayoutBatchItem, index: number): string {
+  const pos = item.params?.position;
+  if (!pos || pos === 'any') return `any:${index}`;
+  const kind = item.params?.kind;
+  if (kind === 'url' || kind === 'video' || kind === 'playlist') {
+    return `browser:${item.params?.browser || 'default'}`;
+  }
+  if (kind === 'app') {
+    const normalizedTarget = String(item.params?.target || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return normalizedTarget ? `app:${normalizedTarget}` : `any:${index}`;
+  }
+  return `any:${index}`;
+}
+
+export async function runLayoutBatch<T extends LayoutBatchItem>(
+  items: T[],
+  runItem: (item: T, index: number) => Promise<void>,
+  options: { signal?: AbortSignal } = {}
+): Promise<void> {
+  const lanes = new Map<string, Array<{ item: T; index: number }>>();
+  for (let i = 0; i < items.length; i++) {
+    const key = layoutLaneKey(items[i], i);
+    let lane = lanes.get(key);
+    if (!lane) {
+      lane = [];
+      lanes.set(key, lane);
+    }
+    lane.push({ item: items[i], index: i });
+  }
+  const lanePromises: Array<Promise<void>> = [];
+  for (const lane of lanes.values()) {
+    lanePromises.push((async () => {
+      for (const entry of lane) {
+        if (options.signal?.aborted) break;
+        await runItem(entry.item, entry.index);
+      }
+    })());
+  }
+  await Promise.all(lanePromises);
+}
+
+export interface ActiveTimerInfo {
+  key: string;
+  label: string;
+  minutes: number;
+  endsAt: number;
+  kind: 'timer' | 'pomodoro';
+}
+
 export class TaskExecutor {
   private activeAbortController: AbortController | null = null;
   private activeComputerTaskId: string | null = null;
-  private nativeInFlight: Promise<unknown> | null = null;
+  private nativeInFlightSet = new Set<Promise<unknown>>();
   private activePomodoroTimers = new Set<ReturnType<typeof setTimeout>>();
+  private activePomodoros = new Map<string, { timer: ReturnType<typeof setTimeout>; label: string; minutes: number; endsAt: number }>();
   private activeTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; label: string; minutes: number; endsAt: number }>();
+  private timerListeners = new Set<() => void>();
+  private pomodoroSeq = 0;
+
+  private notifyTimers() {
+    for (const listener of this.timerListeners) {
+      try { listener(); } catch {}
+    }
+  }
+
+  subscribeTimers(listener: () => void): () => void {
+    this.timerListeners.add(listener);
+    return () => { this.timerListeners.delete(listener); };
+  }
+
+  getActiveTimers(): ActiveTimerInfo[] {
+    const items: ActiveTimerInfo[] = [];
+    for (const [key, info] of this.activeTimers.entries()) {
+      items.push({ key: 'timer:' + key, label: info.label, minutes: info.minutes, endsAt: info.endsAt, kind: 'timer' });
+    }
+    for (const [key, info] of this.activePomodoros.entries()) {
+      items.push({ key: 'pomodoro:' + key, label: info.label, minutes: info.minutes, endsAt: info.endsAt, kind: 'pomodoro' });
+    }
+    return items.sort((a, b) => a.endsAt - b.endsAt);
+  }
+
+  cancelTimer(key: string): boolean {
+    if (key.startsWith('timer:')) {
+      const id = key.slice(6);
+      const entry = this.activeTimers.get(id);
+      if (!entry) return false;
+      clearTimeout(entry.timer);
+      this.activeTimers.delete(id);
+      this.notifyTimers();
+      return true;
+    }
+    if (key.startsWith('pomodoro:')) {
+      const id = key.slice(9);
+      const entry = this.activePomodoros.get(id);
+      if (!entry) return false;
+      clearTimeout(entry.timer);
+      this.activePomodoros.delete(id);
+      this.activePomodoroTimers.delete(entry.timer);
+      this.notifyTimers();
+      return true;
+    }
+    return false;
+  }
 
   // Emergency Cancel
   cancelActiveTask() {
@@ -68,7 +175,7 @@ export class TaskExecutor {
     plan: TaskPlan, 
     onProgress: (updatedPlan: TaskPlan) => void
   ): Promise<TaskPlan> {
-    if (this.nativeInFlight && !this.activeAbortController) throw new Error('A previous Windows action has not returned. Check its outcome before starting another command.');
+    if (this.nativeInFlightSet.size > 0 && !this.activeAbortController) throw new Error('A previous Windows action has not returned. Check its outcome before starting another command.');
     if (this.activeAbortController) throw new Error('Another task is still settling. Wait before starting a new action.');
     if (plan.steps.length > 0 && (plan.status !== 'planning' || plan.steps.some(step => step.status !== 'pending'))) {
       throw new Error('This task was already started. Request a fresh plan rather than replaying it.');
@@ -106,6 +213,154 @@ export class TaskExecutor {
     plan.status = 'executing';
     publish();
     // One window that will not open does not stop the rest of a layout.
+    const hasLeadingMinimize = plan.steps.length > 1 && plan.steps[0].tool === 'win.desktop.show'
+      && plan.steps.slice(1).every(step => step.tool === 'win.layout.place');
+    const allLayout = plan.steps.length > 1 && plan.steps.every(step => step.tool === 'win.layout.place');
+    if (allLayout || hasLeadingMinimize) {
+      let layoutStartIndex = 0;
+      if (hasLeadingMinimize) {
+        const firstStep = plan.steps[0];
+        plan.currentStepIndex = 0;
+        firstStep.status = 'running';
+        publish();
+        const startTime = Date.now();
+        try {
+          const outcome = await runWithActionDeadline(
+            () => {
+              const pending = Promise.resolve(desktopBridge.executeTool(firstStep.tool, firstStep.params));
+              this.nativeInFlightSet.add(pending);
+              const release = () => { this.nativeInFlightSet.delete(pending); };
+              void pending.then(release, release);
+              return pending;
+            },
+            actionTimeoutMs(firstStep.tool),
+            signal
+          );
+          if (outcome.kind === 'cancelled' || signal.aborted) {
+            firstStep.status = 'cancelled';
+            for (const step of plan.steps.slice(1)) step.status = 'cancelled';
+            plan.status = 'cancelled';
+            plan.error = 'Stopped by user. An already-started Windows action may still finish.';
+            publish();
+            return plan;
+          }
+          const result = outcome.kind === 'done'
+            ? outcome.value
+            : outcome.kind === 'timeout'
+              ? { success: false, verified: false, error: 'Minimize windows timed out.' }
+              : { success: false, verified: false, error: outcome.error instanceof Error ? outcome.error.message : String(outcome.error) };
+          if (verifiedOutcome(result)) {
+            firstStep.status = 'success';
+            firstStep.result = result;
+            dbService.addLog(firstStep.tool, firstStep.params, result, result.verified !== false, Date.now() - startTime);
+          } else {
+            firstStep.status = 'failed';
+            firstStep.result = result;
+            firstStep.error = result?.error || 'Could not minimize open windows.';
+            dbService.addLog(firstStep.tool, firstStep.params, result, false, Date.now() - startTime);
+          }
+        } catch (err: any) {
+          firstStep.status = 'failed';
+          firstStep.error = err instanceof Error ? err.message : String(err);
+          firstStep.result = { success: false, verified: false, error: firstStep.error };
+          dbService.addLog(firstStep.tool, firstStep.params, firstStep.result, false, Date.now() - startTime);
+        }
+        publish();
+        layoutStartIndex = 1;
+      }
+      const unopenedEntries: Array<{ index: number; message: string }> = [];
+      if (hasLeadingMinimize && plan.steps[0].status === 'failed' && plan.steps[0].error) {
+        unopenedEntries.push({ index: 0, message: plan.steps[0].error });
+      }
+      await runLayoutBatch(plan.steps.slice(layoutStartIndex), async (step, relIndex) => {
+        const i = layoutStartIndex + relIndex;
+        if (signal.aborted) {
+          step.status = 'cancelled';
+          return;
+        }
+        plan.currentStepIndex = i;
+        step.status = 'running';
+        publish();
+        const startTime = Date.now();
+        try {
+          const timeout = actionTimeoutMs(step.tool);
+          const outcome = await runWithActionDeadline(
+            () => {
+              const pending = Promise.resolve(desktopBridge.executeTool(step.tool, step.params));
+              this.nativeInFlightSet.add(pending);
+              const release = () => { this.nativeInFlightSet.delete(pending); };
+              void pending.then(release, release);
+              return pending;
+            },
+            timeout,
+            signal
+          );
+          let result: any;
+          if (outcome.kind === 'done') result = outcome.value;
+          else if (outcome.kind === 'cancelled') {
+            step.status = 'cancelled';
+            step.result = { success: false, verified: false, cancelled: true, outcomeUnknown: true };
+            dbService.addLog(step.tool, step.params, step.result, false, Date.now() - startTime);
+            publish();
+            return;
+          } else if (outcome.kind === 'timeout') {
+            result = {
+              success: false, verified: false, error:
+                'No confirmation within ' + Math.round(timeout / 1000) +
+                ' seconds. The action may still finish; check Windows before retrying.'
+            };
+          } else {
+            throw outcome.error instanceof Error ? outcome.error : Error(String(outcome.error));
+          }
+          const duration = Date.now() - startTime;
+          if (signal.aborted) {
+            step.status = 'cancelled';
+            step.result = { success: false, verified: false, cancelled: true, outcomeUnknown: true };
+            dbService.addLog(step.tool, step.params, step.result, false, duration);
+            publish();
+            return;
+          }
+          if (verifiedOutcome(result)) {
+            step.status = 'success';
+            step.result = result;
+            dbService.addLog(step.tool, step.params, result, result.verified !== false, duration);
+          } else {
+            step.status = 'failed';
+            step.result = result;
+            step.error = result?.error || (result?.success ? 'Action attempted but outcome not verified.' : 'Execution failed.');
+            dbService.addLog(step.tool, step.params, result, false, duration);
+            unopenedEntries.push({ index: i, message: step.error || step.description + ' did not work.' });
+          }
+        } catch (err: any) {
+          step.status = 'failed';
+          step.error = err instanceof Error ? err.message : String(err);
+          step.result = { success: false, verified: false, error: step.error };
+          dbService.addLog(step.tool, step.params, step.result, false, Date.now() - startTime);
+          unopenedEntries.push({ index: i, message: step.error });
+        }
+        publish();
+      }, { signal });
+      if (signal.aborted) {
+        for (const step of plan.steps) if (step.status === 'pending') step.status = 'cancelled';
+        plan.status = 'cancelled';
+        plan.error = 'Stopped by user. An already-started Windows action may still finish.';
+        publish();
+        return plan;
+      }
+      if (unopenedEntries.length) {
+        unopenedEntries.sort((a, b) => a.index - b.index);
+        plan.status = 'failed';
+        plan.error = unopenedEntries.map(entry => entry.message).join(' ') + (unopenedEntries.length < plan.steps.length ? ' The rest is open.' : '');
+        plan.retryable = false;
+        publish();
+        return plan;
+      }
+      plan.status = 'completed';
+      plan.finalMessage = getDelightfulSuccessMessage(plan);
+      publish();
+      return plan;
+    }
+
     const unopened: string[] = [];
 
     for (let i = 0; i < plan.steps.length; i++) {
@@ -142,13 +397,19 @@ export class TaskExecutor {
           if (permission !== 'granted') {
             throw new Error('Focus reminder requires notification permission. Enable notifications and try again.');
           }
+          const pomodoroId = String(++this.pomodoroSeq);
+          const endsAt = Date.now() + mins * 60 * 1000;
           const timerHandle = setTimeout(() => {
             this.activePomodoroTimers.delete(timerHandle);
+            this.activePomodoros.delete(pomodoroId);
+            this.notifyTimers();
             new Notification('Companio Focus Mode Completed!', {
               body: `Great job! Your ${mins}-minute focus session has ended. Time for a well-deserved stretch break!`
             });
           }, mins * 60 * 1000);
           this.activePomodoroTimers.add(timerHandle);
+          this.activePomodoros.set(pomodoroId, { timer: timerHandle, label: 'Focus', minutes: mins, endsAt });
+          this.notifyTimers();
           result = {
             success: true,
             message: `Focus session started for ${mins} minutes! Time to shine`,
@@ -286,6 +547,7 @@ export class TaskExecutor {
           }
           const timerHandle = setTimeout(() => {
             this.activeTimers.delete(key);
+            this.notifyTimers();
             if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
               new Notification(`Companio Reminder: ${label}`, {
                 body: `Your ${mins}-minute timer has finished.`
@@ -296,6 +558,7 @@ export class TaskExecutor {
             (timerHandle as any).unref();
           }
           this.activeTimers.set(key, { timer: timerHandle, label, minutes: mins, endsAt: Date.now() + mins * 60 * 1000 });
+          this.notifyTimers();
           result = {
             success: true,
             verified: true,
@@ -337,8 +600,8 @@ export class TaskExecutor {
               // A UI timeout/cancel cannot interrupt a native IPC call. Hold the
               // native lease until the real operation settles, not just the race.
               const pending = Promise.resolve(desktopBridge.executeTool(step.tool, isComputerTask ? {...step.params,runId:plan.id} : step.params));
-              this.nativeInFlight = pending;
-              const release = () => { if (this.nativeInFlight === pending) this.nativeInFlight = null; };
+              this.nativeInFlightSet.add(pending);
+              const release = () => { this.nativeInFlightSet.delete(pending); };
               void pending.then(release, release);
               return pending;
             },

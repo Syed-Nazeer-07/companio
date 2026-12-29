@@ -9,6 +9,7 @@ const MAX_REMINDERS = 100;
 const MAX_ROUTINES = 20;
 const MAX_COMMANDS = 8;
 const REPEATS = ['', 'daily', 'weekdays', 'weekly'];
+const TRIGGERS = ['', 'startup', 'ac', 'battery'];
 // A routine that is this late is reported, not run: nobody is expecting it now.
 const LATE_MS = 5 * 60 * 1000;
 
@@ -46,7 +47,13 @@ class ScheduleStore {
         reminders: (Array.isArray(saved.reminders) ? saved.reminders : [])
           .filter(item => clean(item?.text, 200) && Number.isFinite(item.at) && REPEATS.includes(item.repeat)).slice(0, MAX_REMINDERS),
         routines: (Array.isArray(saved.routines) ? saved.routines : [])
-          .filter(item => clean(item?.name, 40) && Array.isArray(item.commands)).slice(0, MAX_ROUTINES)
+          .filter(item => clean(item?.name, 40) && Array.isArray(item.commands))
+          .map(item => ({
+            ...item,
+            enabled: item.enabled !== false,
+            trigger: TRIGGERS.includes(item.trigger) ? item.trigger : ''
+          }))
+          .slice(0, MAX_ROUTINES)
       };
     } catch { return { reminders: [], routines: [] }; }
   }
@@ -94,20 +101,71 @@ class ScheduleStore {
     return written.success ? { ...written, removed } : written;
   }
 
-  saveRoutine(input) {
+  snoozeReminder(idOrQuery, minutes = 15, fallbackText = '') {
+    const mins = Number(minutes);
+    if (!Number.isFinite(mins) || mins < 1 || mins > 1440) return bad('Snooze must be between 1 and 1440 minutes.');
+    const wanted = clean(idOrQuery, 200).toLowerCase();
+    const fallback = clean(fallbackText, 200);
+    const nextAt = this.now() + Math.round(mins) * 60000;
+    const data = this.load();
+    let target = wanted ? data.reminders.find(item => item.id.toLowerCase() === wanted) : null;
+    if (!target && wanted) target = data.reminders.find(item => item.text.toLowerCase().includes(wanted));
+    if (target) {
+      target.at = nextAt;
+      data.reminders.sort((a, b) => a.at - b.at);
+      const written = this.write(data);
+      return written.success ? { ...written, reminder: target } : written;
+    }
+    if (!fallback) return bad('I found no reminder to snooze.');
+    if (data.reminders.length >= MAX_REMINDERS) return bad('You already have ' + MAX_REMINDERS + ' reminders. Cancel some first.');
+    const reminder = { id: 'r' + this.now().toString(36) + Math.random().toString(36).slice(2, 6), text: fallback, at: nextAt, repeat: '' };
+    data.reminders.push(reminder);
+    data.reminders.sort((a, b) => a.at - b.at);
+    const written = this.write(data);
+    return written.success ? { ...written, reminder } : written;
+  }
+
+  saveRoutine(input, previousName) {
     const name = clean(input?.name, 40).replace(/\s+routine$/i, '');
     const commands = (Array.isArray(input?.commands) ? input.commands : []).map(command => clean(command, 200)).filter(Boolean);
-    const time = input?.time || '', repeat = time ? input?.repeat || 'daily' : '';
+    const trigger = TRIGGERS.includes(input?.trigger) ? input.trigger : '';
+    const time = trigger ? '' : (input?.time || '');
+    const repeat = time ? input?.repeat || 'daily' : '';
+    const enabled = input?.enabled !== false;
     if (!name || /["“”]/.test(name)) return bad('Give the routine a short name.');
     if (!commands.length || commands.length > MAX_COMMANDS) return bad('A routine needs between 1 and ' + MAX_COMMANDS + ' things to do.');
     if (time && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !['daily', 'weekdays'].includes(repeat))) return bad('I did not get the time for that routine.');
     const data = this.load();
-    const others = data.routines.filter(item => item.name.toLowerCase() !== name.toLowerCase());
+    const prevLower = clean(previousName, 40).replace(/\s+routine$/i, '').toLowerCase();
+    const matchKey = prevLower || name.toLowerCase();
+    const others = data.routines.filter(item => item.name.toLowerCase() !== matchKey);
+    if (prevLower && others.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+      return bad('You already have a routine called “' + name + '”.');
+    }
     if (others.length >= MAX_ROUTINES) return bad('You already have ' + MAX_ROUTINES + ' routines.');
-    const routine = { name, commands, time, repeat, nextAt: time ? nextClock(time, repeat, this.now()) : 0 };
+    const routine = { name, commands, time, repeat, enabled, trigger, nextAt: enabled && time ? nextClock(time, repeat, this.now()) : 0 };
     data.routines = [...others, routine];
     const written = this.write(data);
     return written.success ? { ...written, routine } : written;
+  }
+
+  toggleRoutine(name, enabled) {
+    const wanted = clean(name, 40).toLowerCase();
+    const data = this.load();
+    const target = data.routines.find(item => item.name.toLowerCase() === wanted);
+    if (!target) return bad('There is no routine called “' + wanted + '”.');
+    const nextEnabled = typeof enabled === 'boolean' ? enabled : target.enabled === false;
+    target.enabled = nextEnabled;
+    target.nextAt = nextEnabled && target.time ? nextClock(target.time, target.repeat || 'daily', this.now()) : 0;
+    const written = this.write(data);
+    return written.success ? { ...written, routine: target } : written;
+  }
+
+  triggeredRoutines(trigger) {
+    if (!trigger || !TRIGGERS.includes(trigger)) return [];
+    return this.load().routines
+      .filter(item => item.enabled !== false && item.trigger === trigger)
+      .map(item => item.name);
   }
 
   removeRoutine(name) {
@@ -128,7 +186,7 @@ class ScheduleStore {
       return item.repeat ? [{ ...item, at: following(item.at, item.repeat, now) }] : [];
     });
     data.routines = data.routines.map(item => {
-      if (!item.nextAt || item.nextAt > now) return item;
+      if (item.enabled === false || !item.nextAt || item.nextAt > now) return item;
       routines.push({ name: item.name, late: now - item.nextAt > LATE_MS });
       return { ...item, nextAt: following(item.nextAt, item.repeat || 'daily', now) };
     });
@@ -138,4 +196,4 @@ class ScheduleStore {
   }
 }
 
-module.exports = { ScheduleStore, following, nextClock, MAX_COMMANDS };
+module.exports = { ScheduleStore, following, nextClock, MAX_COMMANDS, TRIGGERS };

@@ -7,6 +7,7 @@ import { dashboardRuntimeCache } from '../../services/dashboardRuntimeCache';
 import { PageHeader, SectionCard, ActionButton } from '../ui/DesktopPrimitives';
 import { ReleaseUpdateCard } from './ReleaseUpdateCard';
 import { BrowserConnectCard } from './BrowserConnectCard';
+import { McpServersCard } from './McpServersCard';
 
 interface Props {
   settings: AppSettings;
@@ -99,8 +100,13 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
     setScreenFeedback('In-memory screen context cleared.');
   };
   useEffect(() => setShortcutDraft(settings.activationShortcut), [settings.activationShortcut]);
+  const [clipHistoryEnabled, setClipHistoryEnabled] = useState(false);
+
   useEffect(() => {
     let alive = true;
+    if (isNativeDesktop()) {
+      void desktopBridge.getClipboardHistoryStatus().then(st => { if (alive) setClipHistoryEnabled(st.enabled); }).catch(() => {});
+    }
     void dashboardRuntimeCache.getStartupStatus(false)
       .then(result => {
         if (!alive) return;
@@ -143,8 +149,13 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
     } finally { setSavingShortcut(false); }
   };
 
-  const handleOverlayOption = async (key: 'alwaysOnTop' | 'snapToEdge', enabled: boolean) => {
-    const options = { alwaysOnTop: settings.overlay.alwaysOnTop, snapToEdge: settings.overlay.snapToEdge, [key]: enabled };
+  const handleOverlayOption = async (key: 'alwaysOnTop' | 'snapToEdge' | 'autoHideInFullscreen', enabled: boolean) => {
+    const options = {
+      alwaysOnTop: settings.overlay.alwaysOnTop,
+      snapToEdge: settings.overlay.snapToEdge,
+      autoHideInFullscreen: Boolean(settings.overlay.autoHideInFullscreen),
+      [key]: enabled
+    };
     try {
       const result = await desktopBridge.setOverlayPreferences(options);
       if (result.success) {
@@ -312,8 +323,36 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
                 className="w-4 h-4 accent-[var(--studio-accent)] cursor-pointer"
               />
             </label>
+            <label className="flex items-center justify-between gap-4 px-3.5 py-2.5 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Auto-hide in fullscreen</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Hide the floating companion while games or presentations are fullscreen</span>
+              </span>
+              <input
+                type="checkbox" aria-label="Auto-hide in fullscreen"
+                checked={Boolean(settings.overlay.autoHideInFullscreen)}
+                onChange={(e) => void handleOverlayOption('autoHideInFullscreen', e.target.checked)}
+                className="w-4 h-4 accent-[var(--studio-accent)] cursor-pointer"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-4 px-3.5 py-2.5 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">Clipboard history (local, opt-in)</span>
+                <span className="block text-xs text-[var(--studio-muted)]">Keep recent copied text in memory on this PC with secret redaction</span>
+              </span>
+              <input
+                type="checkbox" aria-label="Enable local clipboard history"
+                checked={clipHistoryEnabled}
+                disabled={!isNativeDesktop()}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  void desktopBridge.setClipboardHistoryEnabled(next).then(st => setClipHistoryEnabled(st.enabled));
+                }}
+                className="w-4 h-4 accent-[var(--studio-accent)] cursor-pointer disabled:opacity-50"
+              />
+            </label>
           </div>
-          <p className="text-[11px] text-[var(--studio-muted-2)]">Automatic hiding in fullscreen games is not supported yet.</p>
         </div>
 
       </SectionCard>
@@ -501,6 +540,8 @@ export const SettingsPage: React.FC<Props> = ({ settings, onUpdateSettings, onNa
 
       {/* Read-only diagnostics */}
       <BrowserConnectCard />
+
+      <McpServersCard />
 
       <SectionCard
         title="Device Diagnostics"

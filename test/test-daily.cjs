@@ -118,3 +118,47 @@ test('wi-fi and bluetooth switches, and saving the screen', async () => {
   assert.deepEqual(items, [{ kind: 'app', target: 'Google Chrome', position: 'left' }, { kind: 'app', target: 'Visual Studio Code', position: 'right' }]);
   assert.deepEqual(skipped, ['Mystery Tool']);
 });
+
+test('routines can be edited, paused, triggered by events, and reminders snoozed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'companio-schedule-v2-'));
+  let clock = at(29, 14);
+  const store = new ScheduleStore({ userData: dir, now: () => clock });
+  try {
+    const savedRoutine = store.saveRoutine({ name: 'Morning', commands: ['set volume to 30'], time: '15:00', repeat: 'daily' });
+    assert.equal(savedRoutine.success, true);
+    assert.equal(store.toggleRoutine('Morning', false).routine.enabled, false);
+    clock = at(29, 15);
+    assert.equal(store.takeDue().routines.length, 0, 'paused routine must not fire');
+    const resumed = store.toggleRoutine('Morning', true);
+    assert.equal(resumed.routine.enabled, true);
+    assert.equal(resumed.routine.nextAt, at(30, 15));
+
+    const renamed = store.saveRoutine({ name: 'Plugged In', commands: ['set volume to 60'], trigger: 'ac' }, 'Morning');
+    assert.equal(renamed.success, true);
+    assert.equal(store.list().routines.length, 1);
+    assert.deepEqual(store.triggeredRoutines('ac'), ['Plugged In']);
+    assert.deepEqual(store.triggeredRoutines('battery'), []);
+    store.toggleRoutine('Plugged In', false);
+    assert.deepEqual(store.triggeredRoutines('ac'), []);
+
+    const added = store.addReminder({ text: 'drink water', at: at(29, 16), repeat: '' });
+    assert.equal(added.success, true);
+    const snoozed = store.snoozeReminder(added.reminder.id, 15);
+    assert.equal(snoozed.success, true);
+    assert.equal(snoozed.reminder.at, clock + 15 * 60000);
+    const resnoozed = store.snoozeReminder('missing-id', 30, 'missed call');
+    assert.equal(resnoozed.success, true);
+    assert.equal(resnoozed.reminder.text, 'missed call');
+    assert.equal(resnoozed.reminder.at, clock + 30 * 60000);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('positionOf detects quarter and third window layouts accurately', () => {
+  assert.equal(positionOf([0, 0, 960, 520, 1920, 1040]), 'top-left');
+  assert.equal(positionOf([960, 520, 960, 520, 1920, 1040]), 'bottom-right');
+  assert.equal(positionOf([0, 0, 640, 1040, 1920, 1040]), 'left-third');
+  assert.equal(positionOf([640, 0, 640, 1040, 1920, 1040]), 'center-third');
+  assert.equal(positionOf([640, 0, 1280, 1040, 1920, 1040]), 'right-two-thirds');
+});

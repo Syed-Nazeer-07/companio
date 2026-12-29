@@ -262,7 +262,7 @@ function parseLayout(text: string): SkillStep[] | null {
     return step?.params.kind === 'app' ? [place('app', step.params.target, /^max/i.test(single[1]) ? 'full' : 'minimize')] : null;
   }
   const split = /\b(?:split[\s-]?screen|side[\s-]by[\s-]side|split\s+(?:it|them|that)\s+with)\b/i.test(text);
-  const sided = /\b(?:on|to)\s+(?:the\s+|my\s+)?(?:left|right)(?:[\s-](?:hand[\s-])?(?:side|half))?(?=\s*(?:,|and\b|then\b|in\b|$))/i.test(text) || /^snap\s/i.test(text);
+  const sided = /\b(?:on|to|in|at)\s+(?:the\s+|my\s+)?(?:(?:top|bottom)[\s-](?:left|right)|(?:left|center|middle|right)[\s-](?:third|two[\s-]thirds)|left|right)(?:[\s-](?:hand[\s-])?(?:side|half|corner|quarter))?(?=\s*(?:,|and\b|then\b|in\b|$))/i.test(text) || /^snap\s/i.test(text);
   if (!(split || sided) || !/^(?:open|launch|start|put|snap|move|keep|show|split|arrange|use)\b|split[\s-]?screen|side[\s-]by[\s-]side/i.test(text)) return null;
   const body = text
     .replace(/^(?:split[\s-]?screen|arrange)\s+(?:(?:with|between)\s+)?/i, '')
@@ -274,11 +274,12 @@ function parseLayout(text: string): SkillStep[] | null {
     .replace(/\band\s+with\b/gi, ' and ');
   const next = '(?:(?:and|then)\\s+)?(?:open|put|launch|keep|snap|move|play|' + KNOWN_APPS + '|youtube)\\b';
   const segments = body.split(new RegExp('\\s*(?:,\\s*(?=' + next + ')|\\band\\b|\\bthen\\b)\\s*', 'i')).filter(part => part.trim());
+  const normalizePos = (raw: string): string => raw.toLowerCase().trim().replace(/\s+/g, '-').replace(/^middle-third$/, 'center-third');
   const items: Array<{ name: string; step: SkillStep }> = [];
   let other = '';
   for (const segment of segments) {
-    const sideMatch = segment.trim().match(/^(.*?)(?:\s+(?:is|should\s+be|be|goes|stays|go))?\s*\b(?:on|to|at)\s+(?:the\s+|my\s+)?(left|right|top|bottom)(?:[\s-](?:hand[\s-])?(?:side|half)(?:\s+of\s+(?:the\s+)?screen)?)?$/i);
-    const position = sideMatch ? sideMatch[2].toLowerCase() : '';
+    const sideMatch = segment.trim().match(/^(.*?)(?:\s+(?:is|should\s+be|be|goes|stays|go))?\s*\b(?:on|to|at|in)\s+(?:the\s+|my\s+)?((?:top|bottom)[\s-](?:left|right)|(?:left|center|middle|right)[\s-](?:third|two[\s-]thirds)|left|right|top|bottom)(?:[\s-](?:hand[\s-])?(?:side|half|corner|quarter)(?:\s+of\s+(?:the\s+)?screen)?)?$/i);
+    const position = sideMatch ? normalizePos(sideMatch[2]) : '';
     const name = (sideMatch ? sideMatch[1] : segment).trim()
       .replace(/^(?:(?:open|launch|start|put|snap|move|keep|show)\s+)+/i, '')
       .replace(/^(?:the|my|a|an)\s+/i, '').replace(/\s+(?:app|application|window)$/i, '').trim();

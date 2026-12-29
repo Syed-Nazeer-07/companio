@@ -159,8 +159,48 @@ test('AI cannot propose arbitrary new workflow writes or silently drop invalid/c
 });
 
 test('reads the real Windows Start menu catalog when running on Windows', {skip:process.platform!=='win32'}, async () => {
+  const { disposePowerShellWorkers } = require('../electron/automation/psHelper.cjs');
   const d=new DesktopWorkflow();
-  const result=await d.run('win.apps.list',{});
-  assert.equal(result.success,true,result.error);
-  assert.ok(result.count>0);
+  try {
+    const result=await d.run('win.apps.list',{});
+    assert.equal(result.success,true,result.error);
+    assert.ok(result.count>0);
+  } finally {
+    disposePowerShellWorkers();
+  }
+});
+
+test('Start menu app catalog is cached, deduplicated while in flight, and refreshes once on cache miss', async () => {
+  let calls = 0;
+  let installed = [{ Name: 'Notepad', AppID: 'Microsoft.WindowsNotepad' }];
+  let currentTime = 1000;
+  const d = new DesktopWorkflow({
+    appCacheTtlMs: 60000,
+    now: () => currentTime,
+    execute: async () => {
+      calls++;
+      await new Promise(resolve => setTimeout(resolve, 15));
+      return { stdout: JSON.stringify(installed) };
+    }
+  });
+  const [a, b] = await Promise.all([d.apps(), d.apps()]);
+  assert.equal(calls, 1, 'concurrent calls must deduplicate');
+  assert.equal(a.length, 1);
+  assert.equal(b.length, 1);
+
+  currentTime += 5000;
+  assert.equal((await d.findApp('Notepad')).app.AppID, 'Microsoft.WindowsNotepad');
+  assert.equal(calls, 1, 'cache hit must not re-run Get-StartApps');
+
+  installed = [
+    { Name: 'Notepad', AppID: 'Microsoft.WindowsNotepad' },
+    { Name: 'Freshly Installed', AppID: 'Fresh.App' }
+  ];
+  const found = await d.findApp('Freshly Installed');
+  assert.equal(found.app.AppID, 'Fresh.App');
+  assert.equal(calls, 2, 'cache miss must refresh once');
+
+  currentTime += 61000;
+  await d.apps();
+  assert.equal(calls, 3, 'expired cache must refresh');
 });

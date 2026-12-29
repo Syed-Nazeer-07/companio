@@ -12,7 +12,12 @@ const SKILL_TOOLS = Object.freeze({
 });
 const ACTIONS = ['close', 'minimize', 'maximize', 'switch'];
 const KINDS = ['app', 'url', 'video', 'playlist'];
-const POSITIONS = ['left', 'right', 'top', 'bottom', 'full', 'minimize', 'any'];
+const POSITIONS = [
+  'left', 'right', 'top', 'bottom',
+  'top-left', 'top-right', 'bottom-left', 'bottom-right',
+  'left-third', 'center-third', 'right-third', 'left-two-thirds', 'right-two-thirds',
+  'full', 'minimize', 'any'
+];
 const BROWSERS = ['default', 'chrome', 'edge'];
 // Typed text could run as a command in these, so Companio never types into them.
 const NO_TYPING = /^(?:cmd|command prompt|powershell|windows powershell|terminal|windows terminal|git bash|wsl|ubuntu|run|registry editor|regedit)$/i;
@@ -30,12 +35,18 @@ function webAddress(value) {
 
 function validateSkill(tool, input) {
   if (!Object.hasOwn(SKILL_TOOLS, tool)) return null;
-  // Which search result to play is optional; the first is the default.
-  const { pick, ...rest } = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  if (pick !== undefined) {
-    if (tool !== 'win.layout.place' || !/^(?:[1-9]|10)$/.test(String(pick))) return bad('Unsupported result number.');
+  // Which search result to play and which monitor to target are optional.
+  const { pick, monitor, ...rest } = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  if (pick !== undefined || monitor !== undefined) {
+    if (tool !== 'win.layout.place') return bad('Unsupported parameter.');
+    if (pick !== undefined && !/^(?:[1-9]|10)$/.test(String(pick))) return bad('Unsupported result number.');
+    if (monitor !== undefined && monitor !== '' && !/^[1-4]$/.test(String(monitor))) return bad('Monitor must be between 1 and 4.');
     const checked = validateSkill(tool, rest);
-    return checked.success ? { ...checked, params: { ...checked.params, pick: String(pick) } } : checked;
+    if (!checked.success) return checked;
+    const extras = {};
+    if (pick !== undefined) extras.pick = String(pick);
+    if (monitor !== undefined && monitor !== '') extras.monitor = String(monitor);
+    return { ...checked, params: { ...checked.params, ...extras } };
   }
   const keys = SKILL_TOOLS[tool];
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
@@ -62,7 +73,24 @@ function validateSkill(tool, input) {
   return { success: true, toolName: tool, params };
 }
 
-const WHERE = { left: 'on the left', right: 'on the right', top: 'at the top', bottom: 'at the bottom', full: 'full screen', minimize: 'minimized', any: '' };
+const WHERE = {
+  left: 'on the left',
+  right: 'on the right',
+  top: 'at the top',
+  bottom: 'at the bottom',
+  'top-left': 'in the top left',
+  'top-right': 'in the top right',
+  'bottom-left': 'in the bottom left',
+  'bottom-right': 'in the bottom right',
+  'left-third': 'in the left third',
+  'center-third': 'in the center third',
+  'right-third': 'in the right third',
+  'left-two-thirds': 'across the left two-thirds',
+  'right-two-thirds': 'across the right two-thirds',
+  full: 'full screen',
+  minimize: 'minimized',
+  any: ''
+};
 
 function describeSkill(tool, p) {
   if (tool === 'win.type.text') return 'Type into ' + p.app;
@@ -71,7 +99,8 @@ function describeSkill(tool, p) {
   const what = p.kind === 'video' ? nth + ' for “' + p.target + '”'
     : p.kind === 'playlist' ? 'the first playlist for “' + p.target + '”'
     : p.kind === 'url' ? p.target.replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/$/, '').slice(0, 60) : p.target;
-  return ('Open ' + what + ' ' + WHERE[p.position]).trim();
+  const mon = p.monitor && p.position !== 'any' && p.position !== 'minimize' ? ' on monitor ' + p.monitor : '';
+  return ('Open ' + what + (WHERE[p.position] ? ' ' + WHERE[p.position] : '') + mon).trim();
 }
 
 // Process names are more reliable than titles for apps that rename their window.
@@ -92,6 +121,7 @@ const NATIVE = `
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text; using System.Threading;
 public static class CompanioWindow {
   delegate bool EnumProc(IntPtr h, IntPtr p);
+  delegate bool MonitorEnumProc(IntPtr m, IntPtr dc, ref RECT rc, IntPtr data);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int size; public RECT monitor, work; public uint flags; }
   [StructLayout(LayoutKind.Sequential)] struct MOUSE { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
@@ -99,6 +129,7 @@ public static class CompanioWindow {
   [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSE mouse; [FieldOffset(0)] public KEY key; }
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorEnumProc f, IntPtr data);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -154,17 +185,53 @@ public static class CompanioWindow {
     Thread.Sleep(150);
     return GetForegroundWindow() == h;
   }
-  public static bool Place(IntPtr h, string side) {
+  static List<MONITORINFO> GetMonitors() {
+    var list = new List<MONITORINFO>();
+    EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, ref RECT rc, IntPtr data) {
+      var info = new MONITORINFO(); info.size = Marshal.SizeOf(typeof(MONITORINFO));
+      if (GetMonitorInfo(m, ref info)) list.Add(info);
+      return true;
+    }, IntPtr.Zero);
+    list.Sort(delegate(MONITORINFO a, MONITORINFO b) {
+      bool ap = (a.flags & 1) != 0, bp = (b.flags & 1) != 0;
+      if (ap != bp) return ap ? -1 : 1;
+      int lx = a.work.L.CompareTo(b.work.L);
+      return lx != 0 ? lx : a.work.T.CompareTo(b.work.T);
+    });
+    return list;
+  }
+  public static bool Place(IntPtr h, string side) { return Place(h, side, 0); }
+  public static bool Place(IntPtr h, string side, int monitorIndex) {
     if (side == "minimize") return ShowWindow(h, 6) || true;
-    if (side == "full") { ShowWindow(h, 3); Focus(h); return true; }
-    ShowWindow(h, 9); Thread.Sleep(200);
     var info = new MONITORINFO(); info.size = Marshal.SizeOf(typeof(MONITORINFO));
-    if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref info)) return false;
+    bool hasMon = false;
+    if (monitorIndex > 0) {
+      var mons = GetMonitors();
+      if (monitorIndex <= mons.Count) { info = mons[monitorIndex - 1]; hasMon = true; }
+    }
+    if (!hasMon && !GetMonitorInfo(MonitorFromWindow(h, 2), ref info)) return false;
     RECT a = info.work; int w = a.R - a.L, t = a.B - a.T, x = a.L, y = a.T;
+    if (side == "full") {
+      if (monitorIndex > 0) {
+        ShowWindow(h, 9); Thread.Sleep(120);
+        SetWindowPos(h, IntPtr.Zero, x, y, w, t, 0x0040);
+      }
+      ShowWindow(h, 3); Focus(h); return true;
+    }
+    ShowWindow(h, 9); Thread.Sleep(200);
     if (side == "left") w /= 2;
     else if (side == "right") { x += w / 2; w -= w / 2; }
     else if (side == "top") t /= 2;
     else if (side == "bottom") { y += t / 2; t -= t / 2; }
+    else if (side == "top-left") { w /= 2; t /= 2; }
+    else if (side == "top-right") { x += w / 2; w -= w / 2; t /= 2; }
+    else if (side == "bottom-left") { w /= 2; y += t / 2; t -= t / 2; }
+    else if (side == "bottom-right") { x += w / 2; w -= w / 2; y += t / 2; t -= t / 2; }
+    else if (side == "left-third") { w = w / 3; }
+    else if (side == "center-third") { int third = w / 3; x += third; w = third; }
+    else if (side == "right-third") { int third = w / 3; x += third * 2; w -= third * 2; }
+    else if (side == "left-two-thirds") { w = (w * 2) / 3; }
+    else if (side == "right-two-thirds") { int one = w / 3; x += one; w -= one; }
     RECT outer, inner;
     GetWindowRect(h, out outer);
     if (Frame(h, 9, out inner, 16) != 0) inner = outer;
@@ -188,7 +255,7 @@ public static class CompanioWindow {
 }`;
 
 // One script: find the window (opening it first when needed), then act on it.
-function windowScript({ appId, url, browser, processes, title, selfPid, position, text }) {
+function windowScript({ appId, url, browser, processes, title, selfPid, position, monitor, text }) {
   const launch = url
     ? [
       '$url = ' + data(url),
@@ -206,7 +273,7 @@ function windowScript({ appId, url, browser, processes, title, selfPid, position
   return [
     "$ErrorActionPreference = 'Stop'",
     '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
-    "Add-Type -TypeDefinition @'" + NATIVE + "\n'@",
+    "if (-not ('CompanioWindow' -as [type])) { Add-Type -TypeDefinition @'" + NATIVE + "\n'@ }",
     '[void][CompanioWindow]::SetProcessDpiAwarenessContext([IntPtr](-4))',
     'function Get-Open { foreach ($row in [CompanioWindow]::List()) { $p = $row -split "`t", 3',
     '  if ([int]$p[1] -eq ' + (Number(selfPid) || 0) + ') { continue }',
@@ -232,7 +299,7 @@ function windowScript({ appId, url, browser, processes, title, selfPid, position
     "if (-not $pick) { 'COMPANIO_NO_WINDOW'; return }",
     ...(text === undefined
       ? ['Start-Sleep -Milliseconds 300',
-        "if ([CompanioWindow]::Place([IntPtr]$pick.h, '" + position + "')) { 'COMPANIO_DONE' } else { 'COMPANIO_REFUSED' }"]
+        "if ([CompanioWindow]::Place([IntPtr]$pick.h, '" + position + "', " + (Number(monitor) || 0) + ")) { 'COMPANIO_DONE' } else { 'COMPANIO_REFUSED' }"]
       : [
         "if (@('cmd','powershell','pwsh','WindowsTerminal','OpenConsole','conhost','mintty','regedit') -contains $pick.proc) { 'COMPANIO_TERMINAL'; return }",
         'Start-Sleep -Milliseconds 500',
@@ -247,7 +314,7 @@ function captureScript({ selfPid }) {
   return [
     "$ErrorActionPreference = 'Stop'",
     '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
-    "Add-Type -TypeDefinition @'" + NATIVE + "\n'@",
+    "if (-not ('CompanioWindow' -as [type])) { Add-Type -TypeDefinition @'" + NATIVE + "\n'@ }",
     '[void][CompanioWindow]::SetProcessDpiAwarenessContext([IntPtr](-4))',
     'foreach ($row in [CompanioWindow]::List()) { $p = $row -split "`t", 3',
     '  if ([int]$p[1] -eq ' + (Number(selfPid) || 0) + ') { continue }',
@@ -260,12 +327,26 @@ function captureScript({ selfPid }) {
   ].join('\n');
 }
 
-// Which half of the screen a window covers, allowing for imperfect snapping.
+// Which half, quarter or third of the screen a window covers, allowing for imperfect snapping.
 function positionOf([x, y, width, height, screenWidth, screenHeight]) {
   const wide = width >= screenWidth * 0.9, tall = height >= screenHeight * 0.9;
   if (wide && tall) return 'full';
   const half = (size, whole) => size >= whole * 0.4 && size <= whole * 0.6;
+  const third = (size, whole) => size >= whole * 0.26 && size <= whole * 0.4;
+  const twoThirds = (size, whole) => size >= whole * 0.6 && size <= whole * 0.74;
+  if (half(width, screenWidth) && half(height, screenHeight)) {
+    const vert = y + height / 2 < screenHeight / 2 ? 'top' : 'bottom';
+    const horiz = x + width / 2 < screenWidth / 2 ? 'left' : 'right';
+    return vert + '-' + horiz;
+  }
   if (tall && half(width, screenWidth)) return x + width / 2 < screenWidth / 2 ? 'left' : 'right';
+  if (tall && third(width, screenWidth)) {
+    const cx = x + width / 2;
+    return cx < screenWidth / 3 ? 'left-third' : cx > (screenWidth * 2) / 3 ? 'right-third' : 'center-third';
+  }
+  if (tall && twoThirds(width, screenWidth)) {
+    return x + width / 2 < screenWidth / 2 ? 'left-two-thirds' : 'right-two-thirds';
+  }
   if (wide && half(height, screenHeight)) return y + height / 2 < screenHeight / 2 ? 'top' : 'bottom';
   return 'any';
 }
@@ -299,7 +380,7 @@ function controlScript({ action, processes, name, selfPid }) {
   return [
     "$ErrorActionPreference = 'Stop'",
     '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
-    "Add-Type -TypeDefinition @'" + NATIVE + "\n'@",
+    "if (-not ('CompanioWindow' -as [type])) { Add-Type -TypeDefinition @'" + NATIVE + "\n'@ }",
     '$names = @(' + processes.map(data).join(', ') + ')',
     '$name = ' + data(name),
     // Titles must be the app's name or end with it, so a document that only mentions it is left alone.
@@ -327,6 +408,18 @@ function controlScript({ action, processes, name, selfPid }) {
 class DesktopSkills {
   constructor({ execute, findApp, openUrl, openInBrowser, search = findOnYouTube, selfPid = process.pid }) {
     Object.assign(this, { execute, findApp, openUrl, openInBrowser, search, selfPid });
+    this._browserLocks = new Map();
+  }
+
+  _withBrowserLock(browser, fn) {
+    const key = String(browser || 'default');
+    const prev = this._browserLocks.get(key) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tail = next.then(() => undefined, () => undefined);
+    this._browserLocks.set(key, tail);
+    return next.finally(() => {
+      if (this._browserLocks.get(key) === tail) this._browserLocks.delete(key);
+    });
   }
 
   async window(options) {
@@ -352,7 +445,7 @@ class DesktopSkills {
       : 'Windows would not let me do that to ' + label + '. Apps running as administrator can’t be controlled.');
   }
 
-  async place({ kind, target, position, browser, pick }) {
+  async place({ kind, target, position, browser, pick, monitor }) {
     let url = null, label = target, appId = null;
     if (kind === 'video' || kind === 'playlist') {
       url = await this.search(target, kind, undefined, Number(pick) || 1);
@@ -382,7 +475,8 @@ class DesktopSkills {
       return done('Opened ' + label + '.', { handoffOnly: true });
     }
     const hints = url ? { processes: [], title: '' } : windowHints(label);
-    const state = await this.window({ appId, url, browser, position, ...hints });
+    const runWindow = () => this.window({ appId, url, browser, position, monitor, ...hints });
+    const state = url ? await this._withBrowserLock(browser, runWindow) : await runWindow();
     if (state === 'COMPANIO_DONE') return done('Put ' + label + ' ' + where + '.');
     return bad(state === 'COMPANIO_NO_WINDOW'
       ? 'I asked Windows to open ' + label + ' but never saw its window, so I could not move it.'

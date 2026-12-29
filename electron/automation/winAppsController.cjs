@@ -265,9 +265,11 @@ $sig = @'
 [DllImport("user32.dll")]
 public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 '@
-$type = Add-Type -MemberDefinition $sig -Name "Win32MediaKey" -Namespace "Win32" -PassThru
-$type::keybd_event(${vkCode}, 0, 0, [UIntPtr]::Zero)
-$type::keybd_event(${vkCode}, 0, 2, [UIntPtr]::Zero)
+if (-not ('Win32.Win32MediaKey' -as [type])) {
+  Add-Type -MemberDefinition $sig -Name "Win32MediaKey" -Namespace "Win32" | Out-Null
+}
+[Win32.Win32MediaKey]::keybd_event(${vkCode}, 0, 0, [UIntPtr]::Zero)
+[Win32.Win32MediaKey]::keybd_event(${vkCode}, 0, 2, [UIntPtr]::Zero)
 `;
       await this.runPowerShell(script);
       return {
@@ -309,7 +311,9 @@ $type::keybd_event(${vkCode}, 0, 2, [UIntPtr]::Zero)
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value ${value} -Type DWord -ErrorAction Stop
 Set-ItemProperty -Path $key -Name SystemUsesLightTheme -Value ${value} -Type DWord -ErrorAction Stop
-Add-Type -Namespace Companio -Name Theme -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+if (-not ('Companio.Theme' -as [type])) {
+  Add-Type -Namespace Companio -Name Theme -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+}
 $r = [UIntPtr]::Zero
 [void][Companio.Theme]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'ImmersiveColorSet', 2, 2000, [ref]$r)
 $now = Get-ItemProperty -Path $key

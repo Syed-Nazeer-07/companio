@@ -9,6 +9,11 @@ const { allowPermissionRequest, allowPermissionCheck, validVolume, validPosition
 const browserController = require('./automation/browserController.cjs');
 const { DefaultBrowserController } = require('./automation/defaultBrowserController.cjs');
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
+const { ClipboardHistoryStore } = require('./automation/clipboardHistory.cjs');
+const { DocumentSkills } = require('./automation/documentSkills.cjs');
+const { SystemToggles } = require('./automation/systemToggles.cjs');
+const { McpClientManager } = require('./automation/mcpClient.cjs');
+const { isFullscreenActive } = require('./automation/fullscreenDetector.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
 const { BrowserBridge, TabInteraction } = require('./automation/browserBridge.cjs');
@@ -18,6 +23,7 @@ const { INTERACTION_TOOLS } = require('./automation/interactionCommands.cjs');
 const { UIAInteraction } = require('./automation/uiaInteraction.cjs');
 const { BrowserInteraction } = require('./automation/browserInteraction.cjs');
 const { DesktopWorkflow, NEW_TOOLS } = require('./automation/desktopWorkflow.cjs');
+const { warmPowerShellWorker, disposePowerShellWorkers } = require('./automation/psHelper.cjs');
 const desktopWorkflow = new DesktopWorkflow({ clipboard, documents: () => app.getPath('documents'), openPath: target => shell.openPath(target), openUrl: url => defaultBrowser.open(url), openInBrowser: (url, browser) => winAppsController.openInBrowser(url, browser), getPath: name => app.getPath(name), reveal: target => shell.showItemInFolder(target) });
 const volumeController = require('./automation/volumeController.cjs');
 const modelDownloader = require('./automation/modelDownloader.cjs');
@@ -88,7 +94,19 @@ const scheduleStore = new ScheduleStore({ userData: app.getPath('userData') });
 const secretStore = new SecretStore({ filePath: path.join(app.getPath('userData'), 'companio_secrets_v1.json'), safeStorageImpl: safeStorage });
 browserController.configureProfileDirectory(path.join(app.getPath('userData'), 'controlled_edge_profile'));
 const defaultBrowser = new DefaultBrowserController(shell);
-const releaseUpdateChecker = new ReleaseUpdateChecker({ installedVersion: app.getVersion(), architecture: process.arch, platform: process.platform, browser: defaultBrowser });
+const releaseUpdateChecker = new ReleaseUpdateChecker({ installedVersion: app.getVersion(), architecture: process.arch, platform: process.platform, browser: defaultBrowser, openPath: target => shell.openPath(target) });
+const clipboardHistory = new ClipboardHistoryStore({
+  clipboard,
+  getForegroundWindow: () => {
+    const ctx = screenContextController.getCurrentContext();
+    return ctx ? { processName: ctx.processName, windowTitle: ctx.windowTitle } : null;
+  }
+});
+const documentSkills = new DocumentSkills({ getPath: name => app.getPath(name) });
+const systemToggles = new SystemToggles();
+const mcpClient = new McpClientManager({ userData: app.getPath('userData'), secretStore });
+let fullscreenPollTimer = null;
+let overlayHiddenByFullscreen = false;
 const youtubeFeed = new YoutubeFeedController({ browser: defaultBrowser });
 const startupController = createStartupController(app, { smokeTest: SMOKE_TEST });
 const whisperSpeech = new WhisperSpeechController({
@@ -307,10 +325,34 @@ function notify(title, body) {
   notice.show();
 }
 
+const lastRoutineTriggerAt = {};
+function broadcastScheduleUpdated() {
+  broadcastManagedAiEvent('schedule-updated', scheduleStore.list());
+  rebuildTrayMenu();
+}
+function triggerRoutinesByEvent(trigger) {
+  if (SMOKE_TEST) return;
+  const now = Date.now();
+  if (lastRoutineTriggerAt[trigger] && now - lastRoutineTriggerAt[trigger] < 15000) return;
+  const names = scheduleStore.triggeredRoutines(trigger);
+  if (!names.length) return;
+  lastRoutineTriggerAt[trigger] = now;
+  for (const name of names) {
+    notify('Starting your routine', name);
+    wakeCompanionWindow();
+    setTimeout(() => {
+      if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('routine-due', name);
+    }, 2500);
+  }
+}
+
 // Rings reminders and starts timed routines. Also catches up after sleep or a restart.
 function runSchedule() {
   const { reminders, routines } = scheduleStore.takeDue();
-  for (const reminder of reminders) notify(reminder.late ? 'You missed a reminder' : 'Reminder', reminder.text);
+  for (const reminder of reminders) {
+    notify(reminder.late ? 'You missed a reminder' : 'Reminder', reminder.text);
+    broadcastManagedAiEvent('reminder-due', { id: reminder.id, text: reminder.text, repeat: reminder.repeat, late: reminder.late });
+  }
   for (const routine of routines) {
     if (routine.late) { notify('Routine skipped', routine.name + ' was due while I was away. Say “run ' + routine.name + ' routine”.'); continue; }
     notify('Starting your routine', routine.name);
@@ -320,6 +362,7 @@ function runSchedule() {
       if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('routine-due', routine.name);
     }, 4000);
   }
+  if (reminders.length || routines.length) broadcastScheduleUpdated();
 }
 
 function createOverlayWindow() {
@@ -572,16 +615,46 @@ function setupTray() {
   }
   tray = new Tray(trayIcon.resize({ width: 20, height: 20, quality: 'best' }));
   tray.setToolTip('Companio — Personal AI Companion');
+  rebuildTrayMenu();
+  tray.on('double-click', () => createDashboardWindow());
+}
 
+function rebuildTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  const workspaces = workspaceStore.list().slice(0, 10);
+  const routines = scheduleStore.list().routines.filter(r => r.enabled !== false).slice(0, 10);
+  const workspaceItems = workspaces.length
+    ? workspaces.map(ws => ({
+        label: ws.name,
+        click: () => wakeCompanionWindow('launch my ' + ws.name + ' workspace')
+      }))
+    : [{ label: 'No saved workspaces', enabled: false }];
+  const routineItems = routines.length
+    ? routines.map(r => ({
+        label: r.name,
+        click: () => {
+          wakeCompanionWindow();
+          setTimeout(() => {
+            if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('routine-due', r.name);
+          }, 1200);
+        }
+      }))
+    : [{ label: 'No active routines', enabled: false }];
   const contextMenu = Menu.buildFromTemplate([
+    { label: 'Wake Companion', click: () => wakeCompanionWindow() },
+    { label: 'Open Control Center', click: () => createDashboardWindow() },
     {
-      label: 'Wake Companion',
-      click: () => wakeCompanionWindow()
+      label: 'Snip Screen & Ask',
+      click: () => {
+        wakeCompanionWindow();
+        setTimeout(() => {
+          if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('trigger-snip-region');
+        }, 500);
+      }
     },
-    {
-      label: 'Open Control Center',
-      click: () => createDashboardWindow()
-    },
+    { type: 'separator' },
+    { label: 'Launch Workspace', submenu: workspaceItems },
+    { label: 'Run Routine', submenu: routineItems },
     { type: 'separator' },
     {
       label: 'Mute / Unmute Audio',
@@ -599,9 +672,37 @@ function setupTray() {
       }
     }
   ]);
-
   tray.setContextMenu(contextMenu);
-  tray.on('double-click', () => createDashboardWindow());
+}
+
+function stopFullscreenAutoHide() {
+  if (fullscreenPollTimer) {
+    clearInterval(fullscreenPollTimer);
+    fullscreenPollTimer = null;
+  }
+  if (overlayHiddenByFullscreen && overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayHiddenByFullscreen = false;
+    overlayWindow.showInactive();
+  }
+}
+
+function syncFullscreenAutoHide(enabled) {
+  stopFullscreenAutoHide();
+  if (!enabled || SMOKE_TEST || process.platform !== 'win32') return;
+  fullscreenPollTimer = setInterval(async () => {
+    try {
+      const state = await isFullscreenActive();
+      if (!overlayWindow || overlayWindow.isDestroyed()) return;
+      if (state.fullscreen && overlayWindow.isVisible()) {
+        overlayHiddenByFullscreen = true;
+        overlayWindow.hide();
+      } else if (!state.fullscreen && overlayHiddenByFullscreen) {
+        overlayHiddenByFullscreen = false;
+        overlayWindow.showInactive();
+      }
+    } catch {}
+  }, 5000);
+  if (typeof fullscreenPollTimer.unref === 'function') fullscreenPollTimer.unref();
 }
 
 function sendToCompanion(channel, ...args) {
@@ -679,9 +780,16 @@ secureHandle('execute-tool', async (event, payload) => {
   const validated = validateToolRequest(payload);
   if (!validated.success) return { success: false, verified: false, error: validated.error };
   const { toolName, params } = validated;
-  if (nativeActionBusy) return { success: false, verified: false, error: 'Another desktop action is still running. Wait for it to finish.' };
-  nativeActionBusy = true;
+  const allowConcurrent = toolName === 'win.layout.place';
+  if (!allowConcurrent && nativeActionBusy) return { success: false, verified: false, error: 'Another desktop action is still running. Wait for it to finish.' };
+  if (!allowConcurrent) nativeActionBusy = true;
   try {
+  if (toolName === 'win.agent.local') return await runLocalAgent(event, params);
+  if (toolName === 'mcp.call') {
+    return await mcpClient.callTool(params.serverId, params.toolName, params.args || {}, (info) =>
+      reviewComputerInteraction(event, `Run MCP tool ${info.toolName}?`,
+        `Server: ${info.serverName}\nArguments:\n${JSON.stringify(info.args || {}, null, 2).slice(0, 1200)}`));
+  }
   if (toolName === COMPUTER_TASK_TOOL) {
     const cfg = managedModelManager.getActiveRuntimeConfig();
     if (!cfg || managedModelManager.isOperationActive()) return {success:false,verified:false,error:'Install and activate Managed Local AI in Settings before starting a computer task.'};
@@ -712,12 +820,14 @@ secureHandle('execute-tool', async (event, payload) => {
   }
   if (toolName === AGENT_TOOL) return await runCloudAgent(event, params);
   return await dispatchTool(event, toolName, params);
-  } finally { nativeActionBusy = false; }
+  } finally { if (!allowConcurrent) nativeActionBusy = false; }
 });
 
 async function dispatchTool(event, toolName, params, review) {
   if (Object.hasOwn(INTERACTION_TOOLS, toolName)) {
-    const controller = toolName.startsWith('win.') ? uiaInteraction : toolName.startsWith('browser.tab.') ? tabInteraction : browserInteraction;
+    const controller = toolName.startsWith('win.')
+      ? uiaInteraction
+      : (toolName.startsWith('browser.tab.') || toolName.startsWith('browser.tabs.')) ? tabInteraction : browserInteraction;
     return await controller.run(toolName, params, review || ((message,detail)=>reviewComputerInteraction(event,message,detail)));
   }
   if (Object.hasOwn(NEW_TOOLS, toolName)) {
@@ -905,8 +1015,77 @@ async function dispatchTool(event, toolName, params, review) {
     case 'win.network.ip':
       return await winAppsController.getNetworkIp();
 
+    // Daily-driver power tools
+    case 'win.nightlight.set':
+      return await systemToggles.setNightLight(params.enabled);
+    case 'win.focusassist.set':
+      return await systemToggles.setFocusAssist(params.mode);
+    case 'win.mic.mute':
+      return await systemToggles.setMicMute(params.mute);
+    case 'win.audio.devices':
+      return await systemToggles.listAudioDevices();
+    case 'win.audio.switch':
+      return await systemToggles.setAudioOutputDevice(params.device);
+    case 'win.power.action':
+      return await systemToggles.powerAction(params.action, (message, detail) => reviewComputerInteraction(event, message, detail));
+    case 'win.ocr.copy': {
+      const cap = await screenContextController.captureContext({ mode: 'active_window' });
+      if (!cap?.success || !cap.context) return { success: false, verified: false, error: cap?.error || 'Could not capture active window text.' };
+      const text = String(cap.context.ocrText || '').trim();
+      if (!text) return { success: false, verified: false, error: cap.context.ocrWarning || 'No readable text found on screen.' };
+      clipboard.writeText(text);
+      const ok = clipboard.readText() === text;
+      return ok
+        ? { success: true, verified: true, message: `Copied ${text.length} characters from screen to clipboard.` }
+        : { success: false, verified: false, error: 'Could not verify clipboard copy.' };
+    }
+    case 'win.doc.read':
+      return await documentSkills.readDocument(params.query);
+    case 'win.downloads.recent':
+      return documentSkills.listRecentDownloads(params.limit ?? 10);
+    case 'win.downloads.organize':
+      return params.apply
+        ? await documentSkills.applyDownloadsOrganization((message, detail) => reviewComputerInteraction(event, message, detail))
+        : documentSkills.planDownloadsOrganization();
+
     default:
       return { success: false, error: `Unknown tool: ${toolName}`, verified: false };
+  }
+}
+
+async function runLocalAgent(event, params) {
+  const cfg = managedModelManager.getActiveRuntimeConfig();
+  if (!cfg || managedModelManager.isOperationActive()) {
+    return { success: false, verified: false, error: 'Install and activate On-device AI in Settings -> Intelligence first.' };
+  }
+  const controller = new AbortController();
+  const runId = params.runId || 'local';
+  const session = { owner: event.sender.id, runId, controller };
+  activeComputerTask = session;
+  const stop = () => controller.abort();
+  const timeout = setTimeout(stop, AGENT_TIMEOUT);
+  event.sender.once('destroyed', stop);
+  try {
+    return await runAgent({
+      goal: params.request,
+      providerName: 'On-device AI',
+      signal: controller.signal,
+      ask: (message, detail) => reviewComputerInteraction(event, message, detail, controller.signal),
+      progress: update => { if (!event.sender.isDestroyed()) event.sender.send('computer-task-progress', { runId, ...update }); },
+      execute: (toolName, toolParams, review) => dispatchTool(event, toolName, toolParams, review),
+      decide: async ({ prompt, systemPrompt }) => {
+        const result = await managedLlmRuntime.chat({
+          prompt, systemPrompt, signal: controller.signal, runtimeConfig: cfg,
+          temperature: 0.1, maxTokens: 600, stream: false, timeoutMs: 45000
+        });
+        if (!result.success) throw Error(result.error || 'Local AI failed.');
+        return result.reply;
+      }
+    });
+  } finally {
+    clearTimeout(timeout);
+    event.sender.removeListener('destroyed', stop);
+    if (activeComputerTask === session) activeComputerTask = null;
   }
 }
 
@@ -959,7 +1138,11 @@ secureHandle('set-overlay-preferences', async (_, options) => {
   if (!options || typeof options.alwaysOnTop !== 'boolean' || typeof options.snapToEdge !== 'boolean') {
     return { success: false, verified: false, error: 'Invalid overlay preferences' };
   }
-  const requested = { alwaysOnTop: options.alwaysOnTop, snapToEdge: options.snapToEdge };
+  const requested = {
+    alwaysOnTop: options.alwaysOnTop,
+    snapToEdge: options.snapToEdge,
+    ...(typeof options.autoHideInFullscreen === 'boolean' ? { autoHideInFullscreen: options.autoHideInFullscreen } : {})
+  };
   return updateOverlayWithRollback(
     requested,
     { ...overlayPreferences },
@@ -969,6 +1152,9 @@ secureHandle('set-overlay-preferences', async (_, options) => {
         overlayWindow.setAlwaysOnTop(preferences.alwaysOnTop, preferences.alwaysOnTop ? 'screen-saver' : 'normal');
       }
       overlayPreferences = { ...preferences };
+      if (typeof preferences.autoHideInFullscreen === 'boolean') {
+        syncFullscreenAutoHide(preferences.autoHideInFullscreen);
+      }
     }
   );
 });
@@ -1192,6 +1378,31 @@ secureHandle('history-validate-import', async (_, content) => historyBackupContr
 secureHandle('history-store-load', async () => nativeHistoryStore.load());
 secureHandle('check-release-update', () => releaseUpdateChecker.check());
 secureHandle('open-checked-release', () => releaseUpdateChecker.openRelease());
+secureHandle('download-checked-release', () =>
+  releaseUpdateChecker.downloadRelease(progress => broadcastManagedAiEvent('release-download-progress', progress)));
+secureHandle('launch-downloaded-release', () => releaseUpdateChecker.launchDownloadedInstaller());
+secureHandle('clipboard-history-status', () => clipboardHistory.getStatus());
+secureHandle('clipboard-history-set-enabled', (_, enabled) => clipboardHistory.setEnabled(Boolean(enabled)));
+secureHandle('clipboard-history-list', () => clipboardHistory.list());
+secureHandle('clipboard-history-pin', (_, payload) => clipboardHistory.pin(payload?.id, payload?.pinned));
+secureHandle('clipboard-history-remove', (_, id) => clipboardHistory.remove(id));
+secureHandle('clipboard-history-clear', (_, payload) => clipboardHistory.clear(payload));
+secureHandle('clipboard-history-paste', (_, id) => clipboardHistory.paste(id));
+secureHandle('mcp-servers-list', () => ({ success: true, servers: mcpClient.listServers() }));
+secureHandle('mcp-servers-add', (_, config) => {
+  try { return { success: true, server: mcpClient.addServer(config) }; }
+  catch (err) { return { success: false, error: err?.message || 'Could not add MCP server.' }; }
+});
+secureHandle('mcp-servers-remove', (_, id) => mcpClient.removeServer(id));
+secureHandle('mcp-servers-toggle', (_, payload) => {
+  try { return { success: true, server: mcpClient.toggleServer(payload?.id, Boolean(payload?.enabled)) }; }
+  catch (err) { return { success: false, error: err?.message || 'Could not update MCP server.' }; }
+});
+secureHandle('mcp-servers-discover', async (_, id) => {
+  try { return { success: true, tools: await mcpClient.discoverTools(id) }; }
+  catch (err) { return { success: false, error: err?.message || 'Could not discover MCP tools.' }; }
+});
+secureHandle('mcp-tools-list-all', () => ({ success: true, tools: mcpClient.listAllTools() }));
 secureHandle('desktop-diagnostics', async () => {
   // Read-only diagnostics: no microphone capture, no filesystem paths, no keys.
   const history = nativeHistoryStore.load();
@@ -1216,17 +1427,67 @@ secureHandle('desktop-diagnostics', async () => {
 secureHandle('history-store-mutate', async (_, operation) => nativeHistoryStore.mutate(operation));
 secureHandle('memory-list', async () => memoryStore.load());
 secureHandle('workspaces-list', async () => workspaceStore.list());
-secureHandle('workspaces-save', async (_, payload) => workspaceStore.save(payload?.workspace, payload?.previousName));
-secureHandle('workspaces-delete', async (_, name) => workspaceStore.remove(name));
+secureHandle('workspaces-save', async (_, payload) => {
+  const res = workspaceStore.save(payload?.workspace, payload?.previousName);
+  if (res.success) rebuildTrayMenu();
+  return res;
+});
+secureHandle('workspaces-delete', async (_, name) => {
+  const res = workspaceStore.remove(name);
+  if (res.success) rebuildTrayMenu();
+  return res;
+});
 const neuralVoice = new NeuralVoice({
   root: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'build'), 'bundled-voice', process.arch, 'tts')
 });
 secureHandle('speech-synthesize', async (_, payload) => neuralVoice.synthesize(payload?.text, payload?.rate));
+secureHandle('monitors-list', async () => {
+  const primary = screen.getPrimaryDisplay();
+  const sorted = [...screen.getAllDisplays()].sort((a, b) => {
+    const ap = a.id === primary.id, bp = b.id === primary.id;
+    if (ap !== bp) return ap ? -1 : 1;
+    return (a.workArea.x - b.workArea.x) || (a.workArea.y - b.workArea.y);
+  });
+  return sorted.map((d, i) => ({
+    index: i + 1,
+    label: `Monitor ${i + 1}${d.id === primary.id ? ' (Primary)' : ''} · ${d.size.width}×${d.size.height}`,
+    width: d.size.width,
+    height: d.size.height,
+    primary: d.id === primary.id
+  }));
+});
 secureHandle('schedule-list', async () => scheduleStore.list());
-secureHandle('reminder-add', async (_, reminder) => scheduleStore.addReminder(reminder));
-secureHandle('reminder-cancel', async (_, query) => scheduleStore.cancelReminder(query));
-secureHandle('routine-save', async (_, routine) => scheduleStore.saveRoutine(routine));
-secureHandle('routine-delete', async (_, name) => scheduleStore.removeRoutine(name));
+secureHandle('reminder-add', async (_, reminder) => {
+  const res = scheduleStore.addReminder(reminder);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
+secureHandle('reminder-cancel', async (_, query) => {
+  const res = scheduleStore.cancelReminder(query);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
+secureHandle('reminder-snooze', async (_, payload) => {
+  const res = scheduleStore.snoozeReminder(payload?.id ?? payload?.query, payload?.minutes, payload?.text);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
+secureHandle('routine-save', async (_, payload) => {
+  const routine = payload?.routine && typeof payload.routine === 'object' ? payload.routine : payload;
+  const res = scheduleStore.saveRoutine(routine, payload?.previousName);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
+secureHandle('routine-toggle', async (_, payload) => {
+  const res = scheduleStore.toggleRoutine(payload?.name, payload?.enabled);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
+secureHandle('routine-delete', async (_, name) => {
+  const res = scheduleStore.removeRoutine(name);
+  if (res.success) broadcastScheduleUpdated();
+  return res;
+});
 secureHandle('workspaces-capture', async (_, payload) => {
   const name = String(payload?.name || '').trim();
   const existing = workspaceStore.list().find(item => item.name.toLowerCase() === name.toLowerCase());
@@ -1239,6 +1500,7 @@ secureHandle('workspaces-capture', async (_, payload) => {
     if (!items.length) return { success: false, error: 'I found no open apps to save. Minimized windows are left out.' };
     const saved = workspaceStore.save({ name, items }, existing?.name);
     if (!saved.success) return saved;
+    rebuildTrayMenu();
     const where = item => item.target + (item.position === 'any' ? '' : ' (' + item.position + ')');
     return { ...saved, message: 'Saved ' + name + ': ' + items.map(where).join(', ') + '.'
       + (skipped.length ? ' I left out ' + skipped.slice(0, 3).join(', ') + '.' : '')
@@ -1732,16 +1994,33 @@ app.whenReady().then(async () => {
   if (!primaryInstance) return;
   if (process.platform === 'win32') app.setAppUserModelId('com.companio.desktop');
   setTimeout(() => { runSchedule(); setInterval(runSchedule, 15000); }, 10000);
+  if (!SMOKE_TEST && process.platform === 'win32') {
+    const warmupTimer = setTimeout(() => {
+      warmPowerShellWorker();
+      void desktopWorkflow.apps().catch(() => {});
+    }, 2500);
+    if (typeof warmupTimer.unref === 'function') warmupTimer.unref();
+  }
+  if (!SMOKE_TEST) {
+    const startupTimer = setTimeout(() => triggerRoutinesByEvent('startup'), 8000);
+    if (typeof startupTimer.unref === 'function') startupTimer.unref();
+    if (loadSavedPosition()?.autoHideInFullscreen === true) {
+      overlayPreferences = { ...overlayPreferences, autoHideInFullscreen: true };
+      syncFullscreenAutoHide(true);
+    }
+  }
   try {
     onBatteryPower = Boolean(powerMonitor?.isOnBatteryPower?.());
     applyEffectivePerformanceMode();
     powerMonitor?.on?.('on-battery', () => {
       onBatteryPower = true;
       applyEffectivePerformanceMode();
+      triggerRoutinesByEvent('battery');
     });
     powerMonitor?.on?.('on-ac', () => {
       onBatteryPower = false;
       applyEffectivePerformanceMode();
+      triggerRoutinesByEvent('ac');
     });
     powerMonitor?.on?.('suspend', () => {
       stopOverlayHitPolling();
@@ -2051,6 +2330,10 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   stopOverlayHitPolling();
+  stopFullscreenAutoHide();
+  clipboardHistory.dispose();
+  mcpClient.dispose();
+  disposePowerShellWorkers();
   screenContextController.cancelCapture();
   screenContextController.clearContext();
   void managedLlmRuntime.dispose();
@@ -2062,6 +2345,10 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   holdKey.dispose();
   stopOverlayHitPolling();
+  stopFullscreenAutoHide();
+  clipboardHistory.dispose();
+  mcpClient.dispose();
+  disposePowerShellWorkers();
   screenContextController.cancelCapture();
   screenContextController.clearContext();
   void managedLlmRuntime.dispose();

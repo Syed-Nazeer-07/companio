@@ -10,7 +10,13 @@ const MAX_WORKSPACES = 20;
 const MAX_ITEMS = 8;
 
 const bad = error => ({ success: false, error });
-const params = item => ({ kind: item.kind, target: item.target, position: item.position, browser: 'default' });
+const params = item => ({
+  kind: item.kind,
+  target: item.target,
+  position: item.position,
+  browser: 'default',
+  ...(item.monitor ? { monitor: item.monitor } : {})
+});
 
 function cleanWorkspace(input) {
   const name = typeof input?.name === 'string' ? input.name.replace(/\s+/g, ' ').trim().replace(/\s+workspace$/i, '') : '';
@@ -21,18 +27,35 @@ function cleanWorkspace(input) {
     let target = typeof item?.target === 'string' ? item.target.trim() : '';
     // "youtube.com/…" typed without a scheme.
     if (item?.kind === 'url' && target && !/^[a-z][a-z0-9+.-]*:/i.test(target)) target = 'https://' + target;
-    const check = validateSkill('win.layout.place', { kind: item?.kind, target: target || ' ', position: item?.position, browser: 'default' });
+    const monitor = item?.monitor === undefined || item?.monitor === null || item?.monitor === '' ? '' : String(item.monitor).trim();
+    const check = validateSkill('win.layout.place', {
+      kind: item?.kind,
+      target: target || ' ',
+      position: item?.position,
+      browser: 'default',
+      ...(monitor ? { monitor } : {})
+    });
     if (!check.success) return bad((target ? target.slice(0, 40) + ': ' : 'Every row needs an app or address. ') + (target ? check.error : ''));
-    items.push({ kind: check.params.kind, target: check.params.target, position: check.params.position });
+    const entry = { kind: check.params.kind, target: check.params.target, position: check.params.position };
+    if (check.params.monitor) entry.monitor = check.params.monitor;
+    items.push(entry);
   }
-  return { success: true, workspace: { name, items } };
+  const workspace = { name, items };
+  if (input.minimizeOthers === true) workspace.minimizeOthers = true;
+  return { success: true, workspace };
 }
 
 // Unplaced things open first, so the placed windows end up in front.
 function workspaceSteps(workspace) {
-  return [...workspace.items]
-    .sort((a, b) => Number(a.position !== 'any') - Number(b.position !== 'any'))
-    .map(item => ({ tool: 'win.layout.place', params: params(item), description: describeSkill('win.layout.place', params(item)) }));
+  const lead = workspace.minimizeOthers
+    ? [{ tool: 'win.desktop.show', params: {}, description: 'Minimize open windows' }]
+    : [];
+  return [
+    ...lead,
+    ...[...workspace.items]
+      .sort((a, b) => Number(a.position !== 'any') - Number(b.position !== 'any'))
+      .map(item => ({ tool: 'win.layout.place', params: params(item), description: describeSkill('win.layout.place', params(item)) }))
+  ];
 }
 
 class WorkspaceStore {

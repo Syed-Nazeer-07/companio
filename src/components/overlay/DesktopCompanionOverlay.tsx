@@ -11,7 +11,7 @@ import { dbService } from '../../services/dbService';
 import { requiresActionReview } from '../../services/actionApprovalPolicy';
 import { friendlyReply, spokenText } from '../../services/friendlyReply';
 import { deriveHistorySuggestions } from '../../services/commandSuggestions';
-import { GripHorizontal, Moon, Settings, X, Power } from 'lucide-react';
+import { GripHorizontal, Moon, Settings, X, Power, Timer, Bell, Pin, Trash2, Copy } from 'lucide-react';
 import { parseCompanionCommand } from '../../services/companionCommands';
 import { shouldAutoSubmitVoice, canonicalBasicVoiceCommand } from '../../services/voiceAutoSend';
 import { createSentenceSpeechBuffer } from '../../services/streamingSpeechQueue';
@@ -60,6 +60,13 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
   const [isClosing, setIsClosing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [historySuggestions, setHistorySuggestions] = useState<string[]>([]);
+  const [autocompleteItems, setAutocompleteItems] = useState<{ workspaces: string[]; routines: string[]; apps: string[] }>({ workspaces: [], routines: [], apps: [] });
+  const [clipDrawerOpen, setClipDrawerOpen] = useState(false);
+  const [clipStatus, setClipStatus] = useState<{ enabled: boolean; count: number; maxItems: number }>({ enabled: false, count: 0, maxItems: 30 });
+  const [clipEntries, setClipEntries] = useState<Array<{ id: string; text: string; redacted?: boolean; pinned: boolean; updatedAt: number }>>([]);
+  const [activeTimers, setActiveTimers] = useState(() => agentEngine.getActiveTimers());
+  const [timerNow, setTimerNow] = useState(() => Date.now());
+  const [dueReminders, setDueReminders] = useState<Array<{ id: string; text: string; repeat: string; late?: boolean }>>([]);
   const [isHiddenDoc, setIsHiddenDoc] = useState<boolean>(
     () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
   );
@@ -113,6 +120,91 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
     }
     setHistorySuggestions(deriveHistorySuggestions(dbService.getMessages(), 3));
   }, [settings.overlay.showHistorySuggestions]);
+
+  useEffect(() => {
+    const syncTimers = () => {
+      setActiveTimers(agentEngine.getActiveTimers());
+      setTimerNow(Date.now());
+    };
+    syncTimers();
+    const unsubTimers = agentEngine.subscribeTimers(syncTimers);
+    const unsubReminder = desktopBridge.onReminderDue(reminder => {
+      setDueReminders(prev => prev.some(r => r.id === reminder.id && r.text === reminder.text) ? prev : [...prev, reminder]);
+      if (!isChat) setIsInputOpen(true);
+    });
+    return () => {
+      unsubTimers();
+      unsubReminder();
+    };
+  }, [isChat]);
+
+  useEffect(() => {
+    if (activeTimers.length === 0) return;
+    const tick = window.setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [activeTimers.length]);
+
+  const refreshClipboardDrawer = useCallback(async () => {
+    const [st, items] = await Promise.all([
+      desktopBridge.getClipboardHistoryStatus(),
+      desktopBridge.listClipboardHistory()
+    ]);
+    setClipStatus(st);
+    setClipEntries(items);
+  }, []);
+
+  const handleSnipRegion = useCallback(async () => {
+    if (!isNativeDesktop()) {
+      setBubbleText('Region snip is available in the Windows desktop app.');
+      return;
+    }
+    setIsCapturingScreen(true);
+    setBubbleText('Select a region on screen…');
+    try {
+      const res = await desktopBridge.pickScreenRegion();
+      if (res.success && res.context) {
+        setScreenContextSummary({
+          processName: res.context.processName,
+          windowTitle: res.context.windowTitle,
+          stale: false,
+          sourceLabel: res.context.sourceLabel
+        });
+        setBubbleText(`Region captured (${res.context.ocrText ? res.context.ocrText.length + ' chars read' : 'ready'}). Ask about it or say "copy text from screen".`);
+      } else if (!res.cancelled) {
+        setBubbleText(res.error || 'Region capture failed.');
+      } else {
+        setBubbleText('Region capture cancelled.');
+      }
+    } finally {
+      setIsCapturingScreen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isInputOpen && !isChat) return;
+    let alive = true;
+    void Promise.all([
+      desktopBridge.listWorkspaces().catch(() => []),
+      desktopBridge.listSchedule().catch(() => ({ reminders: [], routines: [] })),
+      desktopBridge.listInstalledAppNames().catch(() => [])
+    ]).then(([ws, sched, appNames]) => {
+      if (!alive) return;
+      setAutocompleteItems({
+        workspaces: ws.map(w => w.name),
+        routines: sched.routines.map(r => r.name),
+        apps: appNames
+      });
+    });
+    return () => { alive = false; };
+  }, [isInputOpen, isChat]);
+
+  useEffect(() => {
+    const unsubSnip = desktopBridge.onTriggerSnipRegion(() => {
+      setIsInputOpen(true);
+      void handleSnipRegion();
+    });
+    return () => unsubSnip();
+  }, [handleSnipRegion]);
 
   useEffect(() => {
     refreshSuggestions();
@@ -1138,8 +1230,99 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
                     : undefined}
               audioLevel={audioLevel} isDark={isDark} />
   );
+  const formatRemaining = (endsAt: number) => {
+    const secs = Math.max(0, Math.ceil((endsAt - timerNow) / 1000));
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  };
+
+  const snoozeDue = async (reminder: { id: string; text: string }, minutes: number) => {
+    setDueReminders(prev => prev.filter(item => item.id !== reminder.id));
+    await desktopBridge.snoozeReminder({ id: reminder.id, text: reminder.text, minutes });
+  };
+
+  const liveStatusBar = (activeTimers.length > 0 || dueReminders.length > 0 || clipDrawerOpen) && (
+    <div className="space-y-1.5 px-3 pt-2" data-companio-interactive="true">
+      {clipDrawerOpen && (
+        <div className="rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] p-2.5 text-[11px] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--studio-ink)]">Clipboard history</span>
+            <div className="flex items-center gap-2">
+              {clipStatus.enabled && clipEntries.length > 0 && (
+                <button type="button" onClick={() => void desktopBridge.clearClipboardHistory({ keepPinned: true }).then(() => void refreshClipboardDrawer())}
+                  className="text-[var(--studio-muted)] hover:text-[var(--studio-ink)]">Clear unpinned</button>
+              )}
+              <button type="button" aria-label="Close clipboard history" onClick={() => setClipDrawerOpen(false)}
+                className="text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"><X className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+          {!clipStatus.enabled ? (
+            <div className="flex items-center justify-between gap-2 text-[var(--studio-muted)]">
+              <span>Local clipboard history is off (opt-in).</span>
+              <button type="button" onClick={() => void desktopBridge.setClipboardHistoryEnabled(true).then(() => void refreshClipboardDrawer())}
+                className="rounded border border-[var(--studio-border)] bg-[var(--studio-surface)] px-2 py-0.5 text-[var(--studio-ink)]">Enable</button>
+            </div>
+          ) : clipEntries.length === 0 ? (
+            <p className="text-[var(--studio-muted)]">No copied items saved yet.</p>
+          ) : (
+            <ul className="max-h-36 overflow-y-auto divide-y divide-[var(--studio-border)]">
+              {clipEntries.slice(0, 12).map(entry => (
+                <li key={entry.id} className="py-1.5 flex items-center gap-1.5">
+                  <span className="flex-1 min-w-0 truncate text-[var(--studio-ink)]" title={entry.text}>{entry.text}</span>
+                  {entry.redacted && <span className="text-[10px] text-[var(--studio-warning)] shrink-0">redacted</span>}
+                  <button type="button" title="Copy to clipboard" aria-label="Copy entry"
+                    onClick={() => void desktopBridge.pasteClipboardEntry(entry.id).then(() => setBubbleText('Copied item back to clipboard.'))}
+                    className="p-1 text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"><Copy className="h-3 w-3" /></button>
+                  <button type="button" title={entry.pinned ? 'Unpin' : 'Pin'} aria-label={entry.pinned ? 'Unpin entry' : 'Pin entry'}
+                    onClick={() => void desktopBridge.pinClipboardEntry(entry.id, !entry.pinned).then(() => void refreshClipboardDrawer())}
+                    className={'p-1 ' + (entry.pinned ? 'text-[var(--studio-accent)]' : 'text-[var(--studio-muted)] hover:text-[var(--studio-ink)]')}><Pin className="h-3 w-3" /></button>
+                  <button type="button" title="Delete" aria-label="Delete entry"
+                    onClick={() => void desktopBridge.removeClipboardEntry(entry.id).then(() => void refreshClipboardDrawer())}
+                    className="p-1 text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"><Trash2 className="h-3 w-3" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {activeTimers.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {activeTimers.map(timer => (
+            <span key={timer.key} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--studio-ink)]">
+              <Timer className="h-3 w-3 shrink-0" />
+              <span>{timer.label}</span>
+              <span className="font-mono text-[var(--studio-muted)]">{formatRemaining(timer.endsAt)}</span>
+              <button type="button" aria-label={`Cancel ${timer.label}`} onClick={() => agentEngine.cancelTimer(timer.key)}
+                className="text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"><X className="h-3 w-3" /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      {dueReminders.map(reminder => (
+        <div key={reminder.id} role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-2)] px-2.5 py-1.5 text-[11px] text-[var(--studio-ink)]">
+          <span className="flex items-center gap-1.5 min-w-0 font-medium">
+            <Bell className="h-3 w-3 shrink-0" />
+            <span className="truncate">{reminder.late ? 'Missed: ' : ''}{reminder.text}</span>
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button type="button" onClick={() => void snoozeDue(reminder, 5)} className="rounded px-1.5 py-0.5 border border-[var(--studio-border)] hover:bg-[var(--studio-surface)]">+5m</button>
+            <button type="button" onClick={() => void snoozeDue(reminder, 15)} className="rounded px-1.5 py-0.5 border border-[var(--studio-border)] hover:bg-[var(--studio-surface)]">+15m</button>
+            <button type="button" onClick={() => void snoozeDue(reminder, 60)} className="rounded px-1.5 py-0.5 border border-[var(--studio-border)] hover:bg-[var(--studio-surface)]">+1h</button>
+            <button type="button" onClick={() => setDueReminders(prev => prev.filter(item => item.id !== reminder.id))}
+              aria-label="Dismiss reminder" className="rounded px-1.5 py-0.5 text-[var(--studio-muted)] hover:text-[var(--studio-ink)]">Done</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   const composer = (
-    <CompactInput
+    <>
+      {liveStatusBar}
+      <CompactInput
             onSend={handleExecuteQuery}
             incomingDraft={incomingDraft}
             isProcessing={isProcessing}
@@ -1195,9 +1378,17 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
             onCaptureScreen={() => void handleCaptureScreen()}
             onCancelScreenCapture={handleCancelScreenCapture}
             onClearScreenContext={handleClearScreenContext}
+            autocompleteItems={autocompleteItems}
+            onSnipRegion={isNativeDesktop() ? () => void handleSnipRegion() : undefined}
+            onOpenClipboard={isNativeDesktop() ? () => {
+              const next = !clipDrawerOpen;
+              setClipDrawerOpen(next);
+              if (next) void refreshClipboardDrawer();
+            } : undefined}
             suggestions={isChat ? [] : historySuggestions}
             isDark={isDark}
           />
+    </>
   );
   const approvalDialog = pendingApproval && (
     <ActionApprovalDialog
@@ -1213,6 +1404,12 @@ export const DesktopCompanionOverlay: React.FC<Props> = ({
         onKeyDown={event => { if (isActive && event.key === 'Escape') handleDismiss(); }}>
         <ChatScreen live={reply} composer={composer} busy={isProcessing || Boolean(pendingApproval)} turnStartedAt={turnStartedAt}
           onExample={text => setIncomingDraft({ text })}
+          onRerun={query => { void handleExecuteQuery(query); }}
+          onSaveRoutine={query => {
+            const label = query.replace(/[^a-zA-Z0-9 ]+/g, ' ').trim().slice(0, 24) || 'Saved';
+            void desktopBridge.saveRoutine({ name: label, commands: [query], time: '', repeat: '', trigger: '', enabled: true })
+              .then(res => setBubbleText(res.success ? `Saved “${label}” as a routine in Workspaces.` : (res.error || 'Could not save routine.')));
+          }}
           onNewThread={() => { handleDismiss(); dbService.selectThread('t_' + crypto.randomUUID()); }} />
         {approvalDialog}
       </div>

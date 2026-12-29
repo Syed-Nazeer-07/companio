@@ -108,7 +108,7 @@ const WEBSITES = Object.freeze({
 });
 
 class DesktopWorkflow {
-  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, openInBrowser, search, getPath, reveal, selfPid = process.pid } = {}) {
+  constructor({ execute = runPowerShell, clipboard, documents, openPath, openUrl, openInBrowser, search, getPath, reveal, selfPid = process.pid, appCacheTtlMs = 5 * 60 * 1000, now = Date.now } = {}) {
     this.files = new FileSkills({ getPath, openPath, reveal });
     this.openUrl = openUrl;
     this.skills = new DesktopSkills({ execute, openUrl, openInBrowser, search, selfPid, findApp: name => this.findApp(name) });
@@ -117,17 +117,49 @@ class DesktopWorkflow {
     this.documents = documents;
     this.openPath = openPath;
     this.selfPid = selfPid;
+    this.appCacheTtlMs = appCacheTtlMs;
+    this.now = now;
+    this._appsCache = null;
+    this._appsCacheAt = 0;
+    this._appsInFlight = null;
   }
 
-  async apps() {
-    const result = await this.execute([
-      "$ErrorActionPreference = 'Stop'",
-      '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
-      '@(Get-StartApps | Select-Object Name, AppID) | ConvertTo-Json -Compress'
-    ].join('\n'));
-    return arrayify(decodeJson(result)).filter(row => typeof row.Name === 'string' && row.Name.trim() &&
-      typeof row.AppID === 'string' && /^[^"<>|?*\u0000-\u001f]{1,240}$/.test(row.AppID))
-      .sort((a,b) => a.Name.localeCompare(b.Name));
+  invalidateAppsCache() {
+    this._appsCache = null;
+    this._appsCacheAt = 0;
+  }
+
+  async apps({ forceRefresh = false } = {}) {
+    if (!forceRefresh && this.appCacheTtlMs > 0 && this._appsCache && (this.now() - this._appsCacheAt) < this.appCacheTtlMs) {
+      return this._appsCache;
+    }
+    if (!forceRefresh && this._appsInFlight) {
+      return this._appsInFlight;
+    }
+    const fetchPromise = (async () => {
+      const result = await this.execute([
+        "$ErrorActionPreference = 'Stop'",
+        '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
+        '@(Get-StartApps | Select-Object Name, AppID) | ConvertTo-Json -Compress'
+      ].join('\n'));
+      const list = arrayify(decodeJson(result)).filter(row => typeof row.Name === 'string' && row.Name.trim() &&
+        typeof row.AppID === 'string' && /^[^"<>|?*\u0000-\u001f]{1,240}$/.test(row.AppID))
+        .sort((a,b) => a.Name.localeCompare(b.Name));
+      if (this.appCacheTtlMs > 0 && list.length > 0) {
+        this._appsCache = list;
+        this._appsCacheAt = this.now();
+      }
+      return list;
+    })();
+    if (!forceRefresh) {
+      this._appsInFlight = fetchPromise;
+      try {
+        return await fetchPromise;
+      } finally {
+        if (this._appsInFlight === fetchPromise) this._appsInFlight = null;
+      }
+    }
+    return fetchPromise;
   }
 
   async listApps() {
@@ -139,9 +171,7 @@ class DesktopWorkflow {
       (names.length > shown.length ? '\n… ' + (names.length - shown.length) + ' more. Use the exact Start menu app name to open one.' : ''), { count: names.length });
   }
 
-  // The one app a spoken or typed name means, or why there is none.
-  async findApp(name) {
-    const apps = await this.apps();
+  _matchApp(apps, name) {
     const key = normalized(name);
     let candidates = apps.filter(a => normalized(a.Name) === key);
     if (!candidates.length && /^(?:microsoft )?(?:word|excel|powerpoint|onenote|teams)$/.test(key)) {
@@ -160,10 +190,23 @@ class DesktopWorkflow {
         .sort((a, b) => a.Name.length - b.Name.length).slice(0, 1);
     }
     const distinct = [...new Map(candidates.map(a => [a.AppID, a])).values()];
+    if (distinct.length === 1) return { app: distinct[0] };
+    if (distinct.length > 1) return { error: 'More than one installed app has this name. Open it from Start instead.' };
+    return null;
+  }
+
+  // The one app a spoken or typed name means, or why there is none.
+  async findApp(name) {
+    const wasCached = Boolean(this.appCacheTtlMs > 0 && this._appsCache && (this.now() - this._appsCacheAt) < this.appCacheTtlMs);
+    let match = this._matchApp(await this.apps(), name);
+    if (!match && wasCached) {
+      match = this._matchApp(await this.apps({ forceRefresh: true }), name);
+    }
+    if (match) return match;
+    const squash = value => normalized(value).replace(/[^a-z0-9]+/g, '');
     // Not installed, but it has a website.
-    if (!distinct.length && Object.hasOwn(WEBSITES, squash(name))) return { website: WEBSITES[squash(name)] };
-    if (distinct.length !== 1) return { error: distinct.length ? 'More than one installed app has this name. Open it from Start instead.' : 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.' };
-    return { app: distinct[0] };
+    if (Object.hasOwn(WEBSITES, squash(name))) return { website: WEBSITES[squash(name)] };
+    return { error: 'No exact installed Start menu app named "' + name + '". Say "list installed apps" or use the exact name.' };
   }
 
   async openInstalled(name, confirm) {
@@ -208,12 +251,14 @@ class DesktopWorkflow {
       '$title = ' + dataExpression(matches[0].MainWindowTitle),
       '$p = Get-Process -Id ' + matches[0].Id + ' -ErrorAction Stop',
       "if ($p.MainWindowHandle -eq 0 -or $p.MainWindowTitle -cne $title) { throw 'Window changed; no action taken.' }",
+      "if (-not ('Companio.WindowApi' -as [type])) {",
       "Add-Type -Namespace Companio -Name WindowApi -MemberDefinition @'",
       '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
       '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
       '[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);',
       '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);',
       "'@",
+      '}',
       '$handle = $p.MainWindowHandle',
       'if ([Companio.WindowApi]::IsIconic($handle)) { [void][Companio.WindowApi]::ShowWindowAsync($handle, 9) }',
       '[void][Companio.WindowApi]::SetForegroundWindow($handle)',

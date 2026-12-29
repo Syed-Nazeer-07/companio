@@ -8,6 +8,20 @@ export function parseWakePhrase(transcript: string): { command: string } | null 
   return match ? { command: match[1].trim() } : null;
 }
 
+export function hasSpeechEnergy(wav: Uint8Array, rmsThreshold = 0.012): boolean {
+  const isByteView = wav instanceof Uint8Array || (ArrayBuffer.isView(wav) && (wav as Uint8Array).BYTES_PER_ELEMENT === 1);
+  if (!isByteView || wav.byteLength <= 44) return true;
+  const sampleCount = Math.floor((wav.byteLength - 44) / 2);
+  if (sampleCount <= 0) return true;
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  let sumSq = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const sample = view.getInt16(44 + i * 2, true) / 32768;
+    sumSq += sample * sample;
+  }
+  return Math.sqrt(sumSq / sampleCount) >= rmsThreshold;
+}
+
 export interface WakeListenerDeps {
   createRecorder: () => { capture: () => Promise<Uint8Array>; cancel: () => void };
   transcribe: (wav: Uint8Array) => Promise<{ success: boolean; text?: string }>;
@@ -16,6 +30,8 @@ export interface WakeListenerDeps {
   onWake: (command: string) => void;
   onError: (message: string) => void;
   wait?: (ms: number) => Promise<void>;
+  skipEnergyGate?: boolean;
+  energyThreshold?: number;
 }
 
 /** Records one phrase at a time until stopped. Returns the stop function. */
@@ -33,6 +49,7 @@ export function startWakeListener(deps: WakeListenerDeps): () => void {
         recorder = deps.createRecorder();
         const wav = await recorder.capture();
         if (stopped) return;
+        if (!deps.skipEnergyGate && !hasSpeechEnergy(wav, deps.energyThreshold)) continue;
         transcribing = true;
         const result = await deps.transcribe(wav);
         transcribing = false;

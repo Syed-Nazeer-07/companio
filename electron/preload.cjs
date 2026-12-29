@@ -152,15 +152,53 @@ const desktopAPI = {
   getDesktopDiagnostics: () => ipcRenderer.invoke('desktop-diagnostics'),
   checkReleaseUpdate: () => ipcRenderer.invoke('check-release-update'),
   openCheckedRelease: () => ipcRenderer.invoke('open-checked-release'),
+  downloadReleaseUpdate: () => ipcRenderer.invoke('download-checked-release'),
+  launchReleaseInstaller: () => ipcRenderer.invoke('launch-downloaded-release'),
+  onReleaseDownloadProgress: (callback) => {
+    const handler = (_event, progress) => callback(progress);
+    ipcRenderer.on('release-download-progress', handler);
+    return () => ipcRenderer.removeListener('release-download-progress', handler);
+  },
+  getClipboardHistoryStatus: () => ipcRenderer.invoke('clipboard-history-status'),
+  setClipboardHistoryEnabled: (enabled) => ipcRenderer.invoke('clipboard-history-set-enabled', enabled),
+  listClipboardHistory: () => ipcRenderer.invoke('clipboard-history-list'),
+  pinClipboardEntry: (id, pinned) => ipcRenderer.invoke('clipboard-history-pin', { id, pinned }),
+  removeClipboardEntry: (id) => ipcRenderer.invoke('clipboard-history-remove', id),
+  clearClipboardHistory: (options) => ipcRenderer.invoke('clipboard-history-clear', options),
+  pasteClipboardEntry: (id) => ipcRenderer.invoke('clipboard-history-paste', id),
+  listMcpServers: () => ipcRenderer.invoke('mcp-servers-list'),
+  addMcpServer: (config) => ipcRenderer.invoke('mcp-servers-add', config),
+  removeMcpServer: (id) => ipcRenderer.invoke('mcp-servers-remove', id),
+  toggleMcpServer: (id, enabled) => ipcRenderer.invoke('mcp-servers-toggle', { id, enabled }),
+  discoverMcpTools: (id) => ipcRenderer.invoke('mcp-servers-discover', id),
+  listAllMcpTools: () => ipcRenderer.invoke('mcp-tools-list-all'),
+  onTriggerSnipRegion: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('trigger-snip-region', handler);
+    return () => ipcRenderer.removeListener('trigger-snip-region', handler);
+  },
   mutateHistoryStore: (operation) => ipcRenderer.invoke('history-store-mutate', operation),
 
   // Long-term memory (structured, secret-filtered, locally stored)
   synthesizeSpeech: (text, rate) => ipcRenderer.invoke('speech-synthesize', { text, rate }),
+  listMonitors: () => ipcRenderer.invoke('monitors-list'),
   listSchedule: () => ipcRenderer.invoke('schedule-list'),
   addReminder: (reminder) => ipcRenderer.invoke('reminder-add', reminder),
   cancelReminder: (query) => ipcRenderer.invoke('reminder-cancel', query),
-  saveRoutine: (routine) => ipcRenderer.invoke('routine-save', routine),
+  snoozeReminder: (payload) => ipcRenderer.invoke('reminder-snooze', payload),
+  saveRoutine: (routine, previousName) => ipcRenderer.invoke('routine-save', { routine, previousName }),
+  toggleRoutine: (name, enabled) => ipcRenderer.invoke('routine-toggle', { name, enabled }),
   deleteRoutine: (name) => ipcRenderer.invoke('routine-delete', name),
+  onScheduleUpdated: (callback) => {
+    const handler = (_event, schedule) => callback(schedule);
+    ipcRenderer.on('schedule-updated', handler);
+    return () => ipcRenderer.removeListener('schedule-updated', handler);
+  },
+  onReminderDue: (callback) => {
+    const handler = (_event, reminder) => callback(reminder);
+    ipcRenderer.on('reminder-due', handler);
+    return () => ipcRenderer.removeListener('reminder-due', handler);
+  },
   onRoutineDue: (callback) => {
     const handler = (_event, name) => callback(name);
     ipcRenderer.on('routine-due', handler);

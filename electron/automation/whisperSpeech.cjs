@@ -111,10 +111,11 @@ class WhisperSpeechController {
     return this.fileSystem.existsSync(path.join(path.dirname(config.binary), 'whisper-server.exe'));
   }
 
-  async startServer(config) {
+  async startServer(config, language = 'en') {
     if (!this.hasServer(config)) return null;
+    const lang = isMultilingualModelFile(config.model) && SUPPORTED_WHISPER_LANGUAGES.has(language) ? language : 'en';
     const binary = path.join(path.dirname(config.binary), 'whisper-server.exe');
-    const key = binary + '|' + config.model;
+    const key = binary + '|' + config.model + '|' + lang;
     if (this.server?.key === key) return this.server.ready;
     this.stopServer();
     const server = { key, child: null, timer: null };
@@ -122,7 +123,7 @@ class WhisperSpeechController {
     server.ready = (async () => {
       const port = await freePort();
       server.child = this.spawnProcess(binary,
-        ['-m', config.model, '-l', 'en', '-ng', '-nt', '-t', String(computeWhisperThreads()), '--host', '127.0.0.1', '--port', String(port)],
+        ['-m', config.model, '-l', lang, '-ng', '-nt', '-t', String(computeWhisperThreads()), '--host', '127.0.0.1', '--port', String(port)],
         { windowsHide: true, stdio: 'ignore', shell: false, cwd: path.dirname(binary) });
       let ended = false;
       const gone = () => { ended = true; if (this.server === server) this.server = null; };
@@ -162,25 +163,29 @@ class WhisperSpeechController {
   }
 
   // Returns null when the server can't be used, so whisper-cli takes over.
-  async transcribeLoaded(config, data) {
+  async transcribeLoaded(config, data, language = 'en') {
+    const lang = isMultilingualModelFile(config.model) && SUPPORTED_WHISPER_LANGUAGES.has(language) ? language : 'en';
     const abort = new AbortController();
     const job = { cancelled: false, cancel: () => { job.cancelled = true; abort.abort(); } };
     this.active = job;
     const cancelled = { success: false, cancelled: true, error: 'Whisper listening cancelled.' };
     try {
-      const url = await this.startServer(config);
+      const url = await this.startServer(config, lang);
       if (job.cancelled) return cancelled;
       if (!url) return null;
       const form = new FormData();
       form.set('file', new Blob([data]), 'recording.wav');
       form.set('response_format', 'json');
       form.set('audio_ctx', String(audioContext(data.length)));
-      form.set('prompt', WHISPER_INDIAN_ENGLISH_PROMPT);
+      form.set('language', lang);
+      if (lang === 'en' || lang === 'auto') {
+        form.set('prompt', WHISPER_INDIAN_ENGLISH_PROMPT);
+      }
       const reply = await fetch(url + '/inference', { method: 'POST', body: form,
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(this.timeoutMs)]) });
       const body = await reply.json();
       if (!reply.ok || typeof body.text !== 'string') throw Error('Unreadable reply from the speech server.');
-      return { ...transcriptAnswer(body.text), language: 'en' };
+      return { ...transcriptAnswer(body.text), language: lang === 'auto' ? 'auto' : lang };
     } catch {
       if (job.cancelled) return cancelled;
       this.stopServer();
@@ -318,8 +323,8 @@ class WhisperSpeechController {
     }
     let data;
     try {data=validateWave(wav);}catch(error){return {success:false,error:error.message};}
-    if (effectiveLang === 'en' && this.hasServer(config)) {
-      const quick = await this.transcribeLoaded(config, data);
+    if (this.hasServer(config)) {
+      const quick = await this.transcribeLoaded(config, data, requestedLang);
       if (quick) return quick.success && fallbackWarning ? { ...quick, warning: fallbackWarning } : quick;
     }
     const folder=this.fileSystem.mkdtempSync(path.join(os.tmpdir(),'companio-whisper-'));

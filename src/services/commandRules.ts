@@ -260,6 +260,55 @@ export function matchCommandRule(command: string): RuleHit | null {
     return hit('win.clipboard.read', step('win.clipboard.read', 'Read current clipboard content'));
   }
 
+  // Daily-driver power tools (Phase 4 & 5)
+  m = text.match(whole('(?:turn |switch )?(on|off|enable|disable) ' + THE + 'night ?light'))
+    || text.match(whole('(?:(?:turn|switch) )?' + THE + 'night ?light (on|off)'));
+  if (m) {
+    const enabled = /^(?:on|enable)$/i.test(m[1]);
+    return hit('win.nightlight.set', step('win.nightlight.set', (enabled ? 'Turn on' : 'Turn off') + ' Night Light', { enabled }));
+  }
+  m = text.match(whole('(?:turn |switch )?(on|off|enable|disable) ' + THE + '(?:do not disturb|dnd|focus assist)'))
+    || text.match(whole('set focus assist (?:to )?(off|priority|alarms)'));
+  if (m) {
+    const rawMode = m[1].toLowerCase();
+    const mode = rawMode === 'on' || rawMode === 'enable' || rawMode === 'priority' ? 'priority'
+      : rawMode === 'alarms' ? 'alarms' : 'off';
+    return hit('win.focusassist.set', step('win.focusassist.set', 'Set Focus Assist to ' + mode, { mode }));
+  }
+  m = text.match(whole('(un)?mute (?:(?:the|my) )?(?:mic|microphone)'));
+  if (m) {
+    const mute = !m[1];
+    return hit('win.mic.mute', step('win.mic.mute', (mute ? 'Mute' : 'Unmute') + ' microphone', { mute }));
+  }
+  if (is('(?:list|show)(?: my)? (?:audio|sound|output) devices')) {
+    return hit('win.audio.devices', step('win.audio.devices', 'List audio output devices'));
+  }
+  m = text.match(whole('switch (?:(?:the|my) )?(?:audio|sound|output) (?:device )?to (.{2,80})'));
+  if (m) {
+    const device = m[1].trim();
+    return hit('win.audio.switch', step('win.audio.switch', 'Switch audio output to ' + device, { device }));
+  }
+  if (is('(?:copy|grab|read|extract) (?:the )?text (?:from|on) (?:(?:the|my) )?screen')) {
+    return hit('win.ocr.copy', step('win.ocr.copy', 'Copy visible text from active window'));
+  }
+  if (is('(?:list|show)(?: my)? (?:recent|latest|newest) downloads')) {
+    return hit('win.downloads.recent', step('win.downloads.recent', 'List recent downloads', { limit: 10 }));
+  }
+  if (is('organi[sz]e (?:my )?downloads(?: folder)?')) {
+    return hit('win.downloads.organize', step('win.downloads.organize', 'Organize Downloads folder', { apply: true }));
+  }
+  m = text.match(whole('read (?:(?:the|my) )?(?:file|doc|document|pdf) (.{2,100})'));
+  if (m) {
+    const query = m[1].trim();
+    return hit('win.doc.read', step('win.doc.read', 'Read document ' + query, { query }));
+  }
+  if (is('(?:read|summari[sz]e) (?:this|my|the)(?: shared)?(?: browser)? tab')) {
+    return hit('browser.tab.read', step('browser.tab.read', 'Read text from your shared tab'));
+  }
+  if (is('(?:list|show)(?: my| open)?(?: browser)? tabs')) {
+    return hit('browser.tabs.list', step('browser.tabs.list', 'List open browser tabs'));
+  }
+
   m = text.match(whole('(?:(?:start|begin|set|open) )?(?:(?:a|an|the|my) )?(?:(\\d{1,3})[ -]?(?:min|minute)s? )?(?:pomodoro|focus mode|focus session|study timer)(?: (?:timer|session))?(?: (?:for )?(\\d{1,3}) ?(?:min|minute)s?)?'));
   if (m) {
     const minutes = Number(m[1] || m[2] || 25);

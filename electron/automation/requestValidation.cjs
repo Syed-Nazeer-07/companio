@@ -13,25 +13,35 @@ const texts = {
   'win.vscode.launch': ['path'],
   'win.spotify.play_track': ['query'],
   'win.settings.category': ['category'],
-  'browser.youtube.latest_known': ['creator']
+  'browser.youtube.latest_known': ['creator'],
+  'win.audio.switch': ['device'],
+  'win.doc.read': ['query'],
+  'win.agent.local': ['request', 'runId']
 };
 const numbers = {
   'win.volume.set': { level: [0, 100] },
   'win.volume.change': { delta: [-100, 100] },
   'win.brightness.set': { level: [0, 100] },
-  'win.brightness.change': { delta: [-100, 100] }
+  'win.brightness.change': { delta: [-100, 100] },
+  'win.downloads.recent': { limit: [1, 30] }
 };
 const choices = {
   'browser.youtube.control': { action: ['pause','play','toggle','fullscreen','mute'] },
   'win.media.control': { action: ['play','pause','toggle','next','previous'] },
   'win.theme.set': { mode: ['dark','light'] },
-  'win.radio.set': { radio: ['wifi','bluetooth'], state: ['on','off'] }
+  'win.radio.set': { radio: ['wifi','bluetooth'], state: ['on','off'] },
+  'win.focusassist.set': { mode: ['off','priority','alarms'] },
+  'win.power.action': { action: ['sleep','hibernate','restart','shutdown'] }
 };
 const required = {
   'browser.youtube.search_and_play':['creator'], 'browser.search_google':['query'],
   'browser.wikipedia.search':['query'], 'browser.amazon.search':['query'],
   'win.spotify.play_track':['query'], 'browser.youtube.control':['action'],
-  'win.media.control':['action'], 'win.theme.set':['mode'], 'win.radio.set':['radio','state'], 'browser.open_url':['url'], 'browser.open_tabs':['urls'],
+  'win.media.control':['action'], 'win.theme.set':['mode'], 'win.radio.set':['radio','state'],
+  'win.nightlight.set':['enabled'], 'win.focusassist.set':['mode'], 'win.mic.mute':['mute'],
+  'win.audio.switch':['device'], 'win.power.action':['action'], 'win.doc.read':['query'],
+  'win.agent.local':['request'],
+  'browser.open_url':['url'], 'browser.open_tabs':['urls'],
   'win.volume.set':['level'], 'win.volume.change':['delta'], 'win.volume.mute':['mute'],
   'win.brightness.set':['level'], 'win.brightness.change':['delta']
 };
@@ -47,8 +57,20 @@ function safeHttpUrl(input) {
 }
 
 function validateToolRequest(payload) {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.toolName !== 'string' || !/^(browser|win)\.[a-z0-9_.]+$/.test(payload.toolName)) return error('Invalid tool request');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.toolName !== 'string' || !/^(browser|win|mcp)\.[a-z0-9_.]+$/.test(payload.toolName)) return error('Invalid tool request');
   const toolName = payload.toolName;
+  if (toolName === 'mcp.call') {
+    const input = payload.params;
+    if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['serverId', 'toolName', 'args'].includes(k))) {
+      return error('Invalid MCP tool request');
+    }
+    if (typeof input.serverId !== 'string' || !input.serverId.trim() || input.serverId.length > 80) return error('Invalid MCP server ID');
+    if (typeof input.toolName !== 'string' || !input.toolName.trim() || input.toolName.length > 120) return error('Invalid MCP tool name');
+    const args = input.args === undefined ? {} : input.args;
+    if (!args || typeof args !== 'object' || Array.isArray(args)) return error('MCP arguments must be an object');
+    if (JSON.stringify(args).length > 32768) return error('MCP arguments are too large');
+    return { success: true, toolName, params: { serverId: input.serverId.trim(), toolName: input.toolName.trim(), args } };
+  }
   // Required here, not at the top: agentLoop uses this validator for every step it takes.
   const agent = require('./agentLoop.cjs').validateAgentRequest(toolName, payload.params ?? {});
   if (agent) return agent;
@@ -66,6 +88,9 @@ function validateToolRequest(payload) {
   if (toolName === 'win.chrome.launch') allowed.add('profile');
   if (toolName === 'win.terminal.launch') allowed.add('program');
   if (toolName === 'win.volume.mute') allowed.add('mute');
+  if (toolName === 'win.mic.mute') allowed.add('mute');
+  if (toolName === 'win.nightlight.set') allowed.add('enabled');
+  if (toolName === 'win.downloads.organize') allowed.add('apply');
   if (toolName === 'browser.youtube.search_and_play') allowed.add('latest');
   const params = {};
   try {
@@ -87,6 +112,12 @@ function validateToolRequest(payload) {
       } else if (key === 'mute') {
         if (typeof value !== 'boolean') return error('Mute must be true or false');
         params[key] = value;
+      } else if (key === 'enabled') {
+        if (typeof value !== 'boolean') return error('Enabled must be true or false');
+        params.enabled = value;
+      } else if (key === 'apply') {
+        if (typeof value !== 'boolean') return error('Apply must be true or false');
+        params.apply = value;
       } else if (key === 'browser') {
         if (value !== 'chrome' && value !== 'edge') return error('Browser must be Chrome or Edge');
         params.browser = value;
