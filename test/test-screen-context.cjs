@@ -171,6 +171,8 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
     './memoryRetrieval': null,
     './hybridRouter': null,
     './conversationContext': null,
+    './selectionAsk': null,
+    './answerSelection': null,
     './dbService': {
       dbService: {
         getMessages: () => [],
@@ -178,7 +180,7 @@ test('TaskPlanner & ConversationContext block screen-triggered prompt injection 
       }
     }
   };
-  for (const key of ['./arithmetic', './commandNormalizer', './intentSafety', './webCommandParser', './commandRules','./dailyParser',  './hybridRouter', './memoryRetrieval', './conversationContext']) {
+  for (const key of ['./arithmetic', './commandNormalizer', './intentSafety', './webCommandParser', './commandRules','./dailyParser',  './hybridRouter', './memoryRetrieval', './conversationContext', './selectionAsk', './answerSelection']) {
     const file = 'src/services/' + key.slice(2) + '.ts';
     const exp = {};
     vm.runInNewContext(transpile(file), {

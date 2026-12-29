@@ -66,6 +66,8 @@ const desktopAPI = {
     return () => ipcRenderer.removeListener('talk-hold', handler);
   },
 
+  readSelection: () => ipcRenderer.invoke('selection-read'),
+
   // Native Speech
   startNativeSpeech: (timeoutSec = 5, language = 'en-IN') => ipcRenderer.invoke('start-native-speech', { timeoutSec, language }),
   finishNativeSpeech: () => ipcRenderer.invoke('finish-native-speech'),

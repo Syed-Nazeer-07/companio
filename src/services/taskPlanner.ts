@@ -4,6 +4,8 @@ import { isCommandRequest } from './intentSafety';
 import { matchCommandRule } from './commandRules';
 import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos, parseResultPick, lastVideoSearch } from './webCommandParser';
 import { parseDaily } from './dailyParser';
+import { parseSelectionAsk } from './selectionAsk';
+import { answerAboutSelection } from './answerSelection';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -168,6 +170,9 @@ export class TaskPlanner {
     aiConfig?: AiConfig,
     planOptions?: { requestId?: string; stream?: boolean; attachScreenContext?: boolean; includeImage?: boolean }
   ): Promise<TaskPlan> {
+    const selectionAsk = parseSelectionAsk(query);
+    const aboutSelection = selectionAsk ? await answerAboutSelection(selectionAsk, query, aiConfig) : null;
+    if (aboutSelection) return aboutSelection;
     const understood = await this.understand(query, aiConfig, planOptions?.attachScreenContext).catch(() => null);
     if (understood) return understood;
     const plan = await this.planTaskUnchecked(query, aiConfig, planOptions);

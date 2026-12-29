@@ -21,6 +21,7 @@ Press **Ctrl + Shift + Space**, then speak or type.
 | `set brightness to 30 and volume to 40` | Changes Windows settings |
 | `open VS Code on the right and a python course on youtube on the left` | Opens both and places the windows |
 | `play lofi music on youtube` | Opens the first matching video or playlist |
+| select text, then `explain this` or `translate to Hindi` | Answers about the selection (turn on Screen Awareness in Settings first) |
 | `search for laptops in chrome` | Searches in the browser you name |
 | `open notepad and type meeting at 5` | Types the words, without pressing Enter |
 | `create a study workspace with VS Code on the right and Claude on the left` | Saves that layout under a name |

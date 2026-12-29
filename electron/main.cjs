@@ -31,6 +31,7 @@ const nativeSpeech = require('./automation/nativeSpeech.cjs');
 const { WhisperSpeechController, validateWave, transcriptAnswer } = require('./automation/whisperSpeech.cjs');
 const { NeuralVoice } = require('./automation/neuralVoice.cjs');
 const { HoldKey } = require('./automation/holdKey.cjs');
+const { readSelection } = require('./automation/selectionReader.cjs');
 const holdKey = new HoldKey();
 const { WhisperModelInstaller } = require('./automation/whisperModelInstaller.cjs');
 const { WhisperBinaryInstaller } = require('./automation/whisperBinaryInstaller.cjs');
@@ -1170,6 +1171,13 @@ secureHandle('local-ai-models', async (_, options) => localAiController.listMode
 secureHandle('local-ai-discover', async (_, options) => localAiController.discoverLocalAi(options));
 secureHandle('local-ai-chat', async (_, options) => localAiController.chat(options));
 secureHandle('local-ai-plan', async (_, options) => localActionPlanner.proposeActions({ ...(options || {}), jsonMode: true, allowRepair: true }));
+secureHandle('selection-read', async () => {
+  const screenAwareness = screenContextController.getStatus();
+  if (!screenAwareness.enabled || !screenAwareness.includeAccessibilityTree) {
+    return { success: false, error: 'Reading selected text is turned off in Settings.' };
+  }
+  return readSelection({ skipProcessId: process.pid, excludedApps: screenAwareness.excludedApps });
+});
 secureHandle('cloud-ai-status', async () => secretStore.status());
 secureHandle('cloud-ai-set-key', async (_, payload) => secretStore.setKey(payload?.provider, payload?.apiKey));
 secureHandle('cloud-ai-clear-key', async (_, provider) => secretStore.clearKey(provider));

@@ -178,6 +178,7 @@ interface CompanioDesktopAPI {
   onReminderDue?: (callback: (reminder: { id: string; text: string; repeat: string; late?: boolean }) => void) => () => void;
   onRoutineDue?: (callback: (name: string) => void) => () => void;
   onTalkHold?: (callback: (down: boolean) => void) => () => void;
+  readSelection?: () => Promise<{ success: boolean; text?: string; truncated?: boolean; app?: string; error?: string }>;
   captureWorkspace?: (name: string, replace: boolean) => Promise<WorkspaceResult & { message?: string }>;
   listWorkspaces?: () => Promise<Workspace[]>;
   saveWorkspace?: (workspace: { name: string; items: Workspace['items'] }, previousName?: string) => Promise<WorkspaceResult>;
@@ -1040,6 +1041,10 @@ export const desktopBridge = {
 
   async deleteRoutine(name: string): Promise<ScheduleResult> {
     return (await getDesktopAPI()?.deleteRoutine?.(name)) || { success: false, error: 'Routines need the installed desktop app.' };
+  },
+
+  async readSelection(): Promise<{ success: boolean; text?: string; truncated?: boolean; app?: string; error?: string }> {
+    return await getDesktopAPI()?.readSelection?.() || { success: false, error: 'Reading selected text needs the Windows app.' };
   },
 
   onTalkHold(callback: (down: boolean) => void): () => void {
