@@ -88,6 +88,9 @@ test('release copy, checksums link and both installer paths share a single versi
 test('simulated command supports stop, replay, reduced motion and no device access', () => {
   assert.doesNotMatch(js, /getUserMedia|mediaDevices|SpeechRecognition|XMLHttpRequest|sendBeacon|\.play\(/);
   assert.doesNotMatch(html, /data-input-mode|data-voice-command|mode-switch/);
+  // The button is named by the words on screen, so "click Play demo" reaches it in every state.
+  assert.doesNotMatch(html, /<button class="sample"[^>]*aria-label/);
+  assert.doesNotMatch(js, /sample\.setAttribute\('aria-label'/);
   const vm = require('node:vm');
   for (const reduced of [true, false]) {
     let click, next;
