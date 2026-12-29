@@ -49,14 +49,12 @@
       sample.classList.remove('playing');
       phrase.textContent = original;
       label.textContent = 'Play demo';
-      sample.setAttribute('aria-label', 'Play a simulated volume command');
     }
     function finish() {
       sample.classList.add('complete');
       sample.classList.remove('playing');
       phrase.textContent = 'Volume set to 40%';
       label.textContent = 'Replay';
-      sample.setAttribute('aria-label', 'Replay the simulated volume command');
       timer = setTimeout(reset, 4500);
     }
     sample.addEventListener('click', () => {
@@ -64,7 +62,6 @@
       reset();
       if (reduced.matches) return finish();
       sample.classList.add('playing');
-      sample.setAttribute('aria-label', 'Stop demo');
       label.textContent = 'Stop';
       phrase.textContent = 'Set the volume…';
       timer = setTimeout(() => {
