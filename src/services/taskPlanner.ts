@@ -5,7 +5,8 @@ import { matchCommandRule } from './commandRules';
 import { parseWebCommand, parseNamedBrowserOpen, searchOnOpenSite, mergeOpenAndSearch, splitRequests, parseSkillRequest, parseWorkspaceLaunch, parseWorkspaceCreate, answerClock, mayBeRequest, rewriteCommands, REWRITE_PROMPT, fixTypos, parseResultPick, lastVideoSearch } from './webCommandParser';
 import { parseDaily } from './dailyParser';
 import { parseSelectionAsk, parseFileAsk } from './selectionAsk';
-import { answerAboutSelection, answerAboutFile } from './answerSelection';
+import { answerAboutSelection, answerAboutFile, writeMessage } from './answerSelection';
+import { parseMessageAsk } from './messageAsk';
 import { generateConversationalResponse, recentConversation, trySolveMathExpression, buildConversationSystemPrompt, isUnhelpfulConversationReply, conversationPrompt, conversationTokenBudget } from './conversationContext';
 import { normalizeCommandInput } from './commandNormalizer';
 import { dbService } from './dbService';
@@ -258,6 +259,23 @@ export class TaskPlanner {
       };
     }
 
+    // WhatsApp and email requests only fill in a draft; their words are never run as commands.
+    const message = parseMessageAsk(query);
+    if (message) {
+      let { subject, body } = message;
+      if (message.topic) {
+        const written = await writeMessage(message.channel, message.to, message.topic, aiConfig);
+        if (!written) return { id: planId, query, intent: 'clarification', steps: [], currentStepIndex: 0, status: 'completed', reactionId: 'confused',
+          source: 'builtin', createdAt: Date.now(), clarificationNeeded: true,
+          finalMessage: 'I need an AI model to write that for you. Or give me the exact words, like “… saying I’ll be late”.' };
+        subject = subject || written.subject;
+        body = written.body;
+      }
+      const app = message.channel === 'whatsapp' ? 'WhatsApp' : message.channel === 'gmail' ? 'Gmail' : 'email';
+      return this.buildApprovedActionPlan(query, planId, 'builtin_sequence', [{ tool: 'win.message.draft',
+        description: `Draft ${app} message${message.to ? ' to ' + message.to : ''}`, params: { channel: message.channel, to: message.to, subject, body } }], 'happy');
+    }
+
     // Reminders, routines and saved screens. A reminder's words are only ever shown, so they come first.
     const plain = query.trim().replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:companio|companion)(?:\s*[,:\-]\s*|\s+)(?=\S)/i, '')
       .replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, '').trim();
@@ -304,7 +322,9 @@ export class TaskPlanner {
         reactionId: replyMeta.reactionId,
         source: 'builtin',
         createdAt: Date.now(),
-        finalMessage: replyMeta.reply
+        finalMessage: /\bsend\b.*\b(?:e-?mail|mail|whatsapp|message|text)\b/i.test(query)
+          ? 'I never send messages, but I can write the draft. Try “email priya@example.com saying …” or “message Mom on WhatsApp saying …”, then press Send.'
+          : replyMeta.reply
       };
     }
 

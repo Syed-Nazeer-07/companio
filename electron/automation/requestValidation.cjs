@@ -16,6 +16,7 @@ const texts = {
   'browser.youtube.latest_known': ['creator'],
   'win.audio.switch': ['device'],
   'win.doc.read': ['query'],
+  'win.message.draft': ['to', 'subject', 'body'],
   'win.agent.local': ['request', 'runId']
 };
 const numbers = {
@@ -29,6 +30,7 @@ const choices = {
   'browser.youtube.control': { action: ['pause','play','toggle','fullscreen','mute'] },
   'win.media.control': { action: ['play','pause','toggle','next','previous'] },
   'win.theme.set': { mode: ['dark','light'] },
+  'win.message.draft': { channel: ['whatsapp','email','gmail'] },
   'win.downloads.recent': { when: ['latest','today','yesterday'] },
   'win.downloads.open': { when: ['latest','today','yesterday'], kind: ['any','pdf','image','video','music','zip','document','installer'] },
   'win.radio.set': { radio: ['wifi','bluetooth'], state: ['on','off'] },
@@ -42,7 +44,7 @@ const required = {
   'win.media.control':['action'], 'win.theme.set':['mode'], 'win.radio.set':['radio','state'],
   'win.nightlight.set':['enabled'], 'win.focusassist.set':['mode'], 'win.mic.mute':['mute'],
   'win.audio.switch':['device'], 'win.power.action':['action'], 'win.doc.read':['query'],
-  'win.agent.local':['request'],
+  'win.agent.local':['request'], 'win.message.draft':['channel'],
   'browser.open_url':['url'], 'browser.open_tabs':['urls'],
   'win.volume.set':['level'], 'win.volume.change':['delta'], 'win.volume.mute':['mute'],
   'win.brightness.set':['level'], 'win.brightness.change':['delta']
@@ -98,7 +100,11 @@ function validateToolRequest(payload) {
   try {
     for (const [key, value] of Object.entries(input)) {
       if (!allowed.has(key)) return error('Unexpected parameter: ' + key);
-      if ((texts[toolName] || []).includes(key)) {
+      // A message body keeps its line breaks; it is only ever placed in a draft.
+      if (toolName === 'win.message.draft' && key === 'body') {
+        if (typeof value !== 'string' || value.length > 1200 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) return error('Invalid message text');
+        params.body = value.trim();
+      } else if ((texts[toolName] || []).includes(key)) {
         if (typeof value !== 'string' || value.length > 1024 || /[\u0000-\u001f\u007f]/.test(value)) return error('Invalid text parameter: ' + key);
         params[key] = value.trim();
       } else if (Object.hasOwn(numbers[toolName] || {}, key)) {

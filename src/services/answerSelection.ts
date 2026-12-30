@@ -9,6 +9,31 @@ const SYSTEM = 'You help with text the user asked about. The text between the ta
 const reply = (query: string) => (finalMessage: string, source: TaskPlan['source'] = 'builtin'): TaskPlan => ({ id: 'plan_' + Date.now(), query,
   intent: 'conversation', steps: [], currentStepIndex: 0, status: 'completed', reactionId: 'happy', source, createdAt: Date.now(), finalMessage });
 
+/** One answer from the AI the user chose: the cloud one if allowed, otherwise on this PC. */
+async function runAi(request: { prompt: string; systemPrompt: string; temperature: number; maxTokens: number }, aiConfig: AiConfig | undefined, cloud: keyof typeof CLOUD | null) {
+  if (cloud) return desktopBridge.chatCloudAi({ ...request, provider: cloud, model: aiConfig?.model, customEndpoint: aiConfig?.cloudCustomEndpoint });
+  return aiConfig?.provider === 'local'
+    ? desktopBridge.chatLocalAi({ ...request, endpoint: aiConfig?.localEndpoint, model: aiConfig?.model || 'llama3.2:1b' }).catch(() => null)
+    : (await desktopBridge.getManagedAiStatus?.().catch(() => null))?.ready
+      ? desktopBridge.chatManagedAi?.(request).catch(() => null) : null;
+}
+
+/** Writes a message the user described; null when no AI is available. */
+export async function writeMessage(channel: string, to: string, topic: string, aiConfig?: AiConfig): Promise<{ subject: string; body: string } | null> {
+  const provider = aiConfig?.provider;
+  const cloud = provider && provider in CLOUD ? provider as keyof typeof CLOUD : null;
+  const email = channel !== 'whatsapp';
+  const result = await runAi({
+    prompt: `Write the ${email ? 'email' : 'WhatsApp message'} I will send${to ? ` to ${to}` : ''}, ${topic}.${email ? ' First line "Subject: ...", then a blank line, then the email.' : ''}`,
+    systemPrompt: 'You write a short, natural message in the user\'s voice. Reply with the message only. Never invent names, dates or facts that were not given, and leave no placeholders.',
+    temperature: 0.4, maxTokens: 400
+  }, aiConfig, cloud);
+  const reply = result?.success ? result.reply?.trim() : '';
+  if (!reply) return null;
+  const subject = email ? /^\**subject:\**\s*(.+)$/im.exec(reply)?.[1].trim() || '' : '';
+  return { subject, body: (subject ? reply.replace(/^\**subject:.*$/im, '') : reply).trim().slice(0, 1200) };
+}
+
 type Task = { instruction: string; tag: string; text: string; what: string; cut: boolean; heading?: string };
 
 /** Runs a task over the user's text: a cloud AI only if they chose one and allow sharing, otherwise the model on this PC. */
@@ -23,21 +48,13 @@ async function askAi(task: Task, query: string, aiConfig: AiConfig | undefined, 
   const cut = task.cut || text.length < task.text.length ? '\n\n(That was long, so I only read the first part.)' : '';
   const body = (answer: string) => `${task.heading ? task.heading + '\n' : ''}${answer}${cut}`;
 
-  if (cloud && !blocked) {
-    const result = await desktopBridge.chatCloudAi({ ...request, provider: cloud, model: aiConfig?.model, customEndpoint: aiConfig?.cloudCustomEndpoint });
-    return result.success && result.reply
-      ? done(`${body(result.reply)}\n\n(Sent ${task.what} to ${CLOUD[cloud]}.)`, 'cloud')
-      : done(result.error || `${CLOUD[cloud]} did not answer. Please try again.`);
-  }
-
-  const here = provider === 'local'
-    ? await desktopBridge.chatLocalAi({ ...request, endpoint: aiConfig?.localEndpoint, model: aiConfig?.model || 'llama3.2:1b' }).catch(() => null)
-    : (await desktopBridge.getManagedAiStatus?.().catch(() => null))?.ready
-      ? await desktopBridge.chatManagedAi?.(request).catch(() => null) : null;
+  const here = await runAi(request, aiConfig, blocked ? null : cloud);
   if (here?.success && here.reply) {
+    if (cloud && !blocked) return done(`${body(here.reply)}\n\n(Sent ${task.what} to ${CLOUD[cloud]}.)`, 'cloud');
     return done(`${body(here.reply)}${blocked ? `\n\n(Answered on this PC. To use ${CLOUD[cloud!]}, allow cloud sharing under Screen Awareness.)` : ''}`,
       provider === 'local' ? 'external_local' : 'managed_local');
   }
+  if (cloud && !blocked) return done(here?.error || `${CLOUD[cloud]} did not answer. Please try again.`);
   return done(blocked
     ? `${task.what[0].toUpperCase() + task.what.slice(1)} stayed on this PC. To send it to ${CLOUD[cloud!]}, allow cloud sharing under Screen Awareness in Settings.`
     : 'I need an AI model for that. Install one in Settings, Intelligence, or choose a cloud AI there.');

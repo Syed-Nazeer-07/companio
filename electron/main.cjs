@@ -16,6 +16,7 @@ const { McpClientManager } = require('./automation/mcpClient.cjs');
 const { isFullscreenActive } = require('./automation/fullscreenDetector.cjs');
 const { YoutubeFeedController } = require('./automation/youtubeFeedController.cjs');
 const winAppsController = require('./automation/winAppsController.cjs');
+const { createDraft } = require('./automation/messageDraft.cjs');
 const { BrowserBridge, TabInteraction } = require('./automation/browserBridge.cjs');
 const { TOOL: AGENT_TOOL, MAX_DURATION: AGENT_TIMEOUT, runAgent } = require('./automation/agentLoop.cjs');
 const { TOOL: COMPUTER_TASK_TOOL, MAX_DURATION: COMPUTER_TASK_TIMEOUT, parseComputerTask, createComputerAdapter, runComputerTask } = require('./automation/computerTask.cjs');
@@ -984,6 +985,8 @@ async function dispatchTool(event, toolName, params, review) {
       return await winAppsController.launchSpotify();
     case 'win.media.control':
       return await winAppsController.controlMedia(params.action);
+    case 'win.message.draft':
+      return await createDraft(params, { open: url => shell.openExternal(url), hasApp: name => !!app.getApplicationNameForProtocol(name + '://') });
     case 'win.spotify.play_track':
       return await winAppsController.playSpotifyTrack(params.query);
     case 'win.window.minimize':

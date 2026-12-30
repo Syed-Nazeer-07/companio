@@ -73,10 +73,12 @@ function startsAnotherStep(text: string): boolean {
 
 // "open yt and search X" (or "... and play X") is one search on that site.
 export function mergeOpenAndSearch(input: string): string {
-  const match = input.match(/^(\s*(?:please\s+)?)(?:open|go\s+to|launch)\s+(youtube|yt|google|chrome|edge|wikipedia|github|reddit)\s*(?:,|and(?:\s+then)?|then)\s*(search|play)\s+(?:for\s+|about\s+)?(.+?)\s*[.!?]?$/i);
+  const match = input.match(/^(\s*(?:please\s+)?)(?:open|go\s+to|launch)\s+(youtube|yt|google|chrome|edge|wikipedia|github|reddit|spotify)\s*(?:,|and(?:\s+then)?|then)\s*(search|play)\s+(?:for\s+|about\s+)?(.+?)\s*[.!?]?$/i);
   if (!match || startsAnotherStep(match[4])) return input;
   const [, lead, rawSite, verb, query] = match;
   const site = rawSite.toLowerCase() === 'yt' ? 'youtube' : rawSite.toLowerCase();
+  // "open Spotify and play X" is one request to play X there.
+  if (site === 'spotify') return verb.toLowerCase() === 'play' && !/^(?:(?:some|the|my|a) )?(?:music|songs?|liked songs|playlist)\b/i.test(query) ? lead + 'play ' + query + ' on spotify' : input;
   if (verb.toLowerCase() === 'play') return site === 'youtube' ? lead + 'search youtube for ' + query : input;
   return lead + (['google', 'chrome', 'edge'].includes(site) ? 'search for ' + query : 'search ' + site + ' for ' + query);
 }

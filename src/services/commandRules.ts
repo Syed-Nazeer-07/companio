@@ -219,8 +219,11 @@ export function matchCommandRule(command: string): RuleHit | null {
   }
 
   // Music.
-  if (is('play graffitia(?: by green day)?(?: on spotify)?|play .{0,40}green day(?: .{0,40})?on spotify')) {
-    return hit('win.spotify.graffitia', step('win.spotify.play_track', 'Play Graffitia by Green Day on Spotify', { query: 'Graffitia Green Day' }, 'Spotify track query triggered'));
+  m = text.match(whole('(?:open spotify (?:and|then) )?play (.{1,100}?) (?:on|in|using) spotify'))
+    || text.match(whole('(?:open spotify (?:and|then)|on spotify,?) play (.{1,100})'));
+  if (m && !/^(?:(?:some|the|my|a) )?(?:music|songs?|liked songs|playlist)$/i.test(m[1])) {
+    const song = m[1].replace(/^(?:the )?(?:song|track) /i, '').trim();
+    return hit('win.spotify.play', step('win.spotify.play_track', `Play ${song} on Spotify`, { query: song }));
   }
   if (is('play (?:(?:some|the|my|a) )?(?:music|songs?|liked songs)(?: on spotify)?|(?:play )?(?:my )?liked songs')) return media('play', 'win.media.play', 'Play music on media player');
   if (is('pause (?:(?:the|my|this) )?(?:music|song|track|playback)')) return media('pause', 'win.media.pause', 'Pause music playback');

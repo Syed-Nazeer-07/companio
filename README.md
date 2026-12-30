@@ -22,6 +22,9 @@ Press **Ctrl + Shift + Space**, then speak or type.
 | `open VS Code on the right and a python course on youtube on the left` | Opens both and places the windows |
 | `play lofi music on youtube` | Opens the first matching video or playlist |
 | select text, then `explain this` or `translate to Hindi` | Answers about the selection (turn on Screen Awareness in Settings first) |
+| `play Believer on Spotify` | Searches Spotify and presses Play on the match; sign in to Spotify to hear it |
+| `message Mom on WhatsApp saying I’ll be late` | Writes the message; you pick the chat and press Send |
+| `email priya@example.com saying the files are ready` | Opens a filled-in draft; nothing is sent |
 | `summarise this PDF` or `summarise the resume pdf` | Summarises the open or named document |
 | `open what I downloaded yesterday` | Opens the newest download; apps and scripts are only highlighted |
 | `search for laptops in chrome` | Searches in the browser you name |

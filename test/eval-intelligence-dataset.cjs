@@ -36,7 +36,7 @@ function createPlanner(managedPlanFn = null, managedChatFn = null) {
   vm.runInNewContext(transpile('src/services/agentEngine.ts'), {
     exports: engineExports,
     require: function load(name) {
-      if (['./taskPlanner','./commandRules', './dailyParser', './selectionAsk', './answerSelection','./taskExecutor', './taskVerification', './conversationContext', './memoryRetrieval', './failureRecovery', './hybridRouter'].includes(name)) {
+      if (['./taskPlanner','./commandRules', './dailyParser', './selectionAsk','./messageAsk','./answerSelection','./taskExecutor', './taskVerification', './conversationContext', './memoryRetrieval', './failureRecovery', './hybridRouter'].includes(name)) {
         const moduleExports = {};
         const moduleSource = fs.readFileSync(path.join(__dirname, '../src/services', name.slice(2) + '.ts'), 'utf8');
         const compiled = ts.transpileModule(moduleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

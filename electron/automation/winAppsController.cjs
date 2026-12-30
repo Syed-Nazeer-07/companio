@@ -39,6 +39,8 @@ Start-Sleep -Milliseconds 700
 `;
 }
 
+const { playOnSpotify } = require('./spotifyPlayer.cjs');
+
 class WinAppsController {
   constructor(run = runPowerShell) {
     this.runPowerShell = run;
@@ -286,24 +288,9 @@ if (-not ('Win32.Win32MediaKey' -as [type])) {
 
   // Play Spotify specific track
   async playSpotifyTrack(query) {
-    try {
-      if (typeof query !== 'string' || !query.trim()) {
-        throw new Error('Spotify search needs a song or artist.');
-      }
-      const uri = 'spotify:search:' + encodeURIComponent(query);
-      await this.runPowerShell('Start-Process -FilePath ' + quotePowerShell(uri) + ' -ErrorAction Stop');
-      return {
-        success: true,
-        verified: false,
-        message: 'Opened a Spotify search for "' + query + '"; actual playback has not been confirmed.',
-        error: 'Spotify search was opened, but playback cannot be verified or started automatically.'
-      };
-    } catch (err) {
-      return { success: false, verified: false, error: err.message };
-    }
+    return playOnSpotify(query, this.runPowerShell);
   }
 
-  // Minimize active window
   async setTheme(mode) {
     if (mode !== 'dark' && mode !== 'light') return { success: false, verified: false, error: 'Theme must be dark or light.' };
     const value = mode === 'dark' ? 0 : 1;
