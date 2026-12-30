@@ -42,6 +42,7 @@ async function voice(userData) {
       durationMs: Math.round(performance.now() - start), result: 'passed' });
   } finally {
     controller.cancel();
+    controller.stopServer(); // the model stays loaded otherwise, and the script never exits
   }
 }
 
