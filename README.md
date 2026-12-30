@@ -35,27 +35,27 @@ Press **Ctrl + Shift + Space**, then speak or type.
 
 ## Download
 
-**Windows preview v1.1.0-rc.41**, released December 25, 2026.
+**Windows preview v1.1.0-rc.42**, released December 30, 2026.
 
 | Your PC | Installer |
 | --- | --- |
-| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.41/Companio-Setup-1.1.0-rc.41-arm64.exe) |
-| Intel / AMD | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.41/Companio-Setup-1.1.0-rc.41-x64.exe) |
+| Snapdragon / Windows on ARM | [Download ARM64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.42/Companio-Setup-1.1.0-rc.42-arm64.exe) |
+| Intel / AMD | [Download x64](https://github.com/Syed-Nazeer-07/companio/releases/download/v1.1.0-rc.42/Companio-Setup-1.1.0-rc.42-x64.exe) |
 
 > [!IMPORTANT]
-> Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.41), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
+> Preview installers are not code signed, so Windows and your browser may warn you. Check the SHA-256 value on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.42), keep Windows security turned on, and see the [user guide](docs/user-guide.md). See also the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
 <details>
 <summary><strong>Check your download with PowerShell</strong></summary>
 
-Open PowerShell in the folder containing the installer. Run the line for your processor and compare the hash with the SHA-256 digest for that exact file on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.41).
+Open PowerShell in the folder containing the installer. Run the line for your processor and compare the hash with the SHA-256 digest for that exact file on the [release page](https://github.com/Syed-Nazeer-07/companio/releases/tag/v1.1.0-rc.42).
 
 ```powershell
 # Snapdragon / Windows on ARM
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.41-arm64.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.42-arm64.exe'
 
 # Intel / AMD
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.41-x64.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\Companio-Setup-1.1.0-rc.42-x64.exe'
 ```
 
 If the values differ, stop and discard the file. A match checks the file against the published release. It does not verify the publisher’s identity. You can also [build from source](#build-from-source).
