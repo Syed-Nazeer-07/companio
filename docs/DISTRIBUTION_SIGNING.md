@@ -9,7 +9,7 @@ Instead, Companio relies strictly on legitimate free/open-source distribution ch
 ### A. SignPath Foundation (chosen route)
 Free Authenticode signing for open-source projects. The certificate is in SignPath Foundation's name, so Windows shows **SignPath Foundation** as the publisher. Policy: [Code signing policy](CODE_SIGNING_POLICY.md). Terms: [signpath.org/terms](https://signpath.org/terms).
 
-**Status (25 December 2026):** not applied. The application asks for proof of reputation (media, download numbers, community use). The repository currently has no stars or forks and under 100 release downloads, so rejection is likely until the project is better known.
+**Status (30 December 2026):** not applied. The application asks for proof of reputation (media, download numbers, community use). The repository currently has 1 star, no forks and 111 release downloads, so rejection is likely until the project is better known.
 
 **Signed build:** `.github/workflows/release.yml` signs `Companio.exe`, builds the installer around it, then signs the installer. The signing steps are skipped until the settings below exist. The uninstaller stays unsigned. The preview publishing job in `ci.yml` still ships unsigned installers until it is switched to the signed ones.
 
@@ -57,7 +57,7 @@ Windows gives the app a numeric version (such as `1.1.0.0`) and the installer th
 | Privacy policy URL | https://github.com/Syed-Nazeer-07/companio/blob/main/docs/CODE_SIGNING_POLICY.md#privacy-policy |
 | Tagline | A free Windows 11 assistant that runs commands by text or voice, with optional on-device AI. |
 | Description | Companio is an MIT-licensed Windows desktop assistant for x64 and ARM64. It opens apps, changes common settings, searches the web and answers questions, asking before riskier actions. Speech recognition and the optional language model run on the user's PC. |
-| Reputation | Add real links here: download counts, stars, posts or discussions. |
+| Reputation | 111 downloads across GitHub releases, 1 star (30 December 2026): https://github.com/Syed-Nazeer-07/companio/releases. Add any posts or discussions about it. |
 | Build system | GitHub Actions |
 
 Name, email and the two consent boxes are yours to fill in, and you submit the form.

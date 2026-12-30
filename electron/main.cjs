@@ -9,6 +9,7 @@ const { allowPermissionRequest, allowPermissionCheck, validVolume, validPosition
 const browserController = require('./automation/browserController.cjs');
 const { DefaultBrowserController } = require('./automation/defaultBrowserController.cjs');
 const { ReleaseUpdateChecker } = require('./automation/releaseUpdateChecker.cjs');
+const { runSilentInstaller } = require('./automation/silentInstall.cjs');
 const { ClipboardHistoryStore } = require('./automation/clipboardHistory.cjs');
 const { DocumentSkills } = require('./automation/documentSkills.cjs');
 const { SystemToggles } = require('./automation/systemToggles.cjs');
@@ -97,7 +98,9 @@ const scheduleStore = new ScheduleStore({ userData: app.getPath('userData') });
 const secretStore = new SecretStore({ filePath: path.join(app.getPath('userData'), 'companio_secrets_v1.json'), safeStorageImpl: safeStorage });
 browserController.configureProfileDirectory(path.join(app.getPath('userData'), 'controlled_edge_profile'));
 const defaultBrowser = new DefaultBrowserController(shell);
-const releaseUpdateChecker = new ReleaseUpdateChecker({ installedVersion: app.getVersion(), architecture: process.arch, platform: process.platform, browser: defaultBrowser, openPath: target => shell.openPath(target) });
+const releaseUpdateChecker = new ReleaseUpdateChecker({ installedVersion: app.getVersion(), architecture: process.arch, platform: process.platform, browser: defaultBrowser,
+  // One click: install without the wizard, then quit so the files can be replaced.
+  openPath: async target => { await runSilentInstaller(target); setTimeout(() => app.quit(), 500); return ''; } });
 const clipboardHistory = new ClipboardHistoryStore({
   clipboard,
   getForegroundWindow: () => {

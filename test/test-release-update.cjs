@@ -108,3 +108,22 @@ test('network timeout and errors cannot claim an update or leak upstream details
   checker.platform='linux';
   assert.match((await checker.check()).error,/supported Windows/);
 });
+
+test('an update installs silently, outlives the app and reopens it', async () => {
+  const { EventEmitter } = require('node:events');
+  const { runSilentInstaller } = require('../electron/automation/silentInstall.cjs');
+  let call, released = false;
+  await runSilentInstaller('C:\\temp\\setup.exe', (file, args, options) => {
+    const child = Object.assign(new EventEmitter(), { unref: () => { released = true; } });
+    call = { file, args, detached: options.detached };
+    setImmediate(() => child.emit('spawn'));
+    return child;
+  });
+  assert.deepEqual(call, { file: 'C:\\temp\\setup.exe', args: ['/S', '--updated', '--force-run'], detached: true });
+  assert.equal(released, true);
+  await assert.rejects(runSilentInstaller('x', () => {
+    const child = new EventEmitter();
+    setImmediate(() => child.emit('error', Error('missing')));
+    return child;
+  }), /missing/);
+});
